@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
-    "@tiktools/plugin-ui": "https://raw.githubusercontent.com/RemakeLive/tiktools-plugin-sdk/0f6b10df8728d63335cc93069eac7876c5cfb596/distribution/tiktools-plugin-ui-4.4.4.tgz",
+    "@tiktools/plugin-ui": "https://raw.githubusercontent.com/RemakeLive/tiktools-plugin-sdk/a659dc0d1e70cba6a7cb26edf0c5b89b111cb580/distribution/tiktools-plugin-ui-4.4.7.tgz",
     "@types/bun": "1.4.4",
     "@types/node": "^26.6.6",
     "typescript": "^6.0.3",
