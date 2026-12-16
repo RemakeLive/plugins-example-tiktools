@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const uiRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,7 +22,7 @@ export function tiktoolsCheckout(): string {
     ? [process.env.TIKTOOLS_APP_DIR]
     : [join(repoRoot, '..', 'Tiktok-Live-APPv3'), join(repoRoot, '..', 'TikTools-app')];
   for (const candidate of candidates) {
-    if (existsSync(join(candidate, 'crates/tiktools-plugin-devkit/Cargo.toml'))) {
+    if (existsSync(join(candidate, 'scripts/install-tools.ts'))) {
       return candidate;
     }
   }
@@ -33,6 +33,12 @@ export function tiktoolsCheckout(): string {
 
 export function devkitBinary(): string {
   const configured = process.env.TIKTOOLS_DEVKIT;
-  if (configured) return configured;
-  return join(tiktoolsCheckout(), 'target', 'debug', 'tiktools-plugin');
+  if (configured) return /[\\/]/.test(configured) ? resolve(configured) : configured;
+  const result = Bun.spawnSync({
+    cmd: [process.execPath, 'scripts/install-tools.ts', '--devkit-path'],
+    cwd: tiktoolsCheckout(),
+    stderr: 'inherit',
+  });
+  if (result.exitCode !== 0) throw new Error('Unable to resolve the pinned developer CLI');
+  return result.stdout.toString().trim();
 }

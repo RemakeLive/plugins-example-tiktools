@@ -1,15 +1,12 @@
 /**
  * Mirror a plugin release between repositories.
  *
- * Releases are built and published where the workflow runs — normally the
- * `hernan-lc` fork, whose Actions are enabled (the canonical account's are
- * billing-locked). Users install from the canonical
- * `nglmercer/plugins-example-tiktools` repository (the URL in plugin
- * manifests), so this script copies the release there:
+ * Releases publish to the repository running the workflow. This optional
+ * command copies a fork release to RemakeLive/plugins-example-tiktools.
  *
  *   bun scripts/release/mirror.ts --tag v1.0.0 [--dry-run] [--force]
  *   bun scripts/release/mirror.ts --from hernan-lc/plugins-example-tiktools \
- *       --to nglmercer/plugins-example-tiktools --tag v1.0.0
+ *       --to RemakeLive/plugins-example-tiktools --tag v1.0.0
  *
  * Anyone with `gh` authenticated for both repos can run it — that is the
  * point: building a release needs no canonical-account Actions minutes.
@@ -40,7 +37,7 @@ export interface MirrorOptions {
 }
 
 export const DEFAULT_SOURCE = 'hernan-lc/plugins-example-tiktools';
-export const DEFAULT_TARGET = 'nglmercer/plugins-example-tiktools';
+export const DEFAULT_TARGET = 'RemakeLive/plugins-example-tiktools';
 
 export function parseMirrorArgs(argv: string[]): MirrorOptions {
   const options: MirrorOptions = { from: DEFAULT_SOURCE, to: DEFAULT_TARGET, tag: '', dryRun: false, force: false };

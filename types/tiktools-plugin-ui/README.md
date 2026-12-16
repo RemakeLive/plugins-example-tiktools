@@ -38,7 +38,7 @@ const stop = broker.subscribe('plugin.settings-changed', () => location.reload()
 | `subscribe(event, listener)` | `events.subscribe` / `events.unsubscribe` |
 | `pickMedia(options?)` | `media.pick`, the host-native file/directory picker; resolves with the user-selected reference or `null` when cancelled |
 | `getLocale()` / `getTheme()` | `host.locale` / `host.theme` |
-| `watchLocale(listener)` / `watchTheme(listener)` | one-shot `host.locale`/`host.theme` plus a subscription to the same-named change topic; the listener fires with the current value first and again on every host change until the returned unsubscribe runs |
+| `watchLocale(listener)` / `watchTheme(listener)` | one-shot `host.locale`/`host.theme` plus a subscription to the same-named change topic; the listener receives the current value unless a newer change arrives first, then receives changes until unsubscribe or disposal |
 
 The `host.locale` and `host.theme` event topics are host-emitted: they never
 travel the control channel. The desktop shim synthesizes them from the
@@ -106,24 +106,36 @@ CSS. `kit.css` remains only as an empty compatibility entrypoint for older
 plugin templates. Supported nodes include headings, text/status,
 cards/stacks, input/textarea/select/checkbox/range, buttons, tabs and modals.
 Supported button actions are `save-settings`, `execute-action`, `open-modal`,
-`close-modal`, `start-tour` and `emit`. The handle exposes `showTab`,
+`close-modal`, `start-tour` and `emit`. A rejected callback or an
+`executeAction` callback returning `{ ok: false, error?, summary? }` reports
+the failure beside the button; a successful retry removes it. The handle exposes `showTab`,
 `openModal`, `closeModal`, `setText`, `updateSettings` and `destroy`, which is
-also the contract tour `prepare` hooks should use.
+also the contract tour `prepare` hooks should use. A select without a stored
+option stays unset. A control whose settings path cannot be edited is disabled
+and explains why; apps may localize that description with
+`unavailableSettingLabel` in the kit context. A saved range value the browser
+cannot represent is shown as invalid and blocks saving until the range is
+corrected. If the slider has only one possible value and it is invalid or
+unset, use **Use displayed value** to write it explicitly. Provide
+`invalidRangeSettingLabel` and `confirmFixedRangeLabel` to localize these labels. A
+cleared number is saved as `null`, not zero.
 
 `@tiktools/plugin-ui/guides` completes the replacement for iframe-owned plugin
 guides: `registerPluginGuide` announces catalog metadata through the broker,
 re-announces on host locale changes, starts the local sandboxed tour when the
-host catalog requests its id, and owns cleanup. Guide execution still uses
+host catalog requests its id, and owns cleanup. Each iframe may register up
+to 16 guides with unique IDs, even across multiple broker clients. A 17th
+registration throws before changing the catalog. Call `dispose()` on a guide
+handle when removing it. The low-level `announceGuides()` API replaces the
+whole frame catalog and should not be mixed with this helper. Guide execution still uses
 `@tiktools/plugin-ui/tour` inside the plugin document.
 
-## Sandboxed tours and utility CSS
+## Sandboxed tours
 
-`@tiktools/plugin-ui/tour` is the dependency-free guide engine
-for webview plugins. It runs inside the plugin document because the host's
-host application cannot cross the sandboxed iframe boundary. `startTour`
-shares the same generated utility stylesheet as the kit and injects it once per
-document when needed; no network or host access is required, so the strict
-plugin CSP remains unchanged.
+`@tiktools/plugin-ui/tour` exposes the shared [Tour Engine](https://github.com/RemakeLive/tour-engine)
+API inside the plugin document. `startTour` injects a tour-specific stylesheet
+once per document. TikTools serves the bundled module from the existing host
+resource path so packaged webviews can load it under the plugin CSP.
 
 The engine supports the guide patterns a plugin settings UI normally needs:
 
@@ -153,7 +165,7 @@ startTour(
       title: 'Server URL',
       body: 'The guide fills this once as a demonstration.',
       navigate: '#general',
-      prepare: () => showTab('general'),
+      prepare: () => view.showTab('tab', 'general'),
       perform: { type: 'input', value: 'http://127.0.0.1:8080' },
     },
     {
@@ -166,7 +178,7 @@ startTour(
       selector: '#modal-token',
       title: 'Token',
       body: 'Type demo-token inside the modal.',
-      prepare: () => openModal(),
+      prepare: () => view.openModal('guide-modal'),
       completion: { type: 'input', value: 'demo-token' },
     },
   ],
@@ -174,7 +186,8 @@ startTour(
 );
 ```
 
-The devkit `webview-ui` template includes a complete local testbed covering
+From the root of a [TikTools app checkout](https://github.com/RemakeLive/TikTools-app),
+the devkit `webview-ui` template includes a complete local testbed covering
 hash redirection, tabs, a native modal, input/select/checkbox completion,
 automatic input/select demonstrations, keyboard controls and backward state
 restoration. Run `bun scripts/task.ts plugin-tour-testbed` and open the printed
@@ -182,8 +195,8 @@ local URL to exercise it in a sandboxed iframe with a minimal broker host;
 `--build` writes the static harness without starting the server and `--port=N`
 selects the port.
 
-The stylesheet is compiled in Rust from static class candidates. In TypeScript
-modules, declare utility strings in constants whose names end in `_CLASSES`;
+The same app checkout provides the Rust stylesheet compiler for static class
+candidates. In TypeScript modules, declare utility strings in constants whose names end in `_CLASSES`;
 in Vue/HTML templates, static `class` attributes and static string literals in
 `:class`/`v-bind:class` bindings are scanned. Run
 `bun scripts/task.ts utility-css` after changing those classes and

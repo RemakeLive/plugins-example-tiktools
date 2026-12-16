@@ -12,7 +12,7 @@
     "audio",
     "utility"
   ],
-  "repository": "https://github.com/nglmercer/plugins-example-tiktools",
+  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
   "description": "Cross-platform microphone voice activity detector that emits speech events other plugins can react to.",
   "longDescription": "Captures the default microphone through the cross-platform rodio/cpal audio stack (WASAPI, ALSA, CoreAudio) and detects voice activity with an adaptive noise floor: constant background noise stops triggering on its own, while sustained speech emits `vad.speech-started` and sustained silence emits `vad.speech-ended`.\n\nThe plugin is deliberately agnostic: it knows nothing about TTS or audio playback. Consumers wire the events to any actions through normal automations, for example pausing a TTS plugin while the streamer talks. Bundled templates wire the events to the `tts` plugin's pause/resume actions when both plugins are installed.",
   "icon": "microphone",

@@ -1,3 +1,4 @@
+export { createElement } from './jsx-runtime';
 export declare const BROKER_API_VERSION = 1;
 /** Host-emitted event topics: subscribe to be notified when the host
  * frontend locale or theme changes. The event data is the new value. */
@@ -112,11 +113,18 @@ declare global {
         tiktools?: NativeTikTools;
     }
 }
+/** Internal interoperability slot shared by the package and hosted broker URLs. */
+export declare const FRAME_GUIDE_PUBLISHER: unique symbol;
 export type BrokerTransport = 'native' | 'iframe' | 'unavailable';
 export declare class PluginBroker {
     private readonly native;
     private readonly embedded;
-    private sequence;
+    private disposed;
+    private pendingGuides;
+    private guideAnnouncementInFlight;
+    private guideRetryTimer;
+    private guideRetries;
+    private readonly subscriptions;
     private readonly pending;
     private readonly listeners;
     private readonly onMessage;
@@ -124,6 +132,10 @@ export declare class PluginBroker {
     dispose(): void;
     usesNativeTransport(): boolean;
     transport(): BrokerTransport;
+    /** One catalog publisher per iframe, independent of individual clients. */
+    [FRAME_GUIDE_PUBLISHER](): PluginBroker | undefined;
+    /** @internal Remove just this client's registerPluginGuide handles on disposal. */
+    trackGuideCleanup(cleanup: Unsubscribe): Unsubscribe;
     private handleMessage;
     private post;
     private callNative;
@@ -136,8 +148,13 @@ export declare class PluginBroker {
     getTheme(): Promise<string>;
     watchLocale(listener: (locale: string) => void): Unsubscribe;
     announceGuides(guides: PluginGuideInfo[]): void;
+    private resetGuideRetries;
+    private flushGuideAnnouncement;
     onTourStart(listener: (tourId: string) => void): Unsubscribe;
     watchTheme(listener: (theme: string) => void): Unsubscribe;
+    private watchHostValue;
     subscribe(event: string, listener: (data: unknown) => void): Unsubscribe;
+    private subscribeWithObserver;
+    private subscribeFrame;
 }
 export declare function createBrokerClient(): PluginBroker;

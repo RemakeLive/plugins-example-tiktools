@@ -5,8 +5,7 @@ name: Release plugins
 #
 # Packaging is owned by TikTools (`bun scripts/task.ts plugins`), which builds
 # each plugin and packs it with `tiktools-plugin-pack`. This workflow checks out
-# TikTools next to this repository, at the same revision `Cargo.toml` pins for
-# the plugin SDK unless `tiktools_ref` says otherwise, and runs it once per
+# TikTools next to this repository, at the independent packaging revision in Cargo.toml unless `tiktools_ref` says otherwise, and runs it once per
 # platform on a native runner (no cross-compilation).
 
 on:
@@ -51,7 +50,7 @@ concurrency:
 env:
   BUN_VERSION: 1.4.4
   RUSTUP_TOOLCHAIN: 1.100.1
-  TIKTOOLS_REPOSITORY: nglmercer/TikTools-app
+  TIKTOOLS_REPOSITORY: RemakeLive/TikTools-app
   GH_TOKEN: ${{ github.token }}
 
 jobs:

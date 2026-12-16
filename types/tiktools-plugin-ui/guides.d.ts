@@ -1,4 +1,4 @@
-import type { PluginBroker } from './broker';
+import { FRAME_GUIDE_PUBLISHER, type PluginBroker } from './broker';
 import { type TourOptions, type TourStep } from './tour';
 /** One interactive guide owned by a plugin webview. The steps stay inside the
  * isolated document; only the small catalog metadata crosses the broker. */
@@ -24,7 +24,7 @@ export interface PluginGuideHandle {
     announce(): void;
     dispose(): void;
 }
-type GuideBroker = Pick<PluginBroker, 'announceGuides' | 'onTourStart' | 'watchLocale'>;
+type GuideBroker = Pick<PluginBroker, 'announceGuides' | 'onTourStart' | 'watchLocale'> & Partial<Pick<PluginBroker, typeof FRAME_GUIDE_PUBLISHER | 'trackGuideCleanup'>>;
 /** Registers a sandboxed plugin tour with the host catalog and starts it when
  * the host asks. Re-announcement on locale changes is owned here so plugins do
  * not duplicate guide lifecycle glue. */

@@ -17,9 +17,11 @@ import {
 } from './lib.ts';
 
 const REV = 'ea60ff10a6eafb64341f851eea2f2933d13df79a';
-const CARGO = `[workspace.dependencies]
-tiktools-plugin-sdk = { git = "https://github.com/nglmercer/TikTools-app", rev = "${REV}" }
-tiktools-plugin-api = { git = "https://github.com/nglmercer/TikTools-app", rev = "${REV}" }
+const CARGO = `[workspace.metadata.packaging]
+tiktools-app-rev = "${REV}"
+[workspace.dependencies]
+tiktools-plugin-sdk = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk.git", rev = "88363b3eaad85ac45036e93b1074e9748df134b7" }
+tiktools-plugin-api = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk.git", rev = "88363b3eaad85ac45036e93b1074e9748df134b7" }
 `;
 
 describe('validateTag', () => {

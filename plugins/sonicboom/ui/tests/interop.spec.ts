@@ -79,9 +79,13 @@ async function installHarness(page: Page, uiUrl: string): Promise<string[]> {
   page.on('pageerror', (error) => {
     errors.push(error instanceof Error ? error.message : String(error));
   });
-  await page.setContent(
-    '<!doctype html><html><body><div id="mount"></div></body></html>',
-  );
+  // The broker expects a loopback parent on the same origin as the staged UI.
+  const harness = new URL('harness.html', uiUrl).href;
+  await page.route(harness, route => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><html><body><div id="mount"></div></body></html>',
+  }));
+  await page.goto(harness);
   await page.addScriptTag({ path: shimPath });
   expect(errors).toEqual([]);
   await expect.poll(() => page.evaluate(() => typeof (window as unknown as { TikToolsShim: unknown }).TikToolsShim)).toBe('object');

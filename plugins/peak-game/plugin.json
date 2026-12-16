@@ -12,7 +12,7 @@
     "games",
     "integrations"
   ],
-  "repository": "https://github.com/nglmercer/plugins-example-tiktools",
+  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
   "description": "Control PEAK gameplay through the local PEAKapi REST API.",
   "icon": "terminal",
   "tags": [

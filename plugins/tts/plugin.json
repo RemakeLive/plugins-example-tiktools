@@ -12,7 +12,7 @@
     "audio",
     "ai"
   ],
-  "repository": "https://github.com/nglmercer/plugins-example-tiktools",
+  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
   "description": "Local text-to-speech embedded directly in a TikTools process plugin.",
   "longDescription": "Runs local speech synthesis inside the plugin process. Installing TikTools and this package is enough: no separate TTS application, server project, HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified provider models into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.\n\nThe default `supertonic` provider uses preset voices. The optional `reverb-tts` provider clones a voice from a short reference WAV plus its exact transcript; its weights are CC BY-NC 4.0 (non-commercial) and the codec follows the Higgs Audio 2 Community License. Text normalization and segmentation use the `textintel` library.\n\nReference tooling can download a direct audio URL, decode common media formats to a 24 kHz mono WAV, and transcribe up to 30 seconds locally with Fluid Speech Pro so agents can create Reverb-TTS referenceAudio/referenceTranscript parameters entirely through CLI actions.",
   "icon": "voice",

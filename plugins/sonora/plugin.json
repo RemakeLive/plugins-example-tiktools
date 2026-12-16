@@ -12,7 +12,7 @@
     "music",
     "integrations"
   ],
-  "repository": "https://github.com/nglmercer/plugins-example-tiktools",
+  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
   "description": "Control a running Sonora music player through its local control socket: search and play, search and queue, play, pause, next and previous.",
   "longDescription": "Control a running Sonora music player through the same local control socket its own CLI uses (protocol 2, JSON lines over a Unix socket on Linux and macOS, a named pipe on Windows).\n\n- **Search and play** resolves a song, album, artist or playlist and plays the best match\n- **Search and queue** resolves the best match and adds it to the queue after the tracks queued by hand\n- **Play / Pause / Next / Previous** send one playback command each\n- No host capability is required: the plugin talks to Sonora directly, on Linux, macOS and Windows\n- Start Sonora before running an action; if the socket is missing the action reports that Sonora is not running",
   "icon": "music",
