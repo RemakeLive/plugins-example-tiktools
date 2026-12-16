@@ -12,7 +12,7 @@
     "ai",
     "chat"
   ],
-  "repository": "https://github.com/nglmercer/plugins-example-tiktools",
+  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
   "description": "Local text intelligence for chat: evidence extraction plus a narrow repetition filter for TTS.",
   "longDescription": "Extracts deterministic local text intelligence under `event.intel` and provides one narrow decision-stage repetition filter.\n\n- Annotations merge under `event.intel`; raw fields are never modified\n- Repetition evidence covers repeated comments in a bounded chat window and repetitive flooding patterns inside one comment\n- The only moderation proposal is TTS suppression for that repetition evidence; broader spam and bad-word policy remains host-owned\n- The host validates and enforces every decision centrally; failures fail open and pass the original event through",
   "icon": "format",

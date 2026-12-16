@@ -1,6 +1,6 @@
 # plugins-example-tiktools
 
-Example and first-party plugins for [TikTools](https://github.com/nglmercer/TikTools-app),
+Example and first-party plugins for [TikTools](https://github.com/RemakeLive/TikTools-app),
 extracted from the TikTools repository with their history. Each directory under
 `plugins/` is an independent plugin package; TikTools itself builds, runs and
 ships without any of them, and installs them like any other plugin (registry,
@@ -56,7 +56,7 @@ bun run test:local           # everything above in one run; no Docker, no extern
 ```
 
 Rust plugins depend only on the public `tiktools-plugin-sdk` / `tiktools-plugin-api`
-crates, pinned to a TikTools revision in the root `Cargo.toml`. The plugin UI
+crates, pinned to a standalone SDK revision in the root `Cargo.toml`. The plugin UI
 uses the host-provided `@tiktools/plugin-ui` broker client. The runtime is never
 vendored or bundled here: the installer rewrites those imports to TikTools'
 trusted host modules. Because the package is not on npm yet,
@@ -86,7 +86,7 @@ workspace/
 ```
 
 Install this repository's dependencies first with `bun install --frozen-lockfile`.
-`bun run start` in TikTools then builds supported backend packages here and
+`TIKTOOLS_PLUGINS_REPO=../plugins-example-tiktools bun run start` in TikTools builds supported backend packages here and
 stages them under TikTools' generated `.dev-plugins`. The three Vue plugin
 UIs are no-build packages: TikTools compiles their `.vue` and TypeScript UI
 modules while staging or installing them, so this repository has no Vite UI
@@ -125,8 +125,8 @@ dependency without editing `Cargo.toml`:
 
 ```bash
 cargo build --workspace \
-  --config 'patch."https://github.com/nglmercer/TikTools-app".tiktools-plugin-sdk.path="../TikTools-app/crates/tiktools-plugin-sdk"' \
-  --config 'patch."https://github.com/nglmercer/TikTools-app".tiktools-plugin-api.path="../TikTools-app/crates/tiktools-plugin-api"'
+  --config 'patch."https://github.com/RemakeLive/tiktools-plugin-sdk.git".tiktools-plugin-sdk.path="../tiktools-plugin-sdk/crates/tiktools-plugin-sdk"' \
+  --config 'patch."https://github.com/RemakeLive/tiktools-plugin-sdk.git".tiktools-plugin-api.path="../tiktools-plugin-sdk/crates/tiktools-plugin-api"'
 ```
 
 The SonicBoom host/plugin interop suite (`plugins/sonicboom/ui/tests/interop.spec.ts`)
@@ -151,14 +151,10 @@ Actions → *Release plugins* → *Run workflow*. It packages every plugin as a
 TikTools' packager, then publishes them, plus `SHA256SUMS.txt`, to a new GitHub
 release. Inputs: `tag` (required, must not exist), optional `name`, `plugins`
 (for example `sonicboom,sonora`; empty builds all), `tiktools_ref` (defaults to
-the rev pinned in `Cargo.toml`), `prerelease` and `draft`.
+the independent `workspace.metadata.packaging.tiktools-app-rev` pin), `prerelease` and `draft`.
 
-The workflow publishes into **the repository it runs on** — no cross-repo
-tokens. Releases are built on the fork
-(`hernan-lc/plugins-example-tiktools`, whose Actions are enabled; the
-canonical `nglmercer` account's Actions are billing-locked, and a `gh` CLI
-OAuth token cannot publish cross-repo from Actions), then mirrored into
-this canonical repository with anyone's `gh` login:
+The workflow publishes to the repository running it. The canonical repository is
+`RemakeLive/plugins-example-tiktools`. To mirror an existing fork release manually, use the following commands.
 
 ```bash
 bun scripts/release/mirror.ts --tag v1.0.0           # fork -> canonical

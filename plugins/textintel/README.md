@@ -104,8 +104,8 @@ contract:
 
 ```bash
 cargo test --manifest-path plugins/textintel/Cargo.toml --lib \
-  --config 'patch."https://github.com/nglmercer/TikTools-app".tiktools-plugin-sdk.path="/path/to/TikTools/crates/tiktools-plugin-sdk"' \
-  --config 'patch."https://github.com/nglmercer/TikTools-app".tiktools-plugin-api.path="/path/to/TikTools/crates/tiktools-plugin-api"'
+  --config 'patch."https://github.com/RemakeLive/tiktools-plugin-sdk.git".tiktools-plugin-sdk.path="/path/to/tiktools-plugin-sdk/crates/tiktools-plugin-sdk"' \
+  --config 'patch."https://github.com/RemakeLive/tiktools-plugin-sdk.git".tiktools-plugin-api.path="/path/to/tiktools-plugin-sdk/crates/tiktools-plugin-api"'
 ```
 
 The upstream `textintel` revision is pinned deliberately in `Cargo.toml`.

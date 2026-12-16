@@ -8,7 +8,7 @@
   "engines": {
     "tiktools": ">=4.2.3, <5.0.0"
   },
-  "repository": "https://github.com/nglmercer/plugins-example-tiktools",
+  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
   "description": "Remote control gateway owned by the user, with host-mediated command execution.",
   "longDescription": "Runs its own listener and dispatches received commands through the host's capability-gated host.call API. Never receives a bearer token or ControlApi.",
   "icon": "network",

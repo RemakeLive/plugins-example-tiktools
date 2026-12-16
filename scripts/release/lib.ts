@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 const TAG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const REF = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 const PLUGIN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const SDK_REV = /^tiktools-plugin-sdk\s*=.*\brev\s*=\s*"([0-9a-f]{40})"/m;
+const APP_REV = /^tiktools-app-rev\s*=\s*"([0-9a-f]{40})"/m;
 
 export function validateTag(tag: string): string {
   if (!TAG.test(tag)) {
@@ -19,7 +19,7 @@ export function validateTag(tag: string): string {
 /** The explicit ref when given, otherwise the TikTools rev pinned in Cargo.toml. */
 export function resolveTikToolsRef(cargoToml: string, requested: string): string {
   const explicit = requested.replace(/\s+/g, '');
-  const ref = explicit || SDK_REV.exec(cargoToml)?.[1] || '';
+  const ref = explicit || APP_REV.exec(cargoToml)?.[1] || '';
   if (!ref) throw new Error('Could not read the TikTools rev from Cargo.toml; pass tiktools_ref');
   if (!REF.test(ref) || ref.includes('..')) throw new Error(`Invalid tiktools_ref '${ref}'`);
   return ref;

@@ -112,7 +112,7 @@ Both implementations are pinned by shared fixtures in
 `shared/tts/sanitizer.test.ts` (TypeScript) and `backend/src/sanitizer.rs`
 (Rust). The catalog token list is a hypothesis pending verification against
 captured LIVE traffic. The original design remains in the
-[TikTools emote archive](https://github.com/nglmercer/TikTools-app/blob/remake/docs/internal/archive/docs/EMOTES.md).
+[TikTools emote archive](https://github.com/RemakeLive/TikTools-app/blob/remake/docs/internal/archive/docs/EMOTES.md).
 
 ## Historical validation (2026-10-16, before repository extraction)
 
