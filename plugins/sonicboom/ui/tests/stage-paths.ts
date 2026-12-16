@@ -33,7 +33,7 @@ export function tiktoolsCheckout(): string {
 
 export function devkitBinary(): string {
   const configured = process.env.TIKTOOLS_DEVKIT;
-  if (configured) return resolve(configured);
+  if (configured) return /[\\/]/.test(configured) ? resolve(configured) : configured;
   const result = Bun.spawnSync({
     cmd: [process.execPath, 'scripts/install-tools.ts', '--devkit-path'],
     cwd: tiktoolsCheckout(),

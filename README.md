@@ -159,9 +159,9 @@ The workflow publishes to the repository running it. The canonical repository is
 `RemakeLive/plugins-example-tiktools`. To mirror an existing fork release manually, use the following commands.
 
 ```bash
-bun scripts/release/mirror.ts --tag v1.0.0           # fork -> canonical
-bun scripts/release/mirror.ts --tag v1.0.0 --dry-run # preview the plan
-bun scripts/release/mirror.ts --tag v1.0.0 --force   # recreate if diverged
+bun scripts/release/mirror.ts --from your-user/plugins-example-tiktools --tag v1.0.0           # fork -> canonical
+bun scripts/release/mirror.ts --from your-user/plugins-example-tiktools --tag v1.0.0 --dry-run # preview the plan
+bun scripts/release/mirror.ts --from your-user/plugins-example-tiktools --tag v1.0.0 --force   # recreate if diverged
 ```
 
 The mirror downloads the source release's assets, verifies them against
