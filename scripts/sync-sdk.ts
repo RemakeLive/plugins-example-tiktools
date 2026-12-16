@@ -1,7 +1,7 @@
 /**
  * Refresh the type-only `@tiktools/plugin-ui` development surface from a
- * TikTools checkout (`TIKTOOLS_APP_DIR`, or a sibling TikTools-app /
- * Tiktok-Live-APPv3). The host owns every runtime module; this repository only
+ * standalone SDK checkout (`TIKTOOLS_PLUGIN_SDK_DIR` or a sibling
+ * tiktools-plugin-sdk). The host owns every runtime module; this repository only
  * keeps generated declarations so editors and vue-tsc can typecheck the same
  * virtual imports the installer rewrites.
  */
@@ -10,21 +10,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
-const candidates = process.env.TIKTOOLS_APP_DIR
-  ? [resolve(root, process.env.TIKTOOLS_APP_DIR)]
-  : [resolve(root, '../TikTools-app'), resolve(root, '../Tiktok-Live-APPv3')];
-let app: string | undefined;
-for (const candidate of candidates) {
-  if (await stat(join(candidate, 'packages', 'plugin-ui', 'package.json')).then((info) => info.isFile(), () => false)) {
-    app = candidate;
-    break;
-  }
+const sdk = resolve(root, process.env.TIKTOOLS_PLUGIN_SDK_DIR || '../tiktools-plugin-sdk');
+const source = join(sdk, 'packages', 'plugin-ui');
+if (!await stat(join(source, 'package.json')).then((info) => info.isFile(), () => false)) {
+  throw new Error('Standalone SDK not found; set TIKTOOLS_PLUGIN_SDK_DIR to your tiktools-plugin-sdk checkout');
 }
-if (!app) throw new Error('TikTools checkout not found; set TIKTOOLS_APP_DIR to its path before syncing the UI SDK types');
-
-const source = join(app, 'packages', 'plugin-ui');
 const target = join(root, 'types', 'tiktools-plugin-ui');
-const pkg = JSON.parse(await readFile(join(source, 'package.json'), 'utf8')) as { version: string };
+const pkg = JSON.parse(await readFile(join(source, 'package.json'), 'utf8')) as { version: string; dependencies: Record<string, string> };
 const temporary = await mkdtemp(join(tmpdir(), 'tiktools-plugin-ui-types-'));
 try {
   const compiler = join(root, 'node_modules', 'typescript', 'bin', 'tsc');
@@ -80,6 +72,9 @@ export default component;
       './guides': types('guides.d.ts'),
       './vue/TrimSlider': types('vue/TrimSlider.vue.d.ts'),
       './vue/TrimSlider.vue': types('vue/TrimSlider.vue.d.ts'),
+    },
+    dependencies: {
+      '@remakelive/tour-engine': pkg.dependencies['@remakelive/tour-engine'],
     },
     peerDependencies: {
       vue: '>=3.4.0',

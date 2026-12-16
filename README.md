@@ -132,10 +132,12 @@ cargo build --workspace \
 The SonicBoom host/plugin interop suite (`plugins/sonicboom/ui/tests/interop.spec.ts`)
 bundles the real TikTools WebView host shim; it runs when `TIKTOOLS_APP_DIR`
 (or a sibling `TikTools-app` / `Tiktok-Live-APPv3` checkout) is present and is
-skipped otherwise. `sync-sdk` uses the same checkout names to regenerate the type-only SDK declarations. For a custom name:
+skipped otherwise. To refresh declarations, clone [tiktools-plugin-sdk](https://github.com/RemakeLive/tiktools-plugin-sdk)
+alongside this repository and run `bun install --frozen-lockfile` there.
+For custom checkout paths:
 
 ```bash
-TIKTOOLS_APP_DIR=/path/to/TikTools bun run sync-sdk
+TIKTOOLS_PLUGIN_SDK_DIR=/path/to/tiktools-plugin-sdk bun run sync-sdk
 TIKTOOLS_APP_DIR=/path/to/TikTools bun run e2e:sonicboom
 ```
 

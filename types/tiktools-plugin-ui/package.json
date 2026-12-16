@@ -1,6 +1,6 @@
 {
   "name": "@tiktools/plugin-ui",
-  "version": "4.4.0",
+  "version": "4.4.7",
   "description": "Type-only development declarations for TikTools host-provided plugin UI modules",
   "license": "MIT",
   "type": "module",
@@ -30,6 +30,9 @@
     "./vue/TrimSlider.vue": {
       "types": "./vue/TrimSlider.vue.d.ts"
     }
+  },
+  "dependencies": {
+    "@remakelive/tour-engine": "https://github.com/RemakeLive/tour-engine/releases/download/v0.1.0/remakelive-tour-engine-0.1.0.tgz"
   },
   "peerDependencies": {
     "vue": ">=3.4.0"

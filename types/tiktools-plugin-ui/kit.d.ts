@@ -105,12 +105,24 @@ export type PluginKitNode = (NodeBase & {
 export interface PluginUiDefinition {
     nodes: PluginKitNode[];
 }
+export interface PluginKitActionOutcome {
+    ok: boolean;
+    error?: string | null;
+    summary?: string;
+}
 export interface PluginUiKitContext {
     settings: PluginKitSettings;
+    /** Optional localized description for a setting that cannot be edited. */
+    unavailableSettingLabel?: string;
+    /** Optional localized message for a saved range value the slider cannot show. */
+    invalidRangeSettingLabel?: string;
+    /** Optional localized label for confirming a fixed range's displayed value. */
+    confirmFixedRangeLabel?: string;
     saveSettings?: (values: PluginKitSettings) => void | Promise<unknown>;
-    executeAction?: (actionType: string, config: PluginKitConfig) => void | Promise<unknown>;
-    startTour?: (id: string) => void;
-    emit?: (event: string, payload: PluginKitConfig) => void;
+    /** A failed outcome is shown like a rejected callback; void is success. */
+    executeAction?: (actionType: string, config: PluginKitConfig) => void | PluginKitActionOutcome | Promise<unknown>;
+    startTour?: (id: string) => void | Promise<unknown>;
+    emit?: (event: string, payload: PluginKitConfig) => void | Promise<unknown>;
 }
 export interface PluginUiKitHandle {
     readonly root: HTMLElement;
