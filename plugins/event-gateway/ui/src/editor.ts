@@ -96,7 +96,7 @@ export function createEditor(client: OverlaysV1) {
   const saveError = ref<string | null>(null);
   /** Bumped after every successful save so the preview iframe reloads. */
   const savedTick = ref(0);
-  let startingAttempts = 0;
+  let probeGeneration = 0;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   let disposed = false;
@@ -106,26 +106,29 @@ export function createEditor(client: OverlaysV1) {
     retryTimer = null;
   }
 
-  async function probe(): Promise<void> {
-    clearRetry();
+  async function probe(generation: number, retriesLeft: number): Promise<void> {
+    if (disposed || generation !== probeGeneration) return;
     refreshing.value = true;
     try {
-      status.value = parseGatewayStatus(await client.status());
+      const result = await client.status();
+      if (generation !== probeGeneration) return;
+      status.value = parseGatewayStatus(result);
       statusError.value = null;
     } catch (failure) {
+      if (generation !== probeGeneration) return;
       statusError.value = errorMessage(failure);
     } finally {
-      refreshing.value = false;
+      if (generation === probeGeneration) refreshing.value = false;
     }
-    if (!disposed && status.value?.state === 'starting' && startingAttempts < STARTING_RETRIES) {
-      startingAttempts += 1;
-      retryTimer = setTimeout(() => void probe(), STARTING_RETRY_MS);
+    if (generation === probeGeneration && status.value?.state === 'starting' && retriesLeft > 0) {
+      retryTimer = setTimeout(() => void probe(generation, retriesLeft - 1), STARTING_RETRY_MS);
     }
   }
 
   function refresh(): Promise<void> {
-    startingAttempts = 0;
-    return probe();
+    // A manual refresh owns a new retry chain, even if the old request is still pending.
+    clearRetry();
+    return probe(++probeGeneration, STARTING_RETRIES);
   }
 
   async function loadDocuments(): Promise<void> {
@@ -311,6 +314,11 @@ export function createEditor(client: OverlaysV1) {
     publishBackup,
     copyCurrentUrl,
     copyDocumentUrlById,
-    dispose() { disposed = true; clearRetry(); },
+    dispose() {
+      disposed = true;
+      probeGeneration++;
+      clearRetry();
+      refreshing.value = false;
+    },
   };
 }

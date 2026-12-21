@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { createEditor } from './editor.ts';
+import { expect, jest, test } from 'bun:test';
+import { createEditor, STARTING_RETRIES, STARTING_RETRY_MS } from './editor.ts';
 import { editorBridge, optionalActions, type OverlaysV1 } from './bridge.ts';
 import { stringsFor } from './messages.ts';
 import { widgetKinds } from './overlay-host.ts';
@@ -139,4 +139,77 @@ test('French discard and cancel labels distinguish the two outcomes', () => {
   const fr = stringsFor('fr');
   expect(fr.cancel).toBe('Annuler');
   expect(fr.editor.discardConfirm).toBe('Abandonner les modifications');
+});
+
+const starting = { state: 'starting' as const, port: 17452, error: null };
+
+test('manual refresh supersedes a delayed automatic probe without spending its retry budget', async () => {
+  jest.useFakeTimers();
+  const delayed = Promise.withResolvers<typeof starting>();
+  let calls = 0;
+  const model = createEditor({
+    ...fixture,
+    status: () => ++calls === 2 ? delayed.promise : Promise.resolve(starting),
+  });
+  try {
+    await model.refresh();
+    jest.advanceTimersByTime(STARTING_RETRY_MS);
+    expect(calls).toBe(2);
+    await model.refresh();
+    delayed.resolve(starting);
+    await delayed.promise;
+    for (let retry = 1; retry <= STARTING_RETRIES; retry++) {
+      expect(jest.getTimerCount()).toBe(1);
+      jest.advanceTimersByTime(STARTING_RETRY_MS);
+      await Promise.resolve();
+      expect(calls).toBe(3 + retry);
+    }
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    model.dispose();
+    jest.useRealTimers();
+  }
+});
+
+test('disposal cancels pending retries and ignores late status responses', async () => {
+  jest.useFakeTimers();
+  const delayed = Promise.withResolvers<typeof starting>();
+  let calls = 0;
+  const model = createEditor({
+    ...fixture,
+    status: () => ++calls === 1 ? delayed.promise : Promise.resolve(starting),
+  });
+  try {
+    const first = model.refresh();
+    await model.refresh();
+    model.dispose();
+    delayed.resolve({ ...starting, port: 17453 });
+    await first;
+    jest.advanceTimersByTime(STARTING_RETRY_MS * 2);
+    expect(calls).toBe(2);
+    expect(model.status.value?.port).toBe(17452);
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    model.dispose();
+    jest.useRealTimers();
+  }
+});
+
+test('disposal leaves no orphan timer after two overlapping refreshes finish', async () => {
+  jest.useFakeTimers();
+  let calls = 0;
+  const model = createEditor({
+    ...fixture,
+    async status() { calls++; return starting; },
+  });
+  try {
+    await Promise.all([model.refresh(), model.refresh()]);
+    model.dispose();
+    jest.advanceTimersByTime(STARTING_RETRY_MS);
+    expect(calls).toBe(2);
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    model.dispose();
+    jest.useRealTimers();
+  }
 });
