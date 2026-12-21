@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 /** Minimal in-process gateway speaking the auth/subscribe/ping protocol. */
-function startFakeGateway(expectedToken = 'ttk_test', port = 0): FakeGateway {
+function startFakeGateway(expectedToken = 'ttk_test', port = 0, firstSubscribe: 'ok' | 'silent' | 'error' = 'ok'): FakeGateway {
   const received: string[] = [];
   const sockets = new Set<{ send: (text: string) => void }>();
   const server = Bun.serve({
@@ -55,6 +55,13 @@ function startFakeGateway(expectedToken = 'ttk_test', port = 0): FakeGateway {
             ws.close();
           }
         } else if (parsed['type'] === 'subscribe') {
+          const reply = firstSubscribe;
+          firstSubscribe = 'ok';
+          if (reply === 'silent') return;
+          if (reply === 'error') {
+            ws.send(JSON.stringify({ type: 'error', error: 'subscription rejected' }));
+            return;
+          }
           ws.send(JSON.stringify({ type: 'subscribed', topics: parsed['topics'] ?? [] }));
         } else if (parsed['type'] === 'ping') {
           ws.send(JSON.stringify({ type: 'pong' }));
@@ -207,3 +214,22 @@ describe('gateway client', () => {
     expect(first['topics']).toEqual([...DEFAULT_TOPICS]);
   });
 });
+
+for (const reply of ['silent', 'error'] as const) {
+  for (const token of [null, 'ttk_test']) {
+    test(`retries a ${reply} subscription with ${token ? 'token' : 'same-origin'} auth`, async () => {
+      const gateway = startFakeGateway('ttk_test', 0, reply);
+      const client = new GatewayClient({
+        port: gateway.port, token, heartbeatMs: 50, reconnectRandom: () => 0, reconnectBaseMs: 10,
+      });
+      clients.push(client);
+      const seen = track(client);
+      client.connect();
+      await waitFor(() => client.currentStatus === 'connected');
+      expect(seen.statuses).toContain('reconnecting');
+      await Bun.sleep(200);
+      expect(client.currentStatus).toBe('connected');
+      expect(gateway.received.filter(frame => JSON.parse(frame).type === 'subscribe')).toHaveLength(2);
+    });
+  }
+}

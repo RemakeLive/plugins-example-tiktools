@@ -74,6 +74,8 @@ export class GatewayClient {
   private status: GatewayStatus = 'idle';
   private attempt = 0;
   private reconnectTimer: Timer | null = null;
+  private handshakeTimer: Timer | null = null;
+  private awaitingAuth = false;
   private heartbeatTimer: Timer | null = null;
   private lastFrameAt = 0;
   private intentionalClose = false;
@@ -150,7 +152,14 @@ export class GatewayClient {
     }
     this.socket = socket;
     socket.onopen = () => {
-      this.lastFrameAt = Date.now();
+      // One deadline covers both authentication and subscription. Other
+      // frames must not keep an unacknowledged subscription alive.
+      this.handshakeTimer = setTimeout(() => {
+        if (this.socket !== socket) return;
+        log.warn('gateway subscription timed out; reconnecting');
+        this.handleClose();
+      }, this.heartbeatMs * HEARTBEAT_MISSED_LIMIT);
+      this.awaitingAuth = !!token;
       if (token) {
         this.setStatus('authenticating');
         this.send({ type: 'auth', token });
@@ -179,19 +188,7 @@ export class GatewayClient {
     this.clearReconnectTimer();
     this.clearHeartbeat();
     this.unbindOnlineHandler();
-    const socket = this.socket;
-    this.socket = null;
-    if (socket) {
-      socket.onopen = null;
-      socket.onmessage = null;
-      socket.onerror = null;
-      socket.onclose = null;
-      try {
-        socket.close();
-      } catch {
-        // Already closed; ignore.
-      }
-    }
+    this.closeSocket();
     this.attempt = 0;
     this.setStatus('closed');
   }
@@ -271,9 +268,13 @@ export class GatewayClient {
   private handleControl(message: GatewayControlMessage): void {
     switch (message.type) {
       case 'authenticated':
+        if (!this.awaitingAuth) break;
+        this.awaitingAuth = false;
         this.send({ type: 'subscribe', topics: [...this.topics] });
         break;
       case 'subscribed':
+        if (this.awaitingAuth || this.handshakeTimer === null) break;
+        this.clearHandshake();
         this.attempt = 0;
         this.setStatus('connected');
         this.startHeartbeat();
@@ -281,13 +282,16 @@ export class GatewayClient {
       case 'pong':
         break;
       case 'error': {
-        if (this.status === 'authenticating') {
+        if (this.awaitingAuth) {
           // A wrong token never heals by retrying; park until fixed.
           log.error('gateway authentication failed; not retrying automatically');
           this.clearReconnectTimer();
           this.closeSocket();
           this.attempt = 0;
           this.setStatus('auth-failed');
+        } else if (this.handshakeTimer !== null) {
+          log.warn('gateway subscription rejected; reconnecting');
+          this.handleClose();
         } else {
           log.warn('gateway control error', message.error);
         }
@@ -304,7 +308,14 @@ export class GatewayClient {
     this.scheduleReconnect();
   }
 
+  private clearHandshake(): void {
+    if (this.handshakeTimer !== null) clearTimeout(this.handshakeTimer);
+    this.handshakeTimer = null;
+    this.awaitingAuth = false;
+  }
+
   private closeSocket(): void {
+    this.clearHandshake();
     const socket = this.socket;
     this.socket = null;
     if (socket) {

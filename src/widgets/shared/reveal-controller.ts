@@ -1,4 +1,5 @@
 /** Presentation-only adapter for committed Rust results. It never draws. */
+import { DEFAULT_RECENT_IDS_CAPACITY } from './config.ts';
 import { isRecord } from './event-parser.ts';
 export interface RevealResult { competitionId: string; rankingId: string; generation: number; winner: string | null; mode: 'highest_score' | 'uniform_random' | 'weighted_random'; eligible: { key: string; weight: number }[]; eligibleCount: number; otherWeight: number }
 export function parseRevealResult(envelope: unknown): RevealResult | null {
@@ -22,14 +23,24 @@ export function parseRevealResult(envelope: unknown): RevealResult | null {
   return { competitionId: result['competitionId'], rankingId: result['rankingId'], generation: result['generation'] as number, winner: selection['winner'] as string | null, mode: selection['mode'] as RevealResult['mode'], eligible, eligibleCount: eligibleCount as number, otherWeight: otherWeight as number };
 }
 export class RevealController {
-  private current: RevealResult | null = null;
+  // Generations are local to a competition. Ignore replayed results even
+  // after a different competition has taken over the same ranking.
+  private readonly generations = new Map<string, number>();
   constructor(private readonly rankingId: string, private readonly onResult: (result: RevealResult | null) => void, private readonly competitionId?: string) {}
   handleEnvelope(envelope: unknown): boolean {
     const result = parseRevealResult(envelope);
-    if (!result || result.rankingId !== this.rankingId || (this.competitionId && result.competitionId !== this.competitionId) || (this.current && result.competitionId !== this.current.competitionId) || (this.current && result.competitionId === this.current.competitionId && result.generation < this.current.generation)) return false;
-    if (this.current && result.competitionId === this.current.competitionId && result.generation === this.current.generation) return false;
-    this.current = result; this.onResult(result); return true;
+    if (!result || result.rankingId !== this.rankingId) return false;
+    if (this.competitionId && result.competitionId !== this.competitionId) return false;
+    if (result.generation <= (this.generations.get(result.competitionId) ?? 0)) return false;
+    this.generations.delete(result.competitionId);
+    this.generations.set(result.competitionId, result.generation);
+    if (this.generations.size > DEFAULT_RECENT_IDS_CAPACITY) {
+      const oldest = this.generations.keys().next().value;
+      if (oldest !== undefined) this.generations.delete(oldest);
+    }
+    this.onResult(result);
+    return true;
   }
-  clear(): void { this.current = null; this.onResult(null); }
-  dispose(): void { this.current = null; }
+  clear(): void { this.generations.clear(); this.onResult(null); }
+  dispose(): void { this.generations.clear(); }
 }

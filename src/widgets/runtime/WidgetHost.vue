@@ -174,30 +174,38 @@ function start(): void {
   instance.value = next;
   installBridge();
 
-  runtime = createWidgetRuntime({
-    docId: props.docId,
-    topics: behaviorTopics(props.behavior),
-    onEnvelope: (envelope) => {
-      lastEvents.record(envelope);
-      dispatchBridge(envelope.topic, envelope.data);
-      next.controller.handleEnvelope(envelope);
-    },
-    onGap: (gap) => {
-      dispatchBridge('event.gap', gap);
-      if (behaviorResetsOnDisconnect(props.behavior)) next.controller.clear();
-    },
-    onStatus: (nextStatus) => {
-      status.value = nextStatus;
-      if (nextStatus === 'connected') {
-        bridgeReadyResolve?.();
-        bridgeReadyResolve = null;
-      }
-      if (behaviorResetsOnDisconnect(props.behavior)
-        && (nextStatus === 'reconnecting' || nextStatus === 'auth-failed')) {
-        next.controller.clear();
-      }
-    },
-  });
+  loadError.value = '';
+  loadedComponent.value = null;
+  try {
+    runtime = createWidgetRuntime({
+      docId: props.docId,
+      topics: behaviorTopics(props.behavior),
+      onEnvelope: (envelope) => {
+        lastEvents.record(envelope);
+        dispatchBridge(envelope.topic, envelope.data);
+        next.controller.handleEnvelope(envelope);
+      },
+      onGap: (gap) => {
+        dispatchBridge('event.gap', gap);
+        if (behaviorResetsOnDisconnect(props.behavior)) next.controller.clear();
+      },
+      onStatus: (nextStatus) => {
+        status.value = nextStatus;
+        if (nextStatus === 'connected') {
+          bridgeReadyResolve?.();
+          bridgeReadyResolve = null;
+        }
+        if (behaviorResetsOnDisconnect(props.behavior)
+          && (nextStatus === 'reconnecting' || nextStatus === 'auth-failed')) {
+          next.controller.clear();
+        }
+      },
+    });
+  } catch {
+    stripFragment();
+    loadError.value = 'Invalid gateway configuration. Use a loopback host such as 127.0.0.1 or copy the widget URL again.';
+    return;
+  }
 
   if (props.mode === 'preview') {
     const samples = props.samples ?? samplesForBehavior(props.behavior);
