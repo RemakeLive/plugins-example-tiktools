@@ -507,3 +507,89 @@ async fn reconcile_drops_only_finished_tasks() {
         let _ = handle.await;
     }
 }
+
+#[tokio::test]
+async fn saved_documents_switch_together_without_changing_static_widget_paths() {
+    use super::widgets::{document_allowed_topics, widget_asset_path, widget_asset_segments};
+    use std::fs;
+
+    let fixture = std::env::temp_dir().join(format!("gateway-docs-{}", std::process::id()));
+    let assets = fixture.join("dist/widgets");
+    let legacy = assets.join("cloud-overlay/documents");
+    let data = fixture.join("plugin-data");
+    let private = data.join("tiktools.event-gateway/documents");
+    fs::create_dir_all(&legacy).unwrap();
+    fs::create_dir_all(&data).unwrap();
+    let config = GatewayConfig {
+        widgets_dir: Some(assets.clone()),
+        plugin_data: Some(data),
+        ..GatewayConfig::default()
+    };
+    let manifest = "default-gift.json";
+    let segments =
+        widget_asset_segments("/widgets/cloud-overlay/documents/default-gift.json").unwrap();
+    let entry = widget_asset_segments("/widgets/cloud-overlay/").unwrap();
+    let index = assets.join("cloud-overlay/index.html");
+    fs::write(&index, "static bundle").unwrap();
+    fs::write(
+        legacy.join(manifest),
+        r#"{"id":"default-gift","behavior":{"type":"gift-combo"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        widget_asset_path(&config, &segments).await,
+        Some(legacy.join(manifest).canonicalize().unwrap())
+    );
+    assert_eq!(
+        document_allowed_topics(&config, "default-gift").await,
+        document_topics("gift-combo")
+    );
+
+    // The host can migrate an existing id while the process is running.
+    fs::create_dir_all(&private).unwrap();
+    fs::write(
+        private.join(manifest),
+        r#"{"id":"default-gift","behavior":{"type":"ranking"}}"#,
+    )
+    .unwrap();
+    fs::write(private.join("default-gift.js"), "export default {}").unwrap();
+    fs::write(private.join("default-gift.css"), ".board {}").unwrap();
+    for name in [manifest, "default-gift.js", "default-gift.css"] {
+        let path =
+            widget_asset_segments(&format!("/widgets/cloud-overlay/documents/{name}")).unwrap();
+        assert_eq!(
+            widget_asset_path(&config, &path).await,
+            Some(private.join(name).canonicalize().unwrap())
+        );
+    }
+    assert_eq!(
+        document_allowed_topics(&config, "default-gift").await,
+        document_topics("ranking")
+    );
+    assert_eq!(
+        widget_asset_path(&config, &entry).await,
+        Some(index.canonicalize().unwrap())
+    );
+
+    fs::remove_file(private.join(manifest)).unwrap();
+    assert_eq!(widget_asset_path(&config, &segments).await, None);
+    assert_eq!(document_allowed_topics(&config, "default-gift").await, None);
+    fs::remove_dir_all(fixture).unwrap();
+}
+
+#[test]
+fn gateway_declares_the_overlays_page_and_document_grant() {
+    let manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../plugin.json")).unwrap();
+    assert_eq!(manifest["schemaVersion"], 3);
+    assert_eq!(manifest["id"], "tiktools.event-gateway");
+    assert_eq!(manifest["publisher"], "tiktools");
+    assert_eq!(manifest["ui"]["mode"], "webview");
+    assert_eq!(manifest["ui"]["entry"], "ui/index.html");
+    assert_eq!(manifest["ui"]["pages"][0]["id"], "overlays");
+    assert_eq!(manifest["permissions"], json!(["widgets.documents"]));
+    assert_eq!(
+        manifest["capabilities"],
+        json!(["events.subscribe", "widgets.documents"])
+    );
+}

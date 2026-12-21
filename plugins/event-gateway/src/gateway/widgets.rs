@@ -85,26 +85,64 @@ fn base64_encode(bytes: &[u8]) -> String {
     encoded
 }
 
-/// Resolves the topics a widget document (by id) may subscribe to, from
-/// the behavior stored in its manifest next to the served bundle.
-/// `None` means no such (valid) document.
+fn valid_document_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+/// Older hosts write into the staged bundle. Once the host creates its
+/// private documents directory it owns the entire set, including deletions.
+async fn document_path(config: &GatewayConfig, root: &Path, name: &str) -> Option<PathBuf> {
+    let (id, extension) = name.rsplit_once('.')?;
+    if !valid_document_id(id) || !matches!(extension, "json" | "css" | "js") {
+        return None;
+    }
+    if let Some(data) = &config.plugin_data {
+        let base = tokio::fs::canonicalize(data).await.ok()?;
+        let documents = base.join("tiktools.event-gateway").join("documents");
+        match tokio::fs::symlink_metadata(&documents).await {
+            Ok(meta) if meta.is_dir() => {
+                let file = documents.join(name);
+                let canonical = tokio::fs::canonicalize(&file).await.ok()?;
+                return (canonical == file && canonical.is_file()).then_some(canonical);
+            }
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+            _ => return None,
+        }
+    }
+    contained_asset(root, &root.join("cloud-overlay/documents").join(name)).await
+}
+
+async fn contained_asset(root: &Path, path: &Path) -> Option<PathBuf> {
+    let canonical = tokio::fs::canonicalize(path).await.ok()?;
+    let root = tokio::fs::canonicalize(root).await.ok()?;
+    (canonical.starts_with(root) && canonical.is_file()).then_some(canonical)
+}
+
+pub(crate) async fn widget_asset_path(
+    config: &GatewayConfig,
+    segments: &[String],
+) -> Option<PathBuf> {
+    let root = widgets_root(config)?;
+    match segments {
+        [widget, dir, rest @ ..] if widget == "cloud-overlay" && dir == "documents" => {
+            let [name] = rest else { return None };
+            document_path(config, &root, name).await
+        }
+        _ => contained_asset(&root, &root.join(segments.iter().collect::<PathBuf>())).await,
+    }
+}
+
+/// Use the same manifest for HTTP rendering and document-scoped subscriptions.
 pub(crate) async fn document_allowed_topics(
     config: &GatewayConfig,
     doc_id: &str,
 ) -> Option<Vec<String>> {
-    if doc_id.is_empty()
-        || doc_id.len() > 64
-        || !doc_id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
-    {
-        return None;
-    }
     let root = widgets_root(config)?;
-    let path = root
-        .join("cloud-overlay")
-        .join("documents")
-        .join(format!("{doc_id}.json"));
+    let path = document_path(config, &root, &format!("{doc_id}.json")).await?;
     let bytes = tokio::fs::read(&path).await.ok()?;
     let manifest: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
     let behavior_type = manifest
@@ -292,27 +330,12 @@ pub(crate) async fn serve_widget_request(
         )
         .await;
     }
-    let (Some(segments), Some(root)) = (
-        widget_asset_segments(request_path),
-        widgets_root(&state.config),
-    ) else {
+    let Some(segments) = widget_asset_segments(request_path) else {
         return write_widget_404(stream, &state.config, origin).await;
     };
-    let mut path = root.clone();
-    for segment in &segments {
-        path.push(segment);
-    }
-    // Canonicalize to collapse symlinks, then enforce containment: a
-    // compromised asset tree must not serve files outside the widget root.
-    let (Ok(canonical), Ok(root_canonical)) = (
-        tokio::fs::canonicalize(&path).await,
-        tokio::fs::canonicalize(&root).await,
-    ) else {
+    let Some(canonical) = widget_asset_path(&state.config, &segments).await else {
         return write_widget_404(stream, &state.config, origin).await;
     };
-    if !canonical.starts_with(&root_canonical) || !canonical.is_file() {
-        return write_widget_404(stream, &state.config, origin).await;
-    }
     let body = match tokio::fs::read(&canonical).await {
         Ok(body) => body,
         Err(_) => return write_widget_404(stream, &state.config, origin).await,

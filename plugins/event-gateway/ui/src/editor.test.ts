@@ -71,3 +71,10 @@ test('failed save retains draft and reports the host error', async () => {
   expect(model.current.value.title).toBe('Draft');
   expect(model.saveError.value).toBe('Unable to save');
 });
+
+test('the seven-method host foundation cannot enable a partial editor', () => {
+  const { previewDocument, backupDocument, ...foundation } = fixture;
+  expect(editorBridge({ overlaysV1: foundation })).toBeNull();
+  expect(editorBridge({ overlaysV1: { ...foundation, previewDocument } })).toBeNull();
+  expect(editorBridge({ overlaysV1: { ...foundation, backupDocument } })).toBeNull();
+});

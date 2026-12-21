@@ -91,6 +91,23 @@ stager. Keep the UI outside the public widget directory. The catalog can
 recommend this package first and show its details without installing it.
 Only an explicit installation should contribute a page.
 
+### Document storage
+
+The manifest requests `widgets.documents` in both permissions and capabilities.
+[TikTools #480](https://github.com/RemakeLive/TikTools-app/pull/480) at
+`aa9aa4e` implements seven native methods. It still needs isolated preview,
+owner-confirmed backup and SDK support before this editor can be used.
+
+The host writes compiled files under
+`$TIKTOOLS_PLUGIN_DATA_DIR/tiktools.event-gateway/documents`. For the existing
+`/widgets/cloud-overlay/#doc=<id>` URL, the Gateway resolves only the
+corresponding JSON, JS and CSS files under the documents route. WebSocket
+topic selection reads the same manifest. Static assets stay in the bundle.
+Older hosts use the bundle's document directory while the private directory
+is absent. Once the private directory exists, a missing file returns 404
+even if an older copy remains in the bundle. The host must regenerate the
+whole set of saved documents when migrating.
+
 ### Required host support
 
 This draft requires the proposed `PluginBroker.overlaysV1` interface in

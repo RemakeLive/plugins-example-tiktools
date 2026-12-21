@@ -26,8 +26,12 @@
   "trust": "trusted",
   "entry": "event-gateway",
   "protocolVersion": 1,
+  "permissions": [
+    "widgets.documents"
+  ],
   "capabilities": [
-    "events.subscribe"
+    "events.subscribe",
+    "widgets.documents"
   ],
   "eventSubscriptions": [
     "*"
