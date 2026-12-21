@@ -41,19 +41,34 @@ gateway. Its listeners run only while the plugin is enabled.
 
 `/widgets/<kind>/` serves the OBS widgets (follow, gift, chat, share,
 subscribe, likes, ranking and cloud-overlay) when their assets are present.
-The widget sources and build toolchain belong to TikTools. From the
-**TikTools checkout**, prepare development packages or build an archive:
+Build the browser runtime from the root of this repository. The production
+build uses a single Vue runtime and local assets for every supported URL.
 
-```bash
-bun scripts/task.ts prepare-plugins
-bun scripts/task.ts plugins --plugin event-gateway
+```sh
+bun install --frozen-lockfile
+bun run test
+bun run widgets
 ```
 
-Both commands build TikTools' `src/widgets` and include the bundles in the
-gateway's `dist/widgets/`. The archive is written to TikTools' `dist/plugins/`;
-development staging goes to TikTools' `.dev-plugins/tiktools.event-gateway/`.
-`bun run start` in TikTools also prepares it automatically. Select this plugin
-repository with `TIKTOOLS_PLUGINS_REPO` when it is not a sibling checkout.
+For browser tests, install Chromium and build the test-only event hook.
+The gateway suite also builds and starts the Rust process.
+
+```sh
+VITE_TIKTOOLS_WIDGET_TEST_HOOK=1 bun run widgets
+bunx playwright test -c src/widgets/playwright.config.ts
+bunx playwright test -c src/widgets/playwright.gateway.config.ts
+```
+
+From the TikTools checkout, select this repository with
+`TIKTOOLS_PLUGINS_REPO` when it is not a sibling. Run
+`bun scripts/task.ts plugins --plugin event-gateway` to rebuild production
+assets and package them, or `bun scripts/task.ts prepare-plugins` for
+development. Keep the test hook unset for packaging. Saved documents and
+the local preview remain in the host. Event types in
+`src/automation/contracts/generated` and identity helpers in `src/shared`
+were imported from TikTools revision `77ff502a7`. Refresh these copies
+and check the event parsing tests when the host contract changes.
+
 The gateway probes `<executable-dir>/widgets/` then
 `<executable-dir>/dist/widgets/`; the `widgetsDir` setting overrides both.
 Without assets the widget routes answer 404 and the event APIs keep working.
