@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { PluginBroker } from '@tiktools/plugin-ui';
 import { createEditor, templateHasScript } from './editor.ts';
-import { editorBridge } from './bridge.ts';
+import { editorBridge, optionalActions } from './bridge.ts';
 import { stringsFor } from './messages.ts';
 import { widgetKinds, type WidgetKind } from './overlay-host.ts';
 
@@ -11,6 +11,7 @@ const broker = new PluginBroker();
 const locale = ref('en');
 const t = computed(() => stringsFor(locale.value));
 const client = editorBridge(broker);
+const available = optionalActions(client);
 const editor = client ? createEditor(client) : null;
 const current = computed(() => editor?.current.value ?? null);
 const documents = computed(() => editor?.documents.value ?? []);
@@ -80,9 +81,11 @@ function output(action: 'copy' | 'backup' | 'preview' | 'duplicate') {
       return;
     }
     if (action === 'preview') {
+      if (typeof client.previewDocument !== 'function') return;
       if (!(await client.previewDocument({ id: current.value.id })).ok) editor.saveError.value = t.value.gateway.states.unreachable;
       return;
     }
+    if (action === 'backup' && !available.backup) return;
     const result = action === 'backup' ? await editor.publishBackup() : await editor.copyCurrentUrl();
     if (result.ok) notice.value = action === 'backup' ? t.value.documents.backedUp : t.value.source.copied;
     else editor.saveError.value = result.message || t.value.gateway.states.unreachable;
@@ -157,12 +160,18 @@ onBeforeUnmount(() => {
         </div>
         <div class="row">
           <button class="primary" @click="save">{{ t.editor.save }}</button>
-          <button :disabled="dirty || !!diagnostics.length" @click="output('preview')">{{ t.preview.title }}</button>
+          <button :disabled="!available.preview || dirty || !!diagnostics.length"
+            :aria-describedby="available.preview ? undefined : 'preview-unavailable'"
+            @click="output('preview')">{{ t.preview.title }}</button>
           <button :disabled="dirty || !!diagnostics.length || status?.state !== 'ready'" @click="output('copy')">{{ t.source.copy }}</button>
           <button :disabled="dirty" @click="output('duplicate')">{{ t.documents.duplicate }}</button>
-          <button :disabled="dirty || !!diagnostics.length" @click="output('backup')">{{ t.documents.backup }}</button>
+          <button :disabled="!available.backup || dirty || !!diagnostics.length"
+            :aria-describedby="available.backup ? undefined : 'backup-unavailable'"
+            @click="output('backup')">{{ t.documents.backup }}</button>
           <button @click="request('delete')">{{ t.documents.delete }}</button>
         </div>
+        <small v-if="!available.preview" id="preview-unavailable">{{ t.previewUnavailable }}</small>
+        <small v-if="!available.backup" id="backup-unavailable">{{ t.backupUnavailable }}</small>
         <small v-if="dirty">{{ t.documents.saveFirst }}</small>
       </article>
       <p v-else-if="!busy">{{ t.documents.empty }}</p>

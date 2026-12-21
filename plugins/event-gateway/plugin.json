@@ -13,7 +13,7 @@
     "overlays"
   ],
   "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
-  "description": "Create and preview widgets, then copy browser source URLs for OBS. Includes the local Event Gateway.",
+  "description": "Create and edit widgets, then copy browser source URLs for OBS. Includes the local Event Gateway.",
   "longDescription": "Starts a loopback-only event gateway at `127.0.0.1:17452`. The gateway owns browser origin validation, CORS, authentication, WebSocket clients, and the HTTP NDJSON fallback.",
   "icon": "network",
   "tags": [

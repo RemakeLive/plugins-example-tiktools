@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createEditor } from './editor.ts';
-import { editorBridge, type OverlaysV1 } from './bridge.ts';
+import { editorBridge, optionalActions, type OverlaysV1 } from './bridge.ts';
 import { stringsFor } from './messages.ts';
 import { widgetKinds } from './overlay-host.ts';
 
@@ -9,6 +9,8 @@ test('each locale covers all eight existing widget kinds', () => {
   for (const locale of ['en', 'es', 'fr', 'pt-BR', 'zh-CN', 'ja']) {
     const t = stringsFor(locale);
     titles.add(t.editor.save);
+    expect(t.previewUnavailable).toBeTruthy();
+    expect(t.backupUnavailable).toBeTruthy();
     for (const kind of widgetKinds) expect(t.kinds[kind].name.length).toBeGreaterThan(0);
   }
   expect(titles.size).toBe(6);
@@ -25,6 +27,8 @@ const fixture: OverlaysV1 = {
   copyDocumentUrl: unexpected, previewDocument: unexpected, backupDocument: unexpected,
 };
 
+const { previewDocument, backupDocument, ...core } = fixture;
+
 test('a missing or incomplete host contract disables the editor', () => {
   expect(editorBridge({})).toBeNull();
   expect(editorBridge({ overlaysV1: { status: unexpected } })).toBeNull();
@@ -38,7 +42,7 @@ test('a saved document retains its id and behavior when edited and copied', asyn
     behavior: { type: 'reveal', rankingId: 'board', competitionId: 'cup' },
   };
   const client: OverlaysV1 = {
-    ...fixture,
+    ...core,
     async documentsGet(input) {
       requests.push(['documentsGet', input]);
       return { ...saved, updatedAt: 1, css: '' };
@@ -52,11 +56,15 @@ test('a saved document retains its id and behavior when edited and copied', asyn
       return { ok: true };
     },
   };
-  const model = createEditor(client);
+  const api = editorBridge({ overlaysV1: client });
+  if (!api) throw new Error('Seven local methods should enable editing');
+  expect(optionalActions(api)).toEqual({ preview: false, backup: false });
+  const model = createEditor(api);
   expect(await model.openDocument(saved.id)).toBe(true);
   model.current.value!.title = 'New name';
   expect(await model.saveCurrent()).toBe(true);
   expect((await model.copyCurrentUrl()).ok).toBe(true);
+  expect((await model.publishBackup()).ok).toBe(false);
   expect(requests).toEqual([
     ['documentsGet', { id: saved.id }],
     ['documentsSave', { ...saved, title: 'New name' }],
@@ -72,11 +80,19 @@ test('failed save retains draft and reports the host error', async () => {
   expect(model.saveError.value).toBe('Unable to save');
 });
 
-test('the seven-method host foundation cannot enable a partial editor', () => {
-  const { previewDocument, backupDocument, ...foundation } = fixture;
-  expect(editorBridge({ overlaysV1: foundation })).toBeNull();
-  expect(editorBridge({ overlaysV1: { ...foundation, previewDocument } })).toBeNull();
-  expect(editorBridge({ overlaysV1: { ...foundation, backupDocument } })).toBeNull();
+test('each core method is mandatory even when both extras exist', () => {
+  for (const name of Object.keys(core)) {
+    expect(editorBridge({ overlaysV1: { ...fixture, [name]: undefined } })).toBeNull();
+  }
+});
+
+test('preview and backup depend on their own broker methods', () => {
+  expect(optionalActions(null)).toEqual({ preview: false, backup: false });
+  expect(optionalActions(editorBridge({ overlaysV1: { ...core, previewDocument } })))
+    .toEqual({ preview: true, backup: false });
+  expect(optionalActions(editorBridge({ overlaysV1: { ...core, backupDocument } })))
+    .toEqual({ preview: false, backup: true });
+  expect(optionalActions(editorBridge({ overlaysV1: fixture }))).toEqual({ preview: true, backup: true });
 });
 
 test('a successful open clears an earlier document error', async () => {

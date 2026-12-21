@@ -262,7 +262,7 @@ export function createEditor(client: OverlaysV1) {
    */
   async function publishBackup(): Promise<{ ok: boolean; message: string }> {
     const draft = current.value;
-    if (!draft) return { ok: false, message: '' };
+    if (!draft || typeof client.backupDocument !== 'function') return { ok: false, message: '' };
     try {
       const result = await client.backupDocument({
         document: { title: draft.title, behavior: { ...draft.behavior }, template: draft.template },

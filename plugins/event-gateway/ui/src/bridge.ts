@@ -17,17 +17,24 @@ export interface OverlaysV1 {
   }>;
   documentsDelete(input: DocumentId): Promise<Result>;
   copyDocumentUrl(input: DocumentId): Promise<Result>;
-  previewDocument(input: DocumentId): Promise<Result>;
-  backupDocument(input: { document: Source }): Promise<{ id: string; revision: number }>;
+  previewDocument?(input: DocumentId): Promise<Result>;
+  backupDocument?(input: { document: Source }): Promise<{ id: string; revision: number }>;
 }
 
-const methods = [
+const coreMethods = [
   'status', 'documentsList', 'documentsGet', 'documentsCreate', 'documentsSave',
-  'documentsDelete', 'copyDocumentUrl', 'previewDocument', 'backupDocument',
+  'documentsDelete', 'copyDocumentUrl',
 ] as const;
 
 export function editorBridge(broker: object): OverlaysV1 | null {
   const api = (broker as { overlaysV1?: OverlaysV1 }).overlaysV1;
-  if (!api || !methods.every(name => typeof api[name] === 'function')) return null;
+  if (!api || !coreMethods.every(name => typeof api[name] === 'function')) return null;
   return api;
+}
+
+export function optionalActions(client: OverlaysV1 | null) {
+  return {
+    preview: typeof client?.previewDocument === 'function',
+    backup: typeof client?.backupDocument === 'function',
+  };
 }

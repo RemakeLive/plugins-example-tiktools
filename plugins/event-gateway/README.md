@@ -95,8 +95,10 @@ Only an explicit installation should contribute a page.
 
 The manifest requests `widgets.documents` in both permissions and capabilities.
 [TikTools #480](https://github.com/RemakeLive/TikTools-app/pull/480) at
-`aa9aa4e` implements seven native methods. It still needs isolated preview,
-owner-confirmed backup and SDK support before this editor can be used.
+`de5d6ed` implements seven native methods. The experimental adapter in
+[SDK #10](https://github.com/RemakeLive/tiktools-plugin-sdk/pull/10) at
+`a3164f1` exposes those methods. Signed integration and the complete
+migration remain release blockers.
 
 The host writes compiled files under
 `$TIKTOOLS_PLUGIN_DATA_DIR/tiktools.event-gateway/documents`. For the existing
@@ -112,7 +114,9 @@ whole set of saved documents when migrating.
 
 This draft requires the proposed `PluginBroker.overlaysV1` interface in
 [`ui/src/bridge.ts`](ui/src/bridge.ts). SDK 4.4.8 lacks it. The page displays
-a compatibility message when the interface is absent or incomplete. The host
+a compatibility message if any of the first seven methods below are missing.
+Preview and cloud backup are independently optional. Each stays disabled
+with a localized explanation until the broker exposes that method. The host
 must verify the installed package identity, integrity and grant before
 dispatch, deny other callers, and validate each payload. Keep existing
 authorization and confirmation checks. Do not expose a general RPC bridge,
@@ -127,8 +131,8 @@ credentials, raw settings or clipboard contents.
 | documentsSave | Optional id, title, behavior, template | id, diagnostics, css, updatedAt |
 | documentsDelete | id | { ok } |
 | copyDocumentUrl | id | Host copies the URL and returns ok |
-| previewDocument | id | { ok } after opening an isolated preview of the saved document with demo samples |
-| backupDocument | document containing title, behavior, template | id, revision |
+| previewDocument (optional) | id | { ok } after opening an isolated preview of the saved document with demo samples |
+| backupDocument (optional) | document containing title, behavior, template | id, revision |
 
 Each method takes one object unless noted. The host maps status, document
 management and clipboard operations to their existing `widgets.*` counterparts.
