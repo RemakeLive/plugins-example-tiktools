@@ -114,9 +114,10 @@ staging pipeline. Native/process archives are target-specific;
 declarative archives are target-independent. `examples/sonicboom-server-declarative`
 is reference material with a duplicate id and is deliberately excluded.
 
-The Event Gateway serves TikTools' OBS widgets (`src/widgets` in TikTools);
-staging and packaging build them in TikTools and copy them into the package's
-`dist/widgets/`.
+The optional [Event Gateway](plugins/event-gateway/README.md) owns the OBS
+browser runtime in `src/widgets`. Run `bun run widgets` here to build it
+without a TikTools checkout. The TikTools packager stages the output under
+`dist/widgets/` inside the plugin.
 
 ### Developing against a local TikTools checkout
 

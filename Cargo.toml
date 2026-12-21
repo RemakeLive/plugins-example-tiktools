@@ -18,7 +18,7 @@ members = [
 resolver = "2"
 
 [workspace.metadata.packaging]
-tiktools-app-rev = "900f5044c908855ad212bcd86a3c2fa97ef2b29c"
+tiktools-app-rev = "b91ad292508ca8f8c968679c116047cab06e5091"
 
 [workspace.dependencies]
 tiktools-plugin-sdk = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk.git", rev = "88363b3eaad85ac45036e93b1074e9748df134b7" }
