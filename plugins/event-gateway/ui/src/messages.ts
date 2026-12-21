@@ -342,7 +342,7 @@ const messages = {
       "saved": "Design enregistré.",
       "discardTitle": "Annuler les modifications du design ?",
       "discardMessage": "Les modifications non enregistrées de {name} seront perdues.",
-      "discardConfirm": "Annuler"
+      "discardConfirm": "Abandonner les modifications"
     }
   },
   "ja": {

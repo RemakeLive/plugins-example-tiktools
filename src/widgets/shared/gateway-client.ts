@@ -27,6 +27,7 @@ export type GatewayStatus =
   | 'authenticating'
   | 'connected'
   | 'reconnecting'
+  | 'document-changed'
   | 'auth-failed'
   | 'closed';
 
@@ -46,6 +47,7 @@ export interface GatewayClientOptions {
   token?: string | (() => string | null) | null;
   /** Widget document id; sent as `?doc=` so the gateway can scope topics. */
   docId?: string;
+  manifestRevision?: string;
   topics?: readonly string[];
   heartbeatMs?: number;
   reconnectRandom?: () => number;
@@ -63,6 +65,7 @@ export class GatewayClient {
   private readonly host: string;
   private readonly port: number;
   private readonly resolveToken: () => string | null;
+  private readonly manifestRevision: string | undefined;
   private readonly docId: string | undefined;
   private readonly topics: readonly string[];
   private readonly heartbeatMs: number;
@@ -92,6 +95,7 @@ export class GatewayClient {
     this.resolveToken =
       typeof token === 'function' ? token : () => (token && token.trim() !== '' ? token : null);
     this.docId = options.docId;
+    this.manifestRevision = options.manifestRevision;
     this.topics = options.topics ?? DEFAULT_TOPICS;
     this.heartbeatMs = options.heartbeatMs ?? HEARTBEAT_INTERVAL_MS;
     this.reconnectRandom = options.reconnectRandom;
@@ -236,6 +240,8 @@ export class GatewayClient {
       this.handleControl(parsed);
       return;
     }
+    // A document socket may receive events before subscription confirmation.
+    if (this.docId && this.status !== 'connected') return;
     if (!isDomainEventEnvelope(parsed)) {
       log.warn('ignoring malformed gateway frame');
       return;
@@ -274,6 +280,16 @@ export class GatewayClient {
         break;
       case 'subscribed':
         if (this.awaitingAuth || this.handshakeTimer === null) break;
+        // A reconnect may have crossed a host publication. Older gateways
+        // omit both markers, so also check for a partial acknowledgment.
+        if (this.docId && (this.manifestRevision !== message.manifestRevision
+          || this.topics.some(topic => !message.topics.includes(topic)))) {
+          this.intentionalClose = true;
+          this.closeSocket();
+          this.unbindOnlineHandler();
+          this.setStatus('document-changed');
+          return;
+        }
         this.clearHandshake();
         this.attempt = 0;
         this.setStatus('connected');

@@ -142,6 +142,7 @@ export function createEditor(client: OverlaysV1) {
     try {
       const loaded = parseDocument(await client.documentsGet({ id }));
       if (!loaded) return false;
+      documentsError.value = null;
       current.value = loaded;
       diagnostics.value = [];
       saveError.value = null;
@@ -228,14 +229,15 @@ export function createEditor(client: OverlaysV1) {
   async function deleteDocumentById(id: string): Promise<boolean> {
     try {
       if (!(await client.documentsDelete({ id })).ok) return false;
+      documents.value = documents.value.filter(doc => doc.id !== id);
       const wasCurrent = current.value?.id === id;
       if (wasCurrent) {
         current.value = null;
         diagnostics.value = [];
       }
       await loadDocuments();
-      if (wasCurrent) {
-        const next = documents.value[0];
+      if (wasCurrent && documentsError.value === null) {
+        const next = documents.value.find(doc => doc.id !== id);
         if (next) await openDocument(next.id);
       }
       return true;

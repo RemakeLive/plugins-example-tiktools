@@ -154,3 +154,33 @@ stage the process plus SFC and widget assets, and run the following checks.
    Existing OBS document links and supported static paths still work.
 3. Removing the package removes the page and listener. Reinstallation can
    still open the same document. An unverified package has no bridge access.
+
+### Publication and rollback
+
+Keep the host and Gateway on compatible versions. Stage the updated
+Gateway and its matching browser runtime first. Before switching readers,
+pause edits, preserve the document database and previous publication, then
+regenerate and verify the complete private set from the current saved
+sources. A partial directory is unsafe for cutover because it takes
+precedence for every ID. Verify the same OBS URLs, assets and expected
+events for existing, edited and newly created IDs before resuming edits.
+
+The Gateway labels each manifest response with
+`X-TikTools-Manifest-Revision` and its document subscription acknowledgment
+with `manifestRevision`. Both identify the JSON bytes used for that read.
+On connection or reconnection the runtime requires matching markers and
+all requested topics. Older servers omit both markers. If the document
+changed, refresh the original browser source in OBS to load it again.
+Refresh previously loaded sources when deploying this runtime. The marker
+does not track edits to JS or CSS alone or push changes to open sockets.
+
+After private publication, rolling back the Gateway alone to a bundle-only
+version is unsupported. It can show stale content or lose access to new
+IDs even when its health check passes. Prefer a rollback version that
+reads the same private publication. If a legacy version is required,
+stop the Gateway and edits, preserve current sources and use a compatible
+host's controlled restore to regenerate the **current** complete bundle
+publication with the same IDs and deletions. Never modify a signed package
+in place. If a supported restore is unavailable, retain the compatible
+reader. Verify the same source URLs and event delivery before resuming.
+Regenerate the private set before upgrading again after any legacy edits.

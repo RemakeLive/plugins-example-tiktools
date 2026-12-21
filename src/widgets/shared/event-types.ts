@@ -196,7 +196,7 @@ export interface EventGapData {
 
 export type GatewayControlMessage =
   | { type: 'authenticated' }
-  | { type: 'subscribed'; topics: string[] }
+  | { type: 'subscribed'; topics: string[]; manifestRevision?: string }
   | { type: 'pong' }
   | { type: 'error'; error: string };
 

@@ -510,7 +510,7 @@ async fn reconcile_drops_only_finished_tasks() {
 
 #[tokio::test]
 async fn saved_documents_switch_together_without_changing_static_widget_paths() {
-    use super::widgets::{document_allowed_topics, widget_asset_path, widget_asset_segments};
+    use super::widgets::{document_scope, widget_asset_path, widget_asset_segments};
     use std::fs;
 
     let fixture = std::env::temp_dir().join(format!("gateway-docs-{}", std::process::id()));
@@ -540,10 +540,8 @@ async fn saved_documents_switch_together_without_changing_static_widget_paths() 
         widget_asset_path(&config, &segments).await,
         Some(legacy.join(manifest).canonicalize().unwrap())
     );
-    assert_eq!(
-        document_allowed_topics(&config, "default-gift").await,
-        document_topics("gift-combo")
-    );
+    let legacy_scope = document_scope(&config, "default-gift").await.unwrap();
+    assert_eq!(legacy_scope.topics, document_topics("gift-combo").unwrap());
 
     // The host can migrate an existing id while the process is running.
     fs::create_dir_all(&private).unwrap();
@@ -562,18 +560,17 @@ async fn saved_documents_switch_together_without_changing_static_widget_paths() 
             Some(private.join(name).canonicalize().unwrap())
         );
     }
-    assert_eq!(
-        document_allowed_topics(&config, "default-gift").await,
-        document_topics("ranking")
-    );
+    let private_scope = document_scope(&config, "default-gift").await.unwrap();
+    assert_eq!(private_scope.topics, document_topics("ranking").unwrap());
     assert_eq!(
         widget_asset_path(&config, &entry).await,
         Some(index.canonicalize().unwrap())
     );
 
+    assert_ne!(legacy_scope.revision, private_scope.revision);
     fs::remove_file(private.join(manifest)).unwrap();
     assert_eq!(widget_asset_path(&config, &segments).await, None);
-    assert_eq!(document_allowed_topics(&config, "default-gift").await, None);
+    assert_eq!(document_scope(&config, "default-gift").await, None);
     fs::remove_dir_all(fixture).unwrap();
 }
 

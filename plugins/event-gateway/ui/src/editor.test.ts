@@ -78,3 +78,49 @@ test('the seven-method host foundation cannot enable a partial editor', () => {
   expect(editorBridge({ overlaysV1: { ...foundation, previewDocument } })).toBeNull();
   expect(editorBridge({ overlaysV1: { ...foundation, backupDocument } })).toBeNull();
 });
+
+test('a successful open clears an earlier document error', async () => {
+  const model = createEditor({
+    ...fixture,
+    async documentsGet({ id }) {
+      if (id === 'A') throw new Error('A unavailable');
+      return { id, title: id, behavior: {}, template: '', css: '', updatedAt: 1 };
+    },
+  });
+  expect(await model.openDocument('A')).toBe(false);
+  expect(model.documentsError.value).toBe('A unavailable');
+  expect(await model.openDocument('B')).toBe(true);
+  expect(model.documentsError.value).toBeNull();
+});
+
+for (const refreshFails of [true, false]) {
+  test(`deletion removes the row when the list refresh ${refreshFails ? 'fails' : 'succeeds'}`, async () => {
+    const opens: string[] = [];
+    const model = createEditor({
+      ...fixture,
+      async documentsGet({ id }) {
+        opens.push(id);
+        return { id, title: id, behavior: {}, template: '', css: '', updatedAt: 1 };
+      },
+      async documentsDelete() { return { ok: true }; },
+      async documentsList() {
+        if (refreshFails) throw new Error('Refresh failed');
+        return [rows[1]!];
+      },
+    });
+    const rows = ['A', 'B'].map(id => ({ id, title: id, behaviorType: 'ranking', hasScript: false, updatedAt: 1 }));
+    model.documents.value = rows;
+    await model.openDocument('A');
+    expect(await model.deleteCurrent()).toBe(true);
+    expect(model.documents.value.map(doc => doc.id)).toEqual(['B']);
+    expect(opens).toEqual(refreshFails ? ['A'] : ['A', 'B']);
+    expect(model.documentsError.value).toBe(refreshFails ? 'Refresh failed' : null);
+    expect(model.current.value?.id).toBe(refreshFails ? undefined : 'B');
+  });
+}
+
+test('French discard and cancel labels distinguish the two outcomes', () => {
+  const fr = stringsFor('fr');
+  expect(fr.cancel).toBe('Annuler');
+  expect(fr.editor.discardConfirm).toBe('Abandonner les modifications');
+});

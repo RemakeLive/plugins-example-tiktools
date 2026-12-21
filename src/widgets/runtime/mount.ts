@@ -93,9 +93,13 @@ export async function boot(): Promise<void> {
     return;
   }
   let manifest: WidgetManifest | null = null;
+  let manifestRevision: string | undefined;
   try {
     const response = await fetch(`documents/${id}.json`, { cache: 'no-store' });
-    if (response.ok) manifest = readManifest(await response.json(), id);
+    if (response.ok) {
+      manifest = readManifest(await response.json(), id);
+      manifestRevision = response.headers.get('X-TikTools-Manifest-Revision') ?? undefined;
+    }
   } catch {
     manifest = null;
   }
@@ -113,7 +117,7 @@ export async function boot(): Promise<void> {
 
   const mode = isPreviewHash(window.location.hash) ? 'preview' : 'live';
   createApp({
-    render: () => h(WidgetHost, { componentUrl, behavior: manifest.behavior, docId: id, mode }),
+    render: () => h(WidgetHost, { componentUrl, behavior: manifest.behavior, docId: id, manifestRevision, mode }),
   }).mount('#app');
   reportHeightToParent();
 }

@@ -136,11 +136,21 @@ pub(crate) async fn widget_asset_path(
     }
 }
 
-/// Use the same manifest for HTTP rendering and document-scoped subscriptions.
-pub(crate) async fn document_allowed_topics(
-    config: &GatewayConfig,
-    doc_id: &str,
-) -> Option<Vec<String>> {
+#[derive(Debug, PartialEq)]
+pub(crate) struct DocumentScope {
+    pub topics: Vec<String>,
+    pub revision: String,
+}
+
+// A consistency marker only. The gateway always derives access from the
+// on-disk behavior, never from a revision provided by the browser.
+fn manifest_revision(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    format!("{:x}", sha2::Sha256::digest(bytes))
+}
+
+/// Snapshot the revision and topic scope from a single read.
+pub(crate) async fn document_scope(config: &GatewayConfig, doc_id: &str) -> Option<DocumentScope> {
     let root = widgets_root(config)?;
     let path = document_path(config, &root, &format!("{doc_id}.json")).await?;
     let bytes = tokio::fs::read(&path).await.ok()?;
@@ -149,7 +159,10 @@ pub(crate) async fn document_allowed_topics(
         .get("behavior")
         .and_then(|behavior| behavior.get("type"))
         .and_then(serde_json::Value::as_str)?;
-    super::auth::document_topics(behavior_type)
+    Some(DocumentScope {
+        topics: super::auth::document_topics(behavior_type)?,
+        revision: manifest_revision(&bytes),
+    })
 }
 pub(crate) const WIDGETS_INDEX: &str = "/widgets";
 
@@ -342,6 +355,22 @@ pub(crate) async fn serve_widget_request(
     };
     let file_name = segments.last().map(String::as_str).unwrap_or_default();
     let content_type = widget_content_type(file_name);
+    if matches!(segments.as_slice(), [widget, folder, file]
+        if widget == "cloud-overlay" && folder == "documents" && file.ends_with(".json"))
+    {
+        let revision = manifest_revision(&body);
+        return write_http_response_with_headers(
+            stream,
+            200,
+            "OK",
+            content_type,
+            &body,
+            origin,
+            &state.config,
+            &[("X-TikTools-Manifest-Revision", &revision)],
+        )
+        .await;
+    }
     if content_type.starts_with("text/html") {
         let csp = widget_page_csp(&body);
         return write_http_response_with_headers(
