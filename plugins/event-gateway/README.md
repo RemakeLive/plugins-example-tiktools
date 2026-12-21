@@ -81,3 +81,59 @@ URL including the fragment from the gateway port and the scoped `widgetToken`.
 The widget client authenticates to `/ws/widgets`, which accepts only that
 credential and the explicit widget topic allowlist. The full gateway `token`
 belongs to `/events` and `/ws`; do not put it in an OBS browser-source URL.
+
+## Overlays editor integration draft
+
+The proposed package keeps the process id `tiktools.event-gateway`, executable,
+loopback configuration and existing `widgets/` tree. The schema 3 webview
+page `overlays` loads `ui/index.html` through the standard isolated SFC
+stager. Keep the UI outside the public widget directory. The catalog can
+recommend this package first and show its details without installing it.
+Only an explicit installation should contribute a page.
+
+### Required host support
+
+This draft requires the proposed `PluginBroker.overlaysV1` interface in
+[`ui/src/bridge.ts`](ui/src/bridge.ts). SDK 4.4.8 lacks it. The page displays
+a compatibility message when the interface is absent or incomplete. The host
+must verify the installed package identity, integrity and grant before
+dispatch, deny other callers, and validate each payload. Keep existing
+authorization and confirmation checks. Do not expose a general RPC bridge,
+credentials, raw settings or clipboard contents.
+
+| overlaysV1 method | Input | Response |
+| --- | --- | --- |
+| status | No arguments | Existing state, port and sanitized error |
+| documentsList | No arguments | Existing document summaries |
+| documentsGet | id | Existing document |
+| documentsCreate | kind | New document |
+| documentsSave | Optional id, title, behavior, template | id, diagnostics, css, updatedAt |
+| documentsDelete | id | { ok } |
+| copyDocumentUrl | id | Host copies the URL and returns ok |
+| previewDocument | id | { ok } after opening an isolated preview of the saved document with demo samples |
+| backupDocument | document containing title, behavior, template | id, revision |
+
+Each method takes one object unless noted. The host maps status, document
+management and clipboard operations to their existing `widgets.*` counterparts.
+Map `backupDocument` to `bundles.overlays.create` with explicit user consent.
+The new `previewDocument` method requires a host implementation. All methods
+return promises. The host must sanitize errors before returning them.
+
+Keep existing data in place and preserve document IDs and served paths on
+upgrade. Resolve preview destinations from validated saved IDs in the host.
+Never evaluate a saved template in the editor. The plugin CSP and sandbox
+remain unchanged. Do not start a listener on the editor's behalf.
+
+### Integration gates
+
+Before enabling the page, pin a compatible SDK and minimum app version,
+stage the process plus SFC and widget assets, and run the following checks.
+
+1. A clean profile has no feature routes, navigation, demo, widget files,
+   editor strings or Gateway listener. Opening catalog details changes none
+   of these.
+2. An explicitly installed, verified package supplies one localized page.
+   An old document opens, saves under the same id and previews in isolation.
+   Existing OBS document links and supported static paths still work.
+3. Removing the package removes the page and listener. Reinstallation can
+   still open the same document. An unverified package has no bridge access.
