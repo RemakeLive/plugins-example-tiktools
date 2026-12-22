@@ -141,7 +141,17 @@ function stripFragment(): void {
 async function loadComponent(): Promise<void> {
   try {
     const loaded = await import(/* @vite-ignore */ props.componentUrl) as { default?: Component };
-    if (loaded.default) loadedComponent.value = loaded.default;
+    const component = loaded.default;
+    // Template-only compiler output reads fields from the Vue instance.
+    // Undeclared inputs otherwise fall through to the root as DOM attributes.
+    if (component && typeof component === 'object' && 'render' in component
+      && !('props' in component) && !('setup' in component)) {
+      loadedComponent.value = {
+        ...component,
+        props: ['winner', 'rows', 'total', 'paused', 'degraded', 'name', 'username',
+          'avatarUrl', 'message', 'gift', 'count', 'diamonds', 'giftIconUrl', 'streaking', 'emoteOnly', 'emotes'],
+      };
+    } else if (component) loadedComponent.value = component;
     else loadError.value = 'compiled template did not export a component';
   } catch (failure) {
     log.warn('template unavailable', failure);

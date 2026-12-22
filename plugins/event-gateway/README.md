@@ -191,3 +191,66 @@ For Wayland replace `xclip -selection clipboard` with `wl-copy`.
 url=$(bun scripts/widget-revisions.ts "$DATA_ROOT" setup "$PORT" ranking "$RANKING_ID") &&
   printf '%s' "$url" | xclip -selection clipboard
 ```
+
+### Edit and regenerate a private source
+
+Run the owner tools from the plugin checkout with Bun and the trusted
+TikTools compiler (tested with tools-v0.1.4). Set `TIKTOOLS_TOOLCHAIN_BIN` to
+its absolute executable path. Stop all local writers and the gateway before
+changing documents. Use an existing private documents directory. For a
+legacy publication, make an asset backup first. Compiled assets alone cannot
+recover editable source.
+
+Create a private JSON file outside the served directory, for example:
+
+```json
+{
+  "title": "Final",
+  "behavior": { "type": "reveal", "rankingId": "season", "competitionId": "final" },
+  "template": "<template><strong>{{ winner }}</strong></template>"
+}
+```
+
+```sh
+bun scripts/widget-source.ts "$DATA_ROOT" save "$DOC_ID" final.json --confirm
+bun scripts/widget-source.ts "$DATA_ROOT" open "$DOC_ID" working-copy.json
+# Edit the new working copy in your local editor, then save at the original ID.
+bun scripts/widget-source.ts "$DATA_ROOT" save "$DOC_ID" working-copy.json --confirm
+bun scripts/widget-source.ts "$DATA_ROOT" list "$DOC_ID"
+bun scripts/widget-source.ts "$DATA_ROOT" repair "$DOC_ID" "$SOURCE_REVISION" --confirm
+```
+
+Save and repair compile before switching the publication. They replace the
+selected local ID. Keep the same gateway port and OBS URL. Restart the gateway
+and refresh the source to verify the result. Source revisions are kept under
+`private-widget-sources` alongside the private asset backup directory. Keep
+both private directories with your profile when moving it.
+
+### Private Cloud revisions
+
+The separate owner command uses the official Cloud v3 API. It accepts an
+authorized owner Bearer session only through standard input. Use an existing
+private session pipe in place of `owner-session` below. Never paste a session
+into a command, store one in a document or give it to a widget. If a session
+is unavailable, the local tools above work offline.
+
+```sh
+owner-session | bun scripts/widget-cloud.ts list
+owner-session | bun scripts/widget-cloud.ts backup "$DATA_ROOT" "$DOC_ID" --confirm
+owner-session | bun scripts/widget-cloud.ts list "$CLOUD_ID"
+owner-session | bun scripts/widget-cloud.ts backup "$DATA_ROOT" "$DOC_ID" "$CLOUD_ID" "$CURRENT_REVISION" --confirm
+owner-session | bun scripts/widget-cloud.ts download "$CLOUD_ID" "$REVISION" review.json
+```
+
+Download writes a new private file without running it. Review the template,
+including scripts and subject IDs, then use the local save command on
+`review.json` with the **original local ID** to restore. A revision conflict
+requires reviewing the current Cloud version before retrying. To remove an
+entire private Cloud document **and all its revisions**, run
+`owner-session | bun scripts/widget-cloud.ts delete-all "$CLOUD_ID" --confirm`.
+This leaves local sources and OBS output intact.
+
+For retention without deleting the document, review its revision list and
+run `owner-session | bun scripts/widget-cloud.ts prune "$CLOUD_ID" 3 --confirm`
+to retain the newest three revisions. The server protects current, pending
+and published revisions. The allowed retention count is 1–100.
