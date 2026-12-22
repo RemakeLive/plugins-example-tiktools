@@ -56,12 +56,14 @@ jobs:
           # verified release-asset download exactly as documented.
           git clone --depth 1 --branch "$PREBIND_VERSION" https://github.com/RemakeLive/prebind /tmp/prebind-src
           (cd /tmp/prebind-src && cargo build --release --locked -p prebind-builder)
-          mkdir -p /tmp/prebind-cli/bin
+          # Install next to cargo itself: ~/.cargo/bin is already on PATH
+          # on every platform, and the Windows runner cannot resolve unix
+          # paths written to GITHUB_PATH.
           exe=/tmp/prebind-src/target/release/prebind-builder
-          [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
-          cp "$exe" "/tmp/prebind-cli/bin/cargo-prebind$([ "$RUNNER_OS" = "Windows" ] && echo .exe)"
-          echo "/tmp/prebind-cli/bin" >> "$GITHUB_PATH"
-          test -x /tmp/prebind-cli/bin/cargo-prebind || test -f /tmp/prebind-cli/bin/cargo-prebind.exe
+          out="$HOME/.cargo/bin/cargo-prebind"
+          if [ "$RUNNER_OS" = "Windows" ]; then exe="$exe.exe"; out="$out.exe"; fi
+          cp "$exe" "$out"
+          cargo prebind 2>&1 | head -1 | grep -q PREBIND-E100
       - name: Verify the vendored SDK against the rc.3 pin
         run: bun scripts/vendor-sdk.ts verify
       - name: Input hashes
