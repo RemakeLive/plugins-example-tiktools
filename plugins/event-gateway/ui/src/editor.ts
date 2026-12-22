@@ -97,6 +97,8 @@ export function createEditor(client: OverlaysV1) {
   /** Bumped after every successful save so the preview iframe reloads. */
   const savedTick = ref(0);
   let probeGeneration = 0;
+  let selection = 0;
+  let listRequest = 0;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   let disposed = false;
@@ -132,73 +134,82 @@ export function createEditor(client: OverlaysV1) {
   }
 
   async function loadDocuments(): Promise<void> {
+    if (disposed) return;
+    const request = ++listRequest;
     try {
       const result = await client.documentsList();
+      if (request !== listRequest) return;
       documents.value = Array.isArray(result) ? result.map(parseSummary).filter((doc) => doc !== null) : [];
       documentsError.value = null;
     } catch (failure) {
-      documentsError.value = errorMessage(failure);
+      if (request === listRequest) documentsError.value = errorMessage(failure);
     }
   }
 
   async function openDocument(id: string): Promise<boolean> {
+    if (disposed) return false;
+    const request = ++selection;
     try {
       const loaded = parseDocument(await client.documentsGet({ id }));
-      if (!loaded) return false;
+      if (request !== selection || loaded?.id !== id) return false;
       documentsError.value = null;
       current.value = loaded;
       diagnostics.value = [];
       saveError.value = null;
       return true;
     } catch (failure) {
-      documentsError.value = errorMessage(failure);
+      if (request === selection) documentsError.value = errorMessage(failure);
       return false;
     }
   }
 
   async function createDocument(kind: WidgetKind): Promise<boolean> {
+    if (disposed) return false;
+    const request = ++selection;
     try {
       const created = parseDocument(await client.documentsCreate({ kind }));
       if (!created) return false;
       await loadDocuments();
+      if (request !== selection) return false;
       current.value = created;
       diagnostics.value = [];
       saveError.value = null;
       return true;
     } catch (failure) {
-      documentsError.value = errorMessage(failure);
+      if (request === selection) documentsError.value = errorMessage(failure);
       return false;
     }
   }
 
   async function saveCurrent(): Promise<boolean> {
     const draft = current.value;
-    if (!draft || saving.value) return false;
+    if (disposed || !draft || saving.value) return false;
+    const source = { title: draft.title, template: draft.template, behavior: { ...draft.behavior } };
     saving.value = true;
     saveError.value = null;
     try {
       const result = await client.documentsSave({
         id: draft.id,
-        title: draft.title,
-        behavior: { ...draft.behavior },
-        template: draft.template,
+        ...source,
       });
-      if (!isPlainRecord(result) || result.id !== draft.id) return false;
-      diagnostics.value = parseDiagnostics(result.diagnostics);
+      if (disposed || !isPlainRecord(result) || result.id !== draft.id) return false;
       const summary: WidgetDocumentSummary = {
         id: draft.id,
-        title: draft.title,
-        behaviorType: String(draft.behavior.type ?? ''),
-        hasScript: templateHasScript(draft.template),
+        title: source.title,
+        behaviorType: String(source.behavior.type ?? ''),
+        hasScript: templateHasScript(source.template),
         updatedAt: typeof result.updatedAt === 'number' ? result.updatedAt : draft.updatedAt,
       };
       documents.value = documents.value.map((doc) => (doc.id === draft.id ? summary : doc));
+      // The list still needs the saved metadata even if a newer selection won.
+      if (current.value !== draft) return false;
+      diagnostics.value = parseDiagnostics(result.diagnostics);
       const savedCss = typeof result.css === 'string' ? result.css : '';
       current.value = { ...draft, css: savedCss, updatedAt: summary.updatedAt };
       savedTick.value += 1;
       return true;
     } catch (failure) {
-      saveError.value = errorMessage(failure);
+      if (!disposed && current.value === draft) saveError.value = errorMessage(failure);
       return false;
     } finally {
       saving.value = false;
@@ -209,6 +220,8 @@ export function createEditor(client: OverlaysV1) {
   async function duplicateCurrent(): Promise<boolean> {
     const draft = current.value;
     if (!draft) return false;
+    if (disposed) return false;
+    const request = ++selection;
     try {
       const result = await client.documentsSave({
         title: `${draft.title} copy`,
@@ -217,9 +230,10 @@ export function createEditor(client: OverlaysV1) {
       });
       if (!isPlainRecord(result) || typeof result.id !== 'string') return false;
       await loadDocuments();
+      if (request !== selection) return false;
       return await openDocument(result.id);
     } catch (failure) {
-      documentsError.value = errorMessage(failure);
+      if (request === selection) documentsError.value = errorMessage(failure);
       return false;
     }
   }
@@ -230,8 +244,10 @@ export function createEditor(client: OverlaysV1) {
    * the open one adopts the first remaining document.
    */
   async function deleteDocumentById(id: string): Promise<boolean> {
+    if (disposed) return false;
+    const request = selection;
     try {
-      if (!(await client.documentsDelete({ id })).ok) return false;
+      if (!(await client.documentsDelete({ id })).ok || disposed) return false;
       documents.value = documents.value.filter(doc => doc.id !== id);
       const wasCurrent = current.value?.id === id;
       if (wasCurrent) {
@@ -239,7 +255,7 @@ export function createEditor(client: OverlaysV1) {
         diagnostics.value = [];
       }
       await loadDocuments();
-      if (wasCurrent && documentsError.value === null) {
+      if (request === selection && wasCurrent && documentsError.value === null) {
         const next = documents.value.find(doc => doc.id !== id);
         if (next) await openDocument(next.id);
       }
@@ -316,6 +332,8 @@ export function createEditor(client: OverlaysV1) {
     copyDocumentUrlById,
     dispose() {
       disposed = true;
+      selection++;
+      listRequest++;
       probeGeneration++;
       clearRetry();
       refreshing.value = false;

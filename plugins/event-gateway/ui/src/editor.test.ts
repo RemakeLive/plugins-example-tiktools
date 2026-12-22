@@ -213,3 +213,52 @@ test('disposal leaves no orphan timer after two overlapping refreshes finish', a
     jest.useRealTimers();
   }
 });
+
+function documentFixture(id: string) {
+  return { id, title: id, behavior: { type: 'chat' }, template: '', css: '', updatedAt: 1 };
+}
+
+test('the last selection wins when an older open finishes or fails late', async () => {
+  const first = Promise.withResolvers<ReturnType<typeof documentFixture>>();
+  const second = Promise.withResolvers<ReturnType<typeof documentFixture>>();
+  const model = createEditor({
+    ...core,
+    documentsGet: ({ id }) => id === 'A' ? first.promise : id === 'B' ? second.promise : Promise.resolve(documentFixture(id)),
+  });
+  const a = model.openDocument('A');
+  const b = model.openDocument('B');
+  expect(await model.openDocument('C')).toBe(true);
+  second.resolve(documentFixture('B'));
+  expect(await b).toBe(false);
+  first.reject(new Error('stale'));
+  expect(await a).toBe(false);
+  expect(model.current.value?.id).toBe('C');
+  expect(model.documentsError.value).toBeNull();
+});
+
+test('a background save updates its list row without replacing the selected document or preview', async () => {
+  const result = Promise.withResolvers<Awaited<ReturnType<OverlaysV1['documentsSave']>>>();
+  const model = createEditor({
+    ...core,
+    documentsGet: async ({ id }) => documentFixture(id),
+    documentsSave: () => result.promise,
+  });
+  model.documents.value = [{ id: 'A', title: 'old', behaviorType: 'chat', hasScript: false, updatedAt: 1 }];
+  await model.openDocument('A');
+  const saving = model.saveCurrent();
+  await model.openDocument('B');
+  result.resolve({ id: 'A', updatedAt: 2, css: '.a{}', diagnostics: [{ message: 'from A' }] });
+  expect(await saving).toBe(false);
+  expect(model.documents.value[0]?.updatedAt).toBe(2);
+  expect(model.current.value).toEqual(documentFixture('B'));
+  expect(model.diagnostics.value).toEqual([]);
+  expect(model.savedTick.value).toBe(0);
+});
+
+test('disposal fences pending document reads', async () => {
+  const model = createEditor({ ...core, documentsGet: async ({ id }) => documentFixture(id) });
+  const open = model.openDocument('A');
+  model.dispose();
+  expect(await open).toBe(false);
+  expect(model.current.value).toBeNull();
+});
