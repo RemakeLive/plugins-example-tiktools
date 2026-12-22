@@ -6,7 +6,8 @@ use std::time::Duration;
 #[path = "../.prebind/modules.rs"]
 mod prebind_modules;
 
-fn main() {
+#[test]
+fn wire_smoke() {
     let mut client = prebind_modules::vad::connect_with_timeout(Duration::from_secs(20))
         .expect("connect to vad provider");
     let status = client.status().expect("status call");
@@ -16,5 +17,5 @@ fn main() {
     println!("events: {events}");
     assert_eq!(events, "[]");
     client.stop().expect("stop call");
-    println!("vad wire smoke passed");
+    
 }
