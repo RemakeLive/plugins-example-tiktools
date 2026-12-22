@@ -281,7 +281,7 @@ pub fn drain_events() -> prebind::Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Vad, VadTransition, window_samples};
+    use super::{Vad, VadTransition, window_samples, WINDOW_MS};
 
     #[test]
     fn staccato_clicks_never_start_speech() {
