@@ -280,3 +280,9 @@ has no host IPC or Cloud session. Cloud operations remain in the owner CLI.
 
 Run `node scripts/test-widget-editor.mjs` with Xvfb and the same compiler
 configuration for an isolated gateway, GTK clipboard and WebKit smoke test.
+
+The desktop checks the selected listener's manifest, JavaScript and CSS
+revisions against the local publication before copying or previewing. This is
+a point-in-time check. Recheck after switching listeners or profiles. Existing
+clients keep their admitted event scope. **Stop Gateway before changing a
+document's scope and restart it after saving** to retire those sessions.

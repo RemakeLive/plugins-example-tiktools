@@ -22,6 +22,7 @@ class Editor(Gtk.Window):
             raise ValueError("Invalid document ID or port")
         super().__init__(title="Event Gateway — " + document)
         self.root, self.document = Path(root).resolve(strict=True), document
+        self.port = str(port)
         self.url = f"http://127.0.0.1:{port}/widgets/cloud-overlay/#doc={document}"
         self.set_default_size(850, 550)
         self.set_border_width(12)
@@ -61,7 +62,7 @@ class Editor(Gtk.Window):
         try:
             action()
         except (OSError, ValueError, subprocess.SubprocessError):
-            self.status.set_text("Operation failed. Check the source, compiler and data folder. "
+            self.status.set_text("Operation failed. Check the source, compiler, folder and Gateway port. "
                                  "Load a private revision and save to repair missing output.")
 
     def command(self, tool, action, *args):
@@ -113,7 +114,9 @@ class Editor(Gtk.Window):
     def save(self):
         data = self.buffer.get_text(*self.buffer.get_bounds(), True)
         json.loads(data)
-        if not self.confirm("Publish this trusted widget to " + self.url + "?"):
+        if not self.confirm("Publish this trusted widget to " + self.url + "?\n"
+                            "Existing viewers keep their previous event access. If changing scope, "
+                            "stop Gateway before saving and restart it afterwards."):
             return
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "source.json"
@@ -125,14 +128,14 @@ class Editor(Gtk.Window):
         self.status.set_text("Published revision " + key)
 
     def copy_url(self):
-        self.command("revisions", "check")
+        self.command("revisions", "listener", self.port)
         clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
         clipboard.set_text(self.url, -1)
         clipboard.store()
         self.status.set_text("Copied " + self.url)
 
     def preview(self):
-        self.command("revisions", "check")
+        self.command("revisions", "listener", self.port)
         window = Gtk.Window(title="Published preview", transient_for=self, destroy_with_parent=True)
         window.set_default_size(720, 405)
         browser = WebKit2.WebView.new_with_context(WebKit2.WebContext.new_ephemeral())

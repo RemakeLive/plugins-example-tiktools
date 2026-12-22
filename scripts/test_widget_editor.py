@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import sys
+import subprocess
+import shutil
 from widget_editor import Editor, Gdk, Gtk
 from gi.repository import GLib
 
@@ -15,6 +17,19 @@ editor.buffer.set_text(json.dumps(doc))
 editor.buttons["Save and publish"].clicked()
 first = editor.versions.get_active_id()
 assert first, editor.status.get_text()
+other = Path(root) / "other"
+shutil.copytree(Path(root) / "tiktools.event-gateway", other / "tiktools.event-gateway")
+other_manifest = other / "tiktools.event-gateway/documents/test-native.json"
+with other_manifest.open("ab") as stream:
+    stream.write(b"\n")
+editor.root = other
+try:
+    editor.copy_url()
+except subprocess.CalledProcessError:
+    pass
+else:
+    raise AssertionError("Unexpected clipboard success on mismatched publication")
+editor.root = Path(root)
 editor.copy_url()
 assert Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text() == (
     f"http://127.0.0.1:{port}/widgets/cloud-overlay/#doc=test-native")
