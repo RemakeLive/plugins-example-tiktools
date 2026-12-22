@@ -5,6 +5,8 @@ edition = "2021"
 publish = false
 description = "Reference evidence event processor extracting deterministic local text intelligence for host decision rules"
 
+[package.metadata.prebind]
+
 [package.metadata.prebind.textintel]
 version = 1
 api = "TextIntel"
@@ -13,7 +15,7 @@ contract_sha256 = "8b015629f7e25e4b52d766c428ab39a180f2f20c3604c832fc04979d7af2d
 
 [package.metadata.prebind.textintel.targets.x86_64-unknown-linux-gnu]
 path = "/home/meme/GitHub/plugins-prebind-experiment/providers/target/release/textintel-engine"
-sha256 = "363d5f842a3dbbc6e0be8d62471550ce55c165090a06eb17bf31810ebe82ace7"
+sha256 = "a76cc67a3a22904a25402f6380e6e2eabeea2b7cb69ffdd065cd9bb149c1cbe7"
 
 [[bin]]
 name = "tiktools-textintel"
