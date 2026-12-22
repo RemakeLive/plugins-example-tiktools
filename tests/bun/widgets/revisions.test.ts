@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { revisions, sources } from '../../../scripts/widget-revisions.ts';
+import { revisions, sources, setupSource } from '../../../scripts/widget-revisions.ts';
 
 test('restores the original ID after restaging without replacing shared files', async () => {
   const root = await mkdtemp(join(tmpdir(), 'widget-revisions-'));
@@ -58,6 +58,37 @@ test('restores the original ID after restaging without replacing shared files', 
     await revisions(root, 'delete', 'scores', key, '--confirm');
     expect(await revisions(root, 'list', 'scores')).toEqual([]);
     await expect(revisions(root, 'backup', '../other')).rejects.toThrow();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('setup reuses exact bindings and refuses ambiguous, broken or unconfirmed sources', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'widget-setup-'));
+  try {
+    const docs = join(root, 'tiktools.event-gateway', 'documents');
+    await mkdir(docs, { recursive: true });
+    const setup = (round: string, confirm?: string) =>
+      setupSource(root, '8234', 'reveal', 'scores', round, confirm);
+    await expect(setup('one')).rejects.toThrow('confirm');
+    await expect(setupSource(root, '65536', 'ranking', 'scores')).rejects.toThrow('port');
+    await expect(setup(' ')).rejects.toThrow('Empty');
+    const first = await setup('one', '--confirm');
+    expect(first).toStartWith('http://127.0.0.1:8234/widgets/cloud-overlay/#doc=setup-');
+    expect(await setup('one')).toBe(first);
+    expect(await setup('two', '--confirm')).not.toBe(first);
+    const id = first.split('=')[1];
+    const manifest = JSON.parse(await readFile(join(docs, id + '.json'), 'utf8'));
+    expect(manifest.behavior).toEqual({ type: 'reveal', rankingId: 'scores', competitionId: 'one' });
+    const duplicate = join(docs, 'duplicate.json');
+    await writeFile(duplicate, JSON.stringify({ ...manifest, id: 'duplicate' }));
+    await expect(setup('one', '--confirm')).rejects.toThrow('Multiple');
+    await writeFile(duplicate, '{');
+    await expect(setup('three', '--confirm')).rejects.toThrow('unreadable');
+    await rm(duplicate);
+    await rm(join(docs, manifest.js));
+    await expect(setup('one', '--confirm')).rejects.toThrow();
+    expect(await sources(root, 'reveal', 'scores', 'one')).toEqual([new URL(first).pathname + new URL(first).hash]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -64,7 +64,7 @@ async function saveRevision(folder: string, key: string, bytes: Buffer) {
   }
 }
 
-async function publish(root: string, id: string, bytes: Buffer) {
+async function publish(root: string, id: string, bytes: Buffer, exclusive = false) {
   const encoded: unknown = JSON.parse(bytes.toString('utf8'));
   if (!Array.isArray(encoded) || encoded.length !== 3 || encoded.some(s => typeof s !== 'string')) {
     throw Error('Invalid revision');
@@ -95,7 +95,14 @@ async function publish(root: string, id: string, bytes: Buffer) {
     await stage(manifest.js, js);
     await stage(manifest.css, css);
     const staged = await stage(stem + '.tmp', publication);
-    await rename(staged, join(root, id + '.json'));
+    const target = join(root, id + '.json');
+    if (exclusive) {
+      await link(staged, target);
+      // Publication has committed. A leftover temporary link is harmless.
+      await unlink(staged).catch(() => {});
+    } else {
+      await rename(staged, target);
+    }
   } catch (error) {
     await Promise.allSettled(created.map(path => unlink(path)));
     throw error;
@@ -147,7 +154,7 @@ export async function revisions(dataRoot: string, action: string, id: string, re
 
 // Match persisted bindings exactly, including an absent competition ID.
 // Returning all matches lets the owner choose between independent designs.
-export async function sources(dataRoot: string, kind: string, ranking: string, competition?: string) {
+export async function sources(dataRoot: string, kind: string, ranking: string, competition?: string, strict = false) {
   if (!dataRoot || !ranking?.trim() || !['ranking', 'reveal'].includes(kind)
     || (kind === 'ranking' && competition !== undefined)) throw Error('Expected a ranking or reveal subject');
   const plugin = resolve(dataRoot, 'tiktools.event-gateway');
@@ -163,6 +170,7 @@ export async function sources(dataRoot: string, kind: string, ranking: string, c
     try {
       manifest = parse(await file(join(documents, fileName)), id);
     } catch {
+      if (strict) throw Error('Repair unreadable widget manifest: ' + id);
       console.warn('Skipped unreadable widget manifest:', id);
       continue;
     }
@@ -176,9 +184,69 @@ export async function sources(dataRoot: string, kind: string, ranking: string, c
   return matches;
 }
 
+// Keep subject IDs in JSON only. Vue renders all viewer data as text.
+const rankingModule = `
+import { h } from 'vue';
+export default {
+  props: ['rows'],
+  render() {
+    return h('ol', { class: 'gateway-scores' }, (this.rows ?? []).map(row =>
+      h('li', { key: row.rank }, row.rank + '. ' + row.label + ' · ' + row.score)));
+  }
+};`;
+const revealModule = `
+import { h } from 'vue';
+export default {
+  props: ['winner'],
+  render() {
+    return this.winner ? h('strong', { class: 'gateway-winner' }, String(this.winner)) : null;
+  }
+};`;
+const starterStyle = `
+.gateway-scores, .gateway-winner {
+  display: inline-block; margin: 0; padding: 0; list-style: none;
+  color: white; font: bold 32px/1.5 system-ui, sans-serif;
+}
+.gateway-scores li, .gateway-winner {
+  padding: 6px 16px; border-radius: 10px; background: rgba(13, 19, 35, .92);
+}
+.gateway-scores li + li { margin-top: 6px; }
+.gateway-winner { font-size: 48px; }
+`;
+
+export async function setupSource(root: string, port: string, kind: string, ranking: string,
+  competition?: string, confirm?: string) {
+  if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) throw Error('Expected a loopback port');
+  if (competition !== undefined && !competition.trim()) throw Error('Empty competition ID');
+  const find = () => sources(root, kind, ranking, competition, true);
+  const matches = await find();
+  const docs = resolve(root, 'tiktools.event-gateway', 'documents');
+  const path = '/widgets/cloud-overlay/#doc=';
+  if (matches.length > 1) throw Error('Multiple designs match. Choose one with sources');
+  let id = matches[0]?.slice(path.length);
+  if (!id) {
+    if (confirm !== '--confirm') throw Error('Confirm creation with --confirm');
+    const behavior = { type: kind, rankingId: ranking, competitionId: competition };
+    id = 'setup-' + digest(Buffer.from(JSON.stringify(behavior))).slice(0, 40);
+    const data = Buffer.from(JSON.stringify({ id, behavior, js: 'starter.js', css: 'starter.css' }));
+    const js = Buffer.from(kind === 'ranking' ? rankingModule : revealModule);
+    await publish(docs, id, encode(data, js, Buffer.from(starterStyle)), true);
+  }
+  await snapshot(docs, id);
+  const verified = await find();
+  if (verified.length !== 1 || verified[0] !== path + id) throw Error('Subject changed during setup');
+  return 'http://127.0.0.1:' + port + path + id;
+}
+
 if (import.meta.main) {
-  const [, , root, action, id, revision, confirm] = process.argv;
-  console.log(action === 'sources'
-    ? await sources(root, id, revision, confirm)
-    : await revisions(root, action, id, revision, confirm));
+  const [, , root, action, ...args] = process.argv;
+  if (action === 'setup') {
+    const confirm = args.at(-1) === '--confirm' ? args.pop() : undefined;
+    if (args.length < 3 || args.length > 4) throw Error('Expected PORT KIND RANKING [COMPETITION]');
+    process.stdout.write(await setupSource(root, args[0], args[1], args[2], args[3], confirm));
+  } else {
+    console.log(action === 'sources'
+      ? await sources(root, args[0], args[1], args[2])
+      : await revisions(root, action, args[0], args[1], args[2]));
+  }
 }

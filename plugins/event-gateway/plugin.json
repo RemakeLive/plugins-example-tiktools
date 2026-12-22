@@ -9,7 +9,7 @@
   "categories": ["integrations", "overlays"],
   "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
   "description": "Expose TikTools domain events to local WebSocket and NDJSON widgets.",
-  "longDescription": "Starts a loopback-only event gateway at `127.0.0.1:17452`. The gateway owns browser origin validation, CORS, authentication, WebSocket clients, and the HTTP NDJSON fallback.",
+  "longDescription": "Starts a loopback-only event gateway at `127.0.0.1:17452`. Open `/widgets` on the configured port for OBS source setup and recovery. The gateway owns browser origin validation, CORS, authentication, WebSocket clients, and the HTTP NDJSON fallback.",
   "icon": "network",
   "tags": [
     "events",

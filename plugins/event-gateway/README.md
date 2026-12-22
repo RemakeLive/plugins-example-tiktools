@@ -163,3 +163,31 @@ other documents may share them. Deleting a revision removes only that backup.
 The tool requires an existing documents directory to avoid hiding a legacy
 bundle. It cannot regenerate a lost template without a backup. These are
 local output snapshots, separate from Cloud source revisions.
+
+### Set up an OBS source for a ranking or reveal
+
+With the gateway stopped, use the existing documents directory and the port
+from gateway settings. The command prints a single loopback URL without a
+token. Paste it into an OBS Browser Source, restart the gateway and refresh.
+Use the exact IDs of the ranking and, for a specific reveal, the competition.
+Omitting the competition selects a ranking-wide reveal.
+
+```sh
+bun scripts/widget-revisions.ts "$DATA_ROOT" setup "$PORT" ranking "$RANKING_ID" --confirm
+bun scripts/widget-revisions.ts "$DATA_ROOT" setup "$PORT" reveal "$RANKING_ID" "$COMPETITION_ID" --confirm
+```
+
+Without `--confirm` setup only looks up a source. With confirmation it can
+create a starter design if none exists. Existing designs keep their IDs.
+If several designs match, select one using `sources`. Repair unreadable
+manifests and restore missing assets before retrying. The offline check
+verifies the binding and files. It cannot check the listening port or
+whether a subject exists in a running host.
+
+To copy after successful lookup on Linux with X11, use the following command.
+For Wayland replace `xclip -selection clipboard` with `wl-copy`.
+
+```sh
+url=$(bun scripts/widget-revisions.ts "$DATA_ROOT" setup "$PORT" ranking "$RANKING_ID") &&
+  printf '%s' "$url" | xclip -selection clipboard
+```
