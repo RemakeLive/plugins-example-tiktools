@@ -42,6 +42,28 @@ textintel 15.3/14.8/14.1, audio-process 9.8/13.8/13.9, tts 13.2/14.1/14.0,
 vad 12.1/12.3/13.5, sonora 12.2/12.6/13.6, sonicboom 9.2/11.8/13.2,
 event-gateway 7.8/10.7/12.7, remote-control 7.2/10.3/12.4.
 
+## Marginal heavy-dependency cost attribution
+
+The lightest plugins (sonora, remote-control: serde_json + SDK only, 38
+deps) cold-build in ~29-30s — that is the baseline cost of the plugin SDK
++ serde_json + the plugin shell itself. Subtracting it gives the marginal
+cost of each plugin's heavy dependencies on this machine:
+
+| plugin | marginal heavy-dep compile cost |
+|---|---|
+| vad (rodio) | ~14s |
+| audio-process (rodio+wrapper) | ~27s |
+| event-gateway (tokio/http/futures/regex) | ~31s |
+| sonicboom (reqwest/tokio) | ~38s |
+| textintel (engine crate) | ~99s |
+| moderation (ort/tokenizers/ndarray/reqwest/textintel) | ~179s |
+| tts (ort/symphonia/ndarray/reqwest/textintel/hound) | ~225s |
+
+For comparison, a micro-profile Prebind consumer (`prebind` crate, 19
+crates) cold-compiles in **6s** on the same machine — the consumer-side
+compile cost is negligible next to any of these, so wherever a faithful
+port exists the compile-cost win is real and large.
+
 ## The key measured finding: ort-sys makes every build a mini cold build
 
 The warm rebuild row is the surprise. For non-ort plugins a no-change
