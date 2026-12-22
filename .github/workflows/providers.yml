@@ -63,7 +63,8 @@ jobs:
           out="$HOME/.cargo/bin/cargo-prebind"
           if [ "$RUNNER_OS" = "Windows" ]; then exe="$exe.exe"; out="$out.exe"; fi
           cp "$exe" "$out"
-          cargo prebind 2>&1 | head -1 | grep -q PREBIND-E100
+          check=$(cargo prebind 2>&1 || true)
+          echo "$check" | grep -q "PREBIND-E100"
       - name: Verify the vendored SDK against the rc.3 pin
         run: bun scripts/vendor-sdk.ts verify
       - name: Input hashes
