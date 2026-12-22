@@ -140,3 +140,32 @@ publication with the same IDs and deletions. Never modify a signed package
 in place. If a supported restore is unavailable, retain the compatible
 reader. Verify the same source URLs and event delivery before resuming.
 Regenerate the private set before upgrading again after any legacy edits.
+
+### Recover a local browser source
+
+From the plugin repository, stop the gateway and any editor before changing
+files. Use the private plugin data root containing
+`tiktools.event-gateway/documents`. Keep this root outside the served bundle.
+Only use your own trusted local files. A revision includes executable JavaScript.
+Back up while the source still works and keep the returned revision ID.
+
+```sh
+bun scripts/widget-revisions.ts "$DATA_ROOT" sources ranking "$RANKING_ID"
+bun scripts/widget-revisions.ts "$DATA_ROOT" sources reveal "$RANKING_ID" "$COMPETITION_ID"
+bun scripts/widget-revisions.ts "$DATA_ROOT" check "$DOC_ID"
+bun scripts/widget-revisions.ts "$DATA_ROOT" backup "$DOC_ID"
+bun scripts/widget-revisions.ts "$DATA_ROOT" list "$DOC_ID"
+bun scripts/widget-revisions.ts "$DATA_ROOT" restore "$DOC_ID" "$REVISION" --confirm
+bun scripts/widget-revisions.ts "$DATA_ROOT" delete "$DOC_ID" "$REVISION" --confirm
+```
+
+Use the returned source path with your configured loopback gateway origin.
+An empty list means no matching document was found.
+
+Restore writes new assets before replacing the manifest at the original ID.
+Restart the gateway and refresh the original browser source in OBS. Check
+the subject and a real event. Existing asset files are retained because
+other documents may share them. Deleting a revision removes only that backup.
+The tool requires an existing documents directory to avoid hiding a legacy
+bundle. It cannot regenerate a lost template without a backup. These are
+local output snapshots, separate from Cloud source revisions.
