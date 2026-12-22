@@ -86,19 +86,20 @@ export async function saveSource(root: string, id: string, input: unknown, confi
   return sourceRevision;
 }
 
-export async function edit(root: string, action: string, id: string, arg?: string, confirm?: string) {
-  if (action === 'list') {
+export async function edit(root: string, action: string, id: string, arg?: string, revisionOrConfirm?: string) {
+  if (action === 'history' || action === 'list') {
     const { folder } = await paths(root, id);
-    return (await readdir(folder)).filter(name => /^[a-f0-9]{64}$/.test(name)).sort();
+    const keys = (await readdir(folder)).filter(name => /^[a-f0-9]{64}$/.test(name)).sort();
+    return action === 'history' ? JSON.stringify(keys) : keys;
   }
   if (action === 'open' && arg) {
-    await writePrivateCopy(arg, await sourceBytes(root, id));
+    await writePrivateCopy(arg, await sourceBytes(root, id, revisionOrConfirm));
     return id;
   }
   if (action === 'repair' || action === 'save') {
     if (!arg) throw Error('Expected a revision or a private source file');
     const bytes = action === 'repair' ? await sourceBytes(root, id, arg) : await file(arg, 65536);
-    return saveSource(root, id, JSON.parse(bytes.toString()), confirm);
+    return saveSource(root, id, JSON.parse(bytes.toString()), revisionOrConfirm);
   }
   throw Error('Expected open, list, save or repair');
 }
