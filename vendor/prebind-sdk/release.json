@@ -1,0 +1,16 @@
+{
+  "version": "v0.1.0-rc.2",
+  "format": 1,
+  "targets": {
+    "x86_64-pc-windows-msvc": {
+      "sdk_index_sha256": "85fb6957237b97ef6bc396e705630261bdfdd83fc093378fff6a5ef09f0a1b68",
+      "archive": "prebind-sdk-x86_64-pc-windows-msvc.tar.gz",
+      "sha256": "8708e31073616ecce71ae9746848b28028fa28ef0fdd02cd70b6c77116f03d72"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "sdk_index_sha256": "c2dd0a08191858d35ded83c97a621370cff084a32944f632d3c6284bda7b13e9",
+      "archive": "prebind-sdk-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "eb23aeaf9ff7efc5dec5e1aab892be5fadda851ac55c150680ab86d167d25198"
+    }
+  }
+}

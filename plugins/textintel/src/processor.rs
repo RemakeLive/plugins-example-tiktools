@@ -22,36 +22,6 @@ use crate::{
     settings::{EngineMode, TextIntelSettings},
 };
 
-/// Builds the textintel engine for one mode. `production-local-lite` and
-/// `production-local` share the graceful local preset in this build: without
-/// the heavy transformer/espeak/ANN features compiled in, unavailable pieces
-/// degrade and are reported by diagnostics instead of failing.
-pub fn build_engine(mode: EngineMode) -> PluginResult<textintel::TextIntelligence> {
-    match mode {
-        EngineMode::Default => Ok(textintel::TextIntelligence::default()),
-        EngineMode::ProductionLocalLite | EngineMode::ProductionLocal => {
-            // The rebus beam clones the accumulated candidate text per
-            // expansion, so its cost grows quadratically with token count
-            // and text length (measured: a 21-token leet-dense message costs
-            // ~110ms at the upstream width of 20, ~45ms at 8; a 40-token one
-            // ~353ms vs ~139ms). Chat-length decoding does not need the
-            // wide beam, so narrow it for the production presets. The
-            // `default` mode above keeps the stock engine untouched.
-            let config = textintel::EngineConfig {
-                beam_width: 8,
-                ..Default::default()
-            };
-            textintel::TextIntelligence::builder()
-                .config(config)
-                .production_local()
-                .build()
-                .map_err(|error| {
-                    PluginError::other(format!("could not build the textintel engine: {error}"))
-                })
-        }
-    }
-}
-
 /// Longest same-character run fed to the engine. The upstream rebus
 /// decoder tokenizes punctuation floods into per-character tokens and its
 /// beam clones the accumulated text per expansion, so cost grows
@@ -112,7 +82,7 @@ fn collapse_long_runs(text: &str) -> String {
 enum EngineWarmup {
     Idle,
     Loading,
-    Ready(EngineMode, Box<textintel::TextIntelligence>),
+    Ready(EngineMode),
     Failed(EngineMode, String),
 }
 
@@ -134,15 +104,15 @@ fn lock_warmup(slot: &Mutex<EngineWarmup>) -> MutexGuard<'_, EngineWarmup> {
 
 fn spawn_warmup_thread(slot: Arc<Mutex<EngineWarmup>>, mode: EngineMode) {
     std::thread::spawn(move || {
-        let outcome = build_engine(mode).inspect(|engine| {
+        let outcome = crate::engine_client::build_engine(mode).and_then(|()| {
             // Pay lazy first-use costs (provider/resource initialization
-            // inside the first analyze, ~0.8s measured) here, not on the
-            // first real event after the build lands.
-            let _ = engine.analyze("warm up");
+            // inside the first analyze, ~0.8s measured in-process) here,
+            // not on the first real event after the build lands.
+            crate::engine_client::analyze_comment("warm up", false, "null").map(|_| ())
         });
         let mut guard = lock_warmup(&slot);
         *guard = match outcome {
-            Ok(engine) => EngineWarmup::Ready(mode, Box::new(engine)),
+            Ok(()) => EngineWarmup::Ready(mode),
             Err(error) => {
                 eprintln!(
                     "textintel: engine warmup for {} failed: {error}",
@@ -178,7 +148,8 @@ fn cache_key(prefix: &str, full_text: &str) -> String {
 /// The settings digest is the cache generation — any analysis-affecting
 /// setting change clears both caches before the next event.
 pub struct TextIntelProcessor {
-    engine: Option<(EngineMode, textintel::TextIntelligence)>,
+    engine: Option<EngineMode>,
+    api_version: Option<String>,
     warmup: Arc<Mutex<EngineWarmup>>,
     settings_digest: Option<String>,
     comment_cache: BoundedCache,
@@ -190,6 +161,7 @@ impl Default for TextIntelProcessor {
     fn default() -> Self {
         Self {
             engine: None,
+            api_version: None,
             warmup: Arc::new(Mutex::new(EngineWarmup::Idle)),
             settings_digest: None,
             comment_cache: BoundedCache::new(64),
@@ -242,13 +214,13 @@ impl TextIntelProcessor {
     /// yet. Direct library callers that never call [`Self::start_warmup`]
     /// keep the synchronous lazy build in `ensure_engine` untouched.
     pub fn warmup_snapshot(&self) -> WarmupSnapshot {
-        if let Some((mode, _)) = &self.engine {
+        if let Some(mode) = &self.engine {
             return WarmupSnapshot::Ready(*mode);
         }
         match &*lock_warmup(&self.warmup) {
             EngineWarmup::Idle => WarmupSnapshot::Idle,
             EngineWarmup::Loading => WarmupSnapshot::Loading,
-            EngineWarmup::Ready(mode, _) => WarmupSnapshot::Ready(*mode),
+            EngineWarmup::Ready(mode) => WarmupSnapshot::Ready(*mode),
             EngineWarmup::Failed(mode, error) => WarmupSnapshot::Failed(*mode, error.clone()),
         }
     }
@@ -259,7 +231,7 @@ impl TextIntelProcessor {
     /// the original lazy synchronous build, so direct library callers,
     /// benchmarks, and tests see unchanged behavior.
     fn ensure_engine(&mut self, mode: EngineMode) -> PluginResult<EngineReadiness> {
-        if matches!(&self.engine, Some((current, _)) if *current == mode) {
+        if matches!(&self.engine, Some(current) if *current == mode) {
             return Ok(EngineReadiness::Ready);
         }
         enum Step {
@@ -271,7 +243,7 @@ impl TextIntelProcessor {
         let step = {
             let slot = lock_warmup(&self.warmup);
             match &*slot {
-                EngineWarmup::Ready(warmed, _) if *warmed == mode => Step::TakeWarmed,
+                EngineWarmup::Ready(warmed) if *warmed == mode => Step::TakeWarmed,
                 EngineWarmup::Ready(..) => Step::BuildNow,
                 EngineWarmup::Loading => Step::PassThrough,
                 EngineWarmup::Failed(failed, _) if *failed == mode => Step::RetryInBackground,
@@ -281,17 +253,18 @@ impl TextIntelProcessor {
         match step {
             Step::TakeWarmed => {
                 let mut slot = lock_warmup(&self.warmup);
-                if let EngineWarmup::Ready(_, engine) =
+                if let EngineWarmup::Ready(_) =
                     std::mem::replace(&mut *slot, EngineWarmup::Idle)
                 {
-                    self.engine = Some((mode, *engine));
+                    self.engine = Some(mode);
                 }
                 drop(slot);
                 // The slot changed under us (only possible when a failed
                 // warmup's retry landed meanwhile): build synchronously
                 // rather than reporting Ready without an engine.
                 if self.engine.is_none() {
-                    self.engine = Some((mode, build_engine(mode)?));
+                    crate::engine_client::build_engine(mode)?;
+                    self.engine = Some(mode);
                 }
                 Ok(EngineReadiness::Ready)
             }
@@ -314,7 +287,8 @@ impl TextIntelProcessor {
                         *slot = EngineWarmup::Idle;
                     }
                 }
-                self.engine = Some((mode, build_engine(mode)?));
+                crate::engine_client::build_engine(mode)?;
+                self.engine = Some(mode);
                 Ok(EngineReadiness::Ready)
             }
         }
@@ -352,8 +326,10 @@ impl TextIntelProcessor {
             // timeout behavior this replaces — without the backoff storm.
             return Ok((Map::new(), BTreeMap::new()));
         }
-        // Disjoint field borrows: the engine is immutable from here on.
-        let engine = &self.engine.as_ref().expect("engine was just built").1;
+        if self.api_version.is_none() {
+            self.api_version = crate::engine_client::api_version().ok();
+        }
+        let settings_wire = serde_json::to_string(settings_value).unwrap_or_else(|_| "null".to_owned());
         let mut annotations = Map::new();
         let mut views = BTreeMap::new();
 
@@ -370,11 +346,7 @@ impl TextIntelProcessor {
             let mut annotation = match self.comment_cache.get(&key) {
                 Some(cached) => cached,
                 None => {
-                    let fingerprint = engine.analyze(&input).map_err(|error| {
-                        PluginError::other(format!("comment analysis failed: {error}"))
-                    })?;
-                    let annotation =
-                        mapping::comment_annotation(&fingerprint, &input, truncated, &settings);
+                    let annotation = crate::engine_client::analyze_comment(&input, truncated, &settings_wire)?;
                     self.comment_cache.insert(key, annotation.clone());
                     annotation
                 }
@@ -413,10 +385,7 @@ impl TextIntelProcessor {
             let annotation = match self.name_cache.get(&key) {
                 Some(cached) => cached,
                 None => {
-                    let fingerprint = engine.analyze(&input).map_err(|error| {
-                        PluginError::other(format!("nickname analysis failed: {error}"))
-                    })?;
-                    let annotation = mapping::nickname_annotation(&fingerprint, &input, &settings);
+                    let annotation = crate::engine_client::analyze_nickname(&input, &settings_wire)?;
                     self.name_cache.insert(key, annotation.clone());
                     annotation
                 }
@@ -433,10 +402,7 @@ impl TextIntelProcessor {
             let annotation = match self.name_cache.get(&key) {
                 Some(cached) => cached,
                 None => {
-                    let fingerprint = engine.analyze(&input).map_err(|error| {
-                        PluginError::other(format!("handle analysis failed: {error}"))
-                    })?;
-                    let annotation = mapping::handle_annotation(&fingerprint, &settings);
+                    let annotation = crate::engine_client::analyze_handle(&input, &settings_wire)?;
                     self.name_cache.insert(key, annotation.clone());
                     annotation
                 }
@@ -449,7 +415,7 @@ impl TextIntelProcessor {
 
         annotations.insert(
             "provider".to_owned(),
-            provider_payload(engine, &settings, &annotations),
+            provider_payload(self.api_version.as_deref(), &settings, &annotations),
         );
         Ok((annotations, views))
     }
@@ -458,17 +424,16 @@ impl TextIntelProcessor {
 /// Compact provider-native payload derived from the already-built stable
 /// annotations (no duplicate analysis).
 fn provider_payload(
-    engine: &textintel::TextIntelligence,
+    api_version: Option<&str>,
     settings: &TextIntelSettings,
     annotations: &Map<String, Value>,
 ) -> Value {
-    let diagnostics = engine.diagnostics();
     let comment = annotations.get("comment");
     let nickname = annotations
         .get("user")
         .and_then(|user| user.get("nickname"));
     json!({
-        "apiVersion": diagnostics.api_version,
+        "apiVersion": api_version,
         "schemaVersion": INTEL_SCHEMA_VERSION,
         "engineMode": settings.engine_mode.as_str(),
         "comment": {
@@ -801,10 +766,9 @@ mod tests {
         // A warmed engine waiting in the slot reads as ready (full
         // readiness for progress), and peeking must not consume it:
         // enrichment still takes it afterwards.
-        *lock_warmup(&processor.warmup) = EngineWarmup::Ready(
-            EngineMode::ProductionLocalLite,
-            Box::new(build_engine(EngineMode::Default).unwrap()),
-        );
+        // The slot now records the mode alone: the engine itself lives in
+        // the provider process, so a warmed slot is just a confirmed remote build.
+        *lock_warmup(&processor.warmup) = EngineWarmup::Ready(EngineMode::ProductionLocalLite);
         assert_eq!(
             processor.warmup_snapshot(),
             WarmupSnapshot::Ready(EngineMode::ProductionLocalLite)

@@ -12,6 +12,7 @@
 //! - [`cache`] — the generic FIFO-bounded cache.
 
 pub mod cache;
+pub mod engine_client;
 pub mod mapping;
 pub mod processor;
 pub mod repetition;
@@ -19,6 +20,11 @@ pub mod settings;
 
 pub use cache::BoundedCache;
 pub use mapping::INTEL_SCHEMA_VERSION;
-pub use processor::{build_engine, TextIntelProcessor, WarmupSnapshot};
+pub use processor::{TextIntelProcessor, WarmupSnapshot};
 pub use repetition::{repetition_tts_decision, RepetitionTracker};
 pub use settings::{EmojiMode, EngineMode, TextIntelSettings};
+
+// Generated Prebind bindings for the pinned textintel-engine provider.
+#[path = "../.prebind/modules.rs"]
+pub mod prebind_modules;
+pub use prebind_modules::textintel;

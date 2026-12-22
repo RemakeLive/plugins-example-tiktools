@@ -5,6 +5,16 @@ edition = "2021"
 publish = false
 description = "Reference evidence event processor extracting deterministic local text intelligence for host decision rules"
 
+[package.metadata.prebind.textintel]
+version = 1
+api = "TextIntel"
+contract = "/home/meme/GitHub/plugins-prebind-experiment/providers/crates/textintel-engine/contract.json"
+contract_sha256 = "8b015629f7e25e4b52d766c428ab39a180f2f20c3604c832fc04979d7af2db84"
+
+[package.metadata.prebind.textintel.targets.x86_64-unknown-linux-gnu]
+path = "/home/meme/GitHub/plugins-prebind-experiment/providers/target/release/textintel-engine"
+sha256 = "363d5f842a3dbbc6e0be8d62471550ce55c165090a06eb17bf31810ebe82ace7"
+
 [[bin]]
 name = "tiktools-textintel"
 path = "src/main.rs"
@@ -17,12 +27,16 @@ path = "src/lib.rs"
 name = "processor_latency"
 harness = false
 
+[package.metadata.prebind-sdk]
+profile = "micro"
+
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tiktools-plugin-sdk.workspace = true
 tiktools-plugin-api.workspace = true
-# Pinned upstream revision; bump deliberately after reviewing textintel diffs.
-# production-local-lite keeps the engine offline (no network providers).
-textintel = { git = "https://github.com/nglmercer/textintel", rev = "85ddfe474db93ecba30ce24a0f3b6c0769552f22", default-features = false, features = ["production-local-lite"] }
+# The textintel engine dependency moved into the project-owned Prebind
+# provider (providers/crates/textintel-engine); this plugin consumes it as a
+# thin pinned client and never compiles the engine.
+prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
 

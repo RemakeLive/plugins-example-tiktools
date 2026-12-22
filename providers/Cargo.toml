@@ -1,0 +1,11 @@
+# Project-owned Prebind providers: heavy dependencies are precompiled here,
+# once, and plugins consume them as thin pinned clients. This workspace is
+# deliberately separate from the plugin workspace so plugin builds never
+# compile provider dependency trees.
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[profile.release]
+lto = true
+codegen-units = 1
