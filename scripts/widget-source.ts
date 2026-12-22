@@ -1,9 +1,9 @@
 // Owner-only companion to widget-revisions. Keep editable sources private.
 import { spawnSync } from 'node:child_process';
 import { isAbsolute, join, resolve } from 'node:path';
-import { lstat, readdir, writeFile } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import { DOC_ID, readManifest } from '../src/widgets/runtime/manifest.ts';
-import { digest, directory, encode, file, publish, saveRevision } from './widget-revisions.ts';
+import { digest, directory, encode, file, publish, saveRevision, writePrivateCopy } from './widget-revisions.ts';
 
 export function documentBytes(input: unknown): Buffer {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Expected a widget source');
@@ -92,7 +92,7 @@ export async function edit(root: string, action: string, id: string, arg?: strin
     return (await readdir(folder)).filter(name => /^[a-f0-9]{64}$/.test(name)).sort();
   }
   if (action === 'open' && arg) {
-    await writeFile(arg, await sourceBytes(root, id), { flag: 'wx', mode: 0o600 });
+    await writePrivateCopy(arg, await sourceBytes(root, id));
     return id;
   }
   if (action === 'repair' || action === 'save') {

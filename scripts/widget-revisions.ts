@@ -2,7 +2,7 @@
 // never be written into the gateway's served documents or package tree.
 import { createHash, randomUUID } from 'node:crypto';
 import { link, lstat, mkdir, open, readFile, readdir, rename, unlink } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { DOC_ID, readManifest } from '../src/widgets/runtime/manifest.ts';
 
 const revisionId = /^[a-f0-9]{64}$/;
@@ -45,8 +45,11 @@ async function snapshot(root: string, id: string) {
 // Only expose complete snapshots. A crash can leave a .tmp file, which
 // cannot be listed or selected. A concurrent backup must never be replaced.
 export async function saveRevision(folder: string, key: string, bytes: Buffer) {
-  const path = join(folder, key);
-  const staging = join(folder, randomUUID() + '.tmp');
+  return writePrivateCopy(join(folder, key), bytes, true);
+}
+
+export async function writePrivateCopy(path: string, bytes: Buffer, allowIdentical = false) {
+  const staging = join(dirname(path), randomUUID() + '.tmp');
   const handle = await open(staging, 'wx', 0o600);
   try {
     try {
@@ -57,7 +60,7 @@ export async function saveRevision(folder: string, key: string, bytes: Buffer) {
     }
     if (!(await file(staging, maxFile * 5)).equals(bytes)) throw Error('Incomplete backup');
     await link(staging, path).catch(async error => {
-      if (error.code !== 'EEXIST' || !(await file(path, maxFile * 5)).equals(bytes)) throw error;
+      if (!allowIdentical || error.code !== 'EEXIST' || !(await file(path, maxFile * 5)).equals(bytes)) throw error;
     });
   } finally {
     await unlink(staging);

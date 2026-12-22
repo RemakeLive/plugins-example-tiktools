@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { cloud } from '../../../scripts/widget-cloud.ts';
@@ -31,6 +31,8 @@ test('cloud lists pages, refuses unconfirmed deletion and downloads without publ
     await cloud(request, 'download', [remote, '2', output]);
     expect(JSON.parse(await readFile(output, 'utf8'))).toEqual(document);
     await expect(cloud(request, 'download', [remote, '2', output])).rejects.toThrow();
+    expect(await readdir(root)).toEqual(['review.json']);
+    expect(JSON.parse(await readFile(output, 'utf8'))).toEqual(document);
     await cloud(request, 'delete-all', [remote, '--confirm']);
     expect(calls.at(-1)).toBe('DELETE /' + remote);
   } finally {
@@ -49,6 +51,7 @@ test.skipIf(!process.env.TIKTOOLS_TOOLCHAIN_BIN)('source revisions regenerate mi
     const source = join(root, 'review.json');
     await edit(root, 'open', id, source);
     expect(JSON.parse(await readFile(source, 'utf8'))).toEqual(document);
+    await expect(edit(root, 'open', id, source)).rejects.toThrow();
     await writeFile(source, JSON.stringify({ ...document, title: 'Next' }));
     await edit(root, 'save', id, source, '--confirm');
     expect(await edit(root, 'list', id)).toHaveLength(2);

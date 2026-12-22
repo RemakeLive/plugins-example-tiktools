@@ -1,5 +1,5 @@
 // Private v3 overlay backups. Download never installs or executes source.
-import { writeFile } from 'node:fs/promises';
+import { writePrivateCopy } from './widget-revisions.ts';
 import { documentBytes, sourceBytes } from './widget-source.ts';
 
 const base = 'https://remakebackend-production-a872.up.railway.app/api/v3/overlays';
@@ -43,7 +43,7 @@ export async function cloud(request: Request, action: string, args: string[]) {
     if (result.id !== id || result.revision !== revision || result.schemaVersion !== 2) {
       throw Error('Cloud revision mismatch');
     }
-    await writeFile(output, documentBytes(result.document), { flag: 'wx', mode: 0o600 });
+    await writePrivateCopy(output, documentBytes(result.document));
     return { id, revision, reviewRequired: true };
   }
   if (args.at(-1) !== '--confirm') throw Error('Explicit confirmation required');
