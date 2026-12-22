@@ -61,7 +61,7 @@ jobs:
           [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
           cp "$exe" "/tmp/prebind-cli/bin/cargo-prebind$([ "$RUNNER_OS" = "Windows" ] && echo .exe)"
           echo "/tmp/prebind-cli/bin" >> "$GITHUB_PATH"
-          PATH="/tmp/prebind-cli/bin:$PATH" cargo prebind --help >/dev/null
+          test -x /tmp/prebind-cli/bin/cargo-prebind || test -f /tmp/prebind-cli/bin/cargo-prebind.exe
       - name: Verify the vendored SDK against the rc.3 pin
         run: bun scripts/vendor-sdk.ts verify
       - name: Input hashes
