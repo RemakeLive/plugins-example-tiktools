@@ -18,8 +18,12 @@ identical? Verdicts are per-plugin; "not feasible" is a valid outcome.
   no-change warm rebuild, then `cargo test --release` in the same dir.
   Registry pre-fetched; network available (ort-sys downloads the ONNX
   Runtime at build time — part of the honest cost).
-- Prebind: `v0.1.0-rc.1` SDK + catalog, pins in the appendix (PENDING —
-  release assembly in progress).
+- Prebind: `v0.1.0-rc.1` SDK + catalog from the draft release (draft only,
+  never published). Verified locally: all 57 checksummed assets match
+  `SHA256SUMS.txt` (0 failures, Linux+Windows files alike), the Linux SDK
+  passes `cargo-prebind prebind sdk verify` against its index pin, and the
+  catalog imports into a fresh project (`imported=8`). Pins in the
+  appendix.
 
 ## Summary table
 
@@ -184,8 +188,11 @@ the whole workspace with cargo/forge caches. If providers existed for the
 heavy deps, `RemakeLive/prebind/.github/actions/setup-prebind@<sha>` would
 replace the heavy compile: install the SDK+catalog (pinned by
 `index-sha256`), scaffold consumers with `prebind-lite` and generated
-bindings. Measured consumer-side compile cost: PENDING (will be measured
-against the rc SDK). Note the measured ort-sys warm-rebuild cost
+bindings. Measured consumer-side compile cost against the rc SDK:
+a fresh micro consumer scaffold with the rc catalog imported and the
+`sqlite` provider added compiles and runs in **2-6 seconds** cold
+(prebind-lite + generated bindings; the provider itself is never
+compiled). Note the measured ort-sys warm-rebuild cost
 (112-144s per build) disappears entirely in a consumer model since the
 provider binary is prebuilt.
 
@@ -204,4 +211,40 @@ cheapest plugin), audio-process, moderation/tts, event-gateway.
 
 ## Appendix: rc pins and asset verification
 
-PENDING — release assembly in progress.
+Release: `v0.1.0-rc.1` (**draft, unpublished**), produced by run
+[51139009888](https://github.com/RemakeLive/prebind/actions/runs/51139009888)
+— assemble ubuntu-24.04 ✅, assemble windows-latest ✅, draft ✅.
+58 assets per target set: `prebind-sdk-<target>.tar.gz`,
+`prebind-catalog-<target>.tar.gz`, per-provider binaries, contracts,
+CycloneDX SBOMs (`*.cdx.json`), `SHA256SUMS.txt`, `prebind-release.json`.
+
+Index pins (`prebind-release.json`):
+
+| target | sdk_index_sha256 | catalog_index_sha256 |
+|---|---|---|
+| x86_64-unknown-linux-gnu | `7fdcf68c6c66bc305d9eaec64a9442278c9b75fd2f1f47dd477bd994697aedb7` | `02f32053065ac47ab40d4e8c7783a617277a8b3049a9822d03bc9e122c4164d3` |
+| x86_64-pc-windows-msvc | `d2dc2110334278279791167885c2084bd784cf310c50235830f39ebee882ced8` | `57ad4af60f77bd435edf20ca2f176cf31595c66afe4197039dfd6496fc013eae` |
+
+Local verification (Linux, this machine):
+
+- `sha256sum -c SHA256SUMS.txt` — 57/57 files OK, 0 failures (Linux and
+  Windows assets alike).
+- `cargo-prebind prebind sdk verify sdk 7fdcf68c…` (the verifying CLI is
+  the downloaded one — provenance therefore relies on the pin being
+  pinned independently, as documented in prebind `docs/ci-action.md`) —
+  `sdk=verified`.
+- Catalog import into a fresh micro scaffold: `imported=8` providers,
+  `add sqlite` configured, `cargo prebind run` compiled and ran the app
+  in ~2s cold.
+- Windows assets were exercised end-to-end by the green action-smoke
+  workflow on windows-latest in earlier prebind CI.
+
+Getting here required three release-round fixes in prebind itself, all on
+main now: `connect_with_timeout` in the installed-session macro (20s for
+cold WebView startup), the `data:text/html` navigation-policy fix
+(pre-existing), and the headless WebKitGTK environment for the Linux
+smoke — `WEBKIT_DISABLE_DMABUF_RENDERER` + `WEBKIT_DISABLE_COMPOSITING_MODE`
++ `WEBKIT_FORCE_SANDBOX=0` and, decisively, `dbus-run-session` (runner
+services have no session bus; the same smoke passes locally even without
+it because WebKitGTK 2.54 is newer than ubuntu-24.04's).
+
