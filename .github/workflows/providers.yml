@@ -35,6 +35,7 @@ env:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -60,7 +61,7 @@ jobs:
           [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
           cp "$exe" "/tmp/prebind-cli/bin/cargo-prebind$([ "$RUNNER_OS" = "Windows" ] && echo .exe)"
           echo "/tmp/prebind-cli/bin" >> "$GITHUB_PATH"
-          cargo prebind --help >/dev/null
+          PATH="/tmp/prebind-cli/bin:$PATH" cargo prebind --help >/dev/null
       - name: Verify the vendored SDK against the rc.3 pin
         run: bun scripts/vendor-sdk.ts verify
       - name: Input hashes
