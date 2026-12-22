@@ -59,10 +59,16 @@ bunx playwright test -c src/widgets/playwright.config.ts
 bunx playwright test -c src/widgets/playwright.gateway.config.ts
 ```
 
+Run `bun scripts/build-widgets.ts --stage` here before manual packaging.
+This creates a production bundle in the package's generated `dist/widgets`
+directory, including the legacy source paths. Keep user documents outside
+that directory. The catalog release command runs this step automatically
+when the Gateway is selected.
+
 From the TikTools checkout, select this repository with
 `TIKTOOLS_PLUGINS_REPO` when it is not a sibling. Run
-`bun scripts/task.ts plugins --plugin event-gateway` to rebuild production
-assets and package them, or `bun scripts/task.ts prepare-plugins` for
+`bun scripts/task.ts plugins --plugin event-gateway` to package the staged
+assets, or `bun scripts/task.ts prepare-plugins` for
 development. Keep the test hook unset for packaging. Saved documents and
 the local preview remain in the host. Event types in
 `src/automation/contracts/generated` and identity helpers in `src/shared`
