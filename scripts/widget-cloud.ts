@@ -47,6 +47,16 @@ export async function cloud(request: Request, action: string, args: string[]) {
     return { id, revision, reviewRequired: true };
   }
   if (args.at(-1) !== '--confirm') throw Error('Explicit confirmation required');
+  if (action === 'prune' && args.length === 3) {
+    const keepRevisions = number(args[1]);
+    if (keepRevisions > 100) throw Error('Keep between 1 and 100 revisions');
+    const reply = await request('POST', overlay(args[0]) + '/prune', { keepRevisions });
+    const count = reply.deletedRevisions;
+    if (reply.id !== args[0] || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+      throw Error('Pruning not confirmed');
+    }
+    return { id: args[0], deletedRevisions: count };
+  }
   if (action === 'delete-all' && args.length === 2) {
     const reply = await request('DELETE', overlay(args[0]));
     if (reply.id !== args[0] || reply.deleted !== true) throw Error('Deletion not confirmed');
@@ -65,7 +75,7 @@ export async function cloud(request: Request, action: string, args: string[]) {
     }
     return { id: result.id, revision: result.revision };
   }
-  throw Error('Expected list, download, backup or delete-all with the documented arguments');
+  throw Error('Expected list, download, backup, prune or delete-all with the documented arguments');
 }
 
 if (import.meta.main) {

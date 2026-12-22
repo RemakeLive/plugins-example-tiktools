@@ -72,3 +72,15 @@ test.skipIf(!process.env.TIKTOOLS_TOOLCHAIN_BIN)('source revisions regenerate mi
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('pruning requires confirmation and sends the requested retention count only', async () => {
+  const request = async (method: string, path: string, body?: object) => {
+    expect(method).toBe('POST');
+    expect(path).toBe('/' + remote + '/prune');
+    expect(body).toEqual({ keepRevisions: 3 });
+    return { id: remote, deletedRevisions: 2 };
+  };
+  await expect(cloud(request, 'prune', [remote, '3'])).rejects.toThrow('confirmation');
+  await expect(cloud(request, 'prune', [remote, '101', '--confirm'])).rejects.toThrow('100');
+  expect(await cloud(request, 'prune', [remote, '3', '--confirm'])).toEqual({ id: remote, deletedRevisions: 2 });
+});

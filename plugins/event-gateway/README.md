@@ -249,3 +249,8 @@ requires reviewing the current Cloud version before retrying. To remove an
 entire private Cloud document **and all its revisions**, run
 `owner-session | bun scripts/widget-cloud.ts delete-all "$CLOUD_ID" --confirm`.
 This leaves local sources and OBS output intact.
+
+For retention without deleting the document, review its revision list and
+run `owner-session | bun scripts/widget-cloud.ts prune "$CLOUD_ID" 3 --confirm`
+to retain the newest three revisions. The server protects current, pending
+and published revisions. The allowed retention count is 1–100.
