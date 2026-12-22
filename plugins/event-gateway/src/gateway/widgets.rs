@@ -230,6 +230,13 @@ const WIDGET_INDEX_HTML: &str = r#"<!doctype html>
 <p>Use the original browser source URL for a saved widget. Keep its document ID.</p>
 <p>URL format: <code>/widgets/cloud-overlay/#doc=&lt;id&gt;</code></p>
 <p>Use this gateway's origin and port. Do not add account or gateway credentials.</p>
+<h2>Rankings and competition reveals</h2>
+<p>Stop the gateway and editor. In the plugin repository, run one of these
+commands with your private plugin data root, port and exact subject IDs:</p>
+<pre>bun scripts/widget-revisions.ts DATA_ROOT setup PORT ranking RANKING_ID
+bun scripts/widget-revisions.ts DATA_ROOT setup PORT reveal RANKING_ID COMPETITION_ID</pre>
+<p>To create a missing design, append <code>--confirm</code>. Copy the returned URL
+into an OBS Browser Source. Restart the gateway and refresh the source.</p>
 <h2>Missing output</h2>
 <ol>
 <li>Check the <a href="/health">gateway service</a> and the document ID.</li>
