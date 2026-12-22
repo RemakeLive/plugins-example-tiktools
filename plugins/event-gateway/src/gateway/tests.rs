@@ -543,6 +543,28 @@ async fn saved_documents_switch_together_without_changing_static_widget_paths() 
     let legacy_scope = document_scope(&config, "default-gift").await.unwrap();
     assert_eq!(legacy_scope.topics, document_topics("gift-combo").unwrap());
 
+    use super::widgets::{artifact_revisions, matches_asset_revision};
+    let long_name = format!("{}.js", "x".repeat(96));
+    let doc = json!({"js": long_name, "css": "default-gift.css", "behavior":{"type":"gift-combo"}});
+    let body = serde_json::to_vec(&doc).unwrap();
+    fs::write(legacy.join(manifest), &body).unwrap();
+    fs::write(legacy.join(&long_name), "original").unwrap();
+    fs::write(legacy.join("default-gift.css"), ".original {}").unwrap();
+    let (js, css) = artifact_revisions(&config, &legacy.join(manifest), &body)
+        .await
+        .unwrap();
+    let pinned = widget_asset_segments(&format!(
+        "/widgets/cloud-overlay/documents/{js}/{long_name}"
+    ))
+    .unwrap();
+    let style = widget_asset_segments(&format!(
+        "/widgets/cloud-overlay/documents/{css}/default-gift.css"
+    ))
+    .unwrap();
+    assert!(matches_asset_revision(&pinned, b"original"));
+    assert!(matches_asset_revision(&style, b".original {}"));
+    assert!(document_scope(&config, &"x".repeat(96)).await.is_none());
+
     // The host can migrate an existing id while the process is running.
     fs::create_dir_all(&private).unwrap();
     fs::write(
@@ -560,6 +582,11 @@ async fn saved_documents_switch_together_without_changing_static_widget_paths() 
             Some(private.join(name).canonicalize().unwrap())
         );
     }
+    fs::write(private.join(&long_name), "successor").unwrap();
+    for asset in [&pinned, &style] {
+        let path = widget_asset_path(&config, asset).await.unwrap();
+        assert!(!matches_asset_revision(asset, &fs::read(path).unwrap()));
+    }
     let private_scope = document_scope(&config, "default-gift").await.unwrap();
     assert_eq!(private_scope.topics, document_topics("ranking").unwrap());
     assert_eq!(
@@ -575,18 +602,12 @@ async fn saved_documents_switch_together_without_changing_static_widget_paths() 
 }
 
 #[test]
-fn gateway_declares_the_overlays_page_and_document_grant() {
+fn gateway_stays_process_only_without_document_grants() {
     let manifest: serde_json::Value =
         serde_json::from_str(include_str!("../../plugin.json")).unwrap();
-    assert_eq!(manifest["schemaVersion"], 3);
-    assert_eq!(manifest["id"], "tiktools.event-gateway");
-    assert_eq!(manifest["publisher"], "tiktools");
-    assert_eq!(manifest["ui"]["mode"], "webview");
-    assert_eq!(manifest["ui"]["entry"], "ui/index.html");
-    assert_eq!(manifest["ui"]["pages"][0]["id"], "overlays");
-    assert_eq!(manifest["permissions"], json!(["widgets.documents"]));
-    assert_eq!(
-        manifest["capabilities"],
-        json!(["events.subscribe", "widgets.documents"])
-    );
+    assert_eq!(manifest["runtime"], "process");
+    assert_eq!(manifest["capabilities"], json!(["events.subscribe"]));
+    for key in ["ui", "pages", "permissions"] {
+        assert!(manifest.get(key).is_none());
+    }
 }

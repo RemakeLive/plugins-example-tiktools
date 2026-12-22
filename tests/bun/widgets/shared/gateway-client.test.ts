@@ -257,7 +257,7 @@ for (const scenario of [
       topics: scenario.partial ? [EVENT_GAP_TOPIC] : DEFAULT_TOPICS,
     }));
     await waitFor(() => client.currentStatus === (scenario.connected ? 'connected' : 'document-changed'));
-    expect(seen.events).toHaveLength(0);
+    expect(seen.events).toHaveLength(scenario.connected ? 1 : 0);
     if (!scenario.connected) {
       expect(seen.statuses).not.toContain('connected');
       expect(seen.statuses).not.toContain('reconnecting');

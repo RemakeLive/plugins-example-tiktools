@@ -77,6 +77,7 @@ export class GatewayClient {
   private status: GatewayStatus = 'idle';
   private attempt = 0;
   private reconnectTimer: Timer | null = null;
+  private pendingEvents: DomainEventEnvelope[] = [];
   private handshakeTimer: Timer | null = null;
   private awaitingAuth = false;
   private heartbeatTimer: Timer | null = null;
@@ -240,12 +241,24 @@ export class GatewayClient {
       this.handleControl(parsed);
       return;
     }
-    // A document socket may receive events before subscription confirmation.
-    if (this.docId && this.status !== 'connected') return;
     if (!isDomainEventEnvelope(parsed)) {
       log.warn('ignoring malformed gateway frame');
       return;
     }
+    // Same-origin sockets may deliver events before the scope is confirmed.
+    if (this.docId && this.status !== 'connected') {
+      if (this.pendingEvents.length >= 256) {
+        log.warn('document handshake backlog exceeded, reconnecting');
+        this.handleClose();
+        return;
+      }
+      this.pendingEvents.push(parsed);
+      return;
+    }
+    this.deliver(parsed);
+  }
+
+  private deliver(parsed: DomainEventEnvelope): void {
     if (parsed.topic === EVENT_GAP_TOPIC) {
       const gap = parseEventGap(parsed);
       if (gap) {
@@ -294,6 +307,10 @@ export class GatewayClient {
         this.attempt = 0;
         this.setStatus('connected');
         this.startHeartbeat();
+        for (const event of this.pendingEvents.splice(0)) {
+          if (this.status !== 'connected') break;
+          this.deliver(event);
+        }
         break;
       case 'pong':
         break;
@@ -331,6 +348,7 @@ export class GatewayClient {
   }
 
   private closeSocket(): void {
+    this.pendingEvents.length = 0;
     this.clearHandshake();
     const socket = this.socket;
     this.socket = null;

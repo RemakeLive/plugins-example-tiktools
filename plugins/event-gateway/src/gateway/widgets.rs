@@ -85,9 +85,9 @@ fn base64_encode(bytes: &[u8]) -> String {
     encoded
 }
 
-fn valid_document_id(id: &str) -> bool {
+fn valid_stem(id: &str, limit: usize) -> bool {
     !id.is_empty()
-        && id.len() <= 64
+        && id.len() <= limit
         && id
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
@@ -97,7 +97,12 @@ fn valid_document_id(id: &str) -> bool {
 /// private documents directory it owns the entire set, including deletions.
 async fn document_path(config: &GatewayConfig, root: &Path, name: &str) -> Option<PathBuf> {
     let (id, extension) = name.rsplit_once('.')?;
-    if !valid_document_id(id) || !matches!(extension, "json" | "css" | "js") {
+    let limit = match extension {
+        "json" => 64,
+        "css" | "js" => 255 - extension.len() - 1,
+        _ => return None,
+    };
+    if !valid_stem(id, limit) {
         return None;
     }
     if let Some(data) = &config.plugin_data {
@@ -129,7 +134,17 @@ pub(crate) async fn widget_asset_path(
     let root = widgets_root(config)?;
     match segments {
         [widget, dir, rest @ ..] if widget == "cloud-overlay" && dir == "documents" => {
-            let [name] = rest else { return None };
+            let name = match rest {
+                [name] => name,
+                [digest, name]
+                    if digest.len() == 64
+                        && digest.bytes().all(|b| b.is_ascii_hexdigit())
+                        && (name.ends_with(".js") || name.ends_with(".css")) =>
+                {
+                    name
+                }
+                _ => return None,
+            };
             document_path(config, &root, name).await
         }
         _ => contained_asset(&root, &root.join(segments.iter().collect::<PathBuf>())).await,
@@ -144,9 +159,50 @@ pub(crate) struct DocumentScope {
 
 // A consistency marker only. The gateway always derives access from the
 // on-disk behavior, never from a revision provided by the browser.
-fn manifest_revision(bytes: &[u8]) -> String {
+fn content_revision(bytes: &[u8]) -> String {
     use sha2::Digest;
     format!("{:x}", sha2::Sha256::digest(bytes))
+}
+
+// Bind deferred imports to the actual bytes from the same publication as
+// the manifest. A later cutover must never substitute a successor template.
+async fn artifact_revision(
+    config: &GatewayConfig,
+    manifest: &Path,
+    name: &str,
+    extension: &str,
+) -> Option<String> {
+    if !name.ends_with(extension) {
+        return None;
+    }
+    let path = document_path(config, &widgets_root(config)?, name).await?;
+    if path.parent() != manifest.parent() {
+        return None;
+    }
+    Some(content_revision(&tokio::fs::read(path).await.ok()?))
+}
+
+pub(crate) async fn artifact_revisions(
+    config: &GatewayConfig,
+    manifest: &Path,
+    body: &[u8],
+) -> Option<(String, String)> {
+    let doc: serde_json::Value = serde_json::from_slice(body).ok()?;
+    let js = artifact_revision(config, manifest, doc["js"].as_str()?, ".js").await?;
+    let css = artifact_revision(config, manifest, doc["css"].as_str()?, ".css").await?;
+    if tokio::fs::read(manifest).await.ok()? != body {
+        return None;
+    }
+    Some((js, css))
+}
+
+pub(crate) fn matches_asset_revision(segments: &[String], body: &[u8]) -> bool {
+    match segments {
+        [widget, folder, digest, _] if widget == "cloud-overlay" && folder == "documents" => {
+            *digest == content_revision(body)
+        }
+        _ => true,
+    }
 }
 
 /// Snapshot the revision and topic scope from a single read.
@@ -161,7 +217,7 @@ pub(crate) async fn document_scope(config: &GatewayConfig, doc_id: &str) -> Opti
         .and_then(serde_json::Value::as_str)?;
     Some(DocumentScope {
         topics: super::auth::document_topics(behavior_type)?,
-        revision: manifest_revision(&bytes),
+        revision: content_revision(&bytes),
     })
 }
 pub(crate) const WIDGETS_INDEX: &str = "/widgets";
@@ -353,12 +409,18 @@ pub(crate) async fn serve_widget_request(
         Ok(body) => body,
         Err(_) => return write_widget_404(stream, &state.config, origin).await,
     };
+    if !matches_asset_revision(&segments, &body) {
+        return write_widget_404(stream, &state.config, origin).await;
+    }
     let file_name = segments.last().map(String::as_str).unwrap_or_default();
     let content_type = widget_content_type(file_name);
     if matches!(segments.as_slice(), [widget, folder, file]
         if widget == "cloud-overlay" && folder == "documents" && file.ends_with(".json"))
     {
-        let revision = manifest_revision(&body);
+        let Some((js, css)) = artifact_revisions(&state.config, &canonical, &body).await else {
+            return write_widget_404(stream, &state.config, origin).await;
+        };
+        let revision = content_revision(&body);
         return write_http_response_with_headers(
             stream,
             200,
@@ -367,7 +429,11 @@ pub(crate) async fn serve_widget_request(
             &body,
             origin,
             &state.config,
-            &[("X-TikTools-Manifest-Revision", &revision)],
+            &[
+                ("X-TikTools-Manifest-Revision", &revision),
+                ("X-TikTools-JS-Revision", &js),
+                ("X-TikTools-CSS-Revision", &css),
+            ],
         )
         .await;
     }

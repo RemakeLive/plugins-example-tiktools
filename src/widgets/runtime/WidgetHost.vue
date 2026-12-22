@@ -144,7 +144,8 @@ async function loadComponent(): Promise<void> {
     if (loaded.default) loadedComponent.value = loaded.default;
     else loadError.value = 'compiled template did not export a component';
   } catch (failure) {
-    loadError.value = failure instanceof Error ? failure.message : String(failure);
+    log.warn('template unavailable', failure);
+    loadError.value = 'Widget template unavailable. Refresh this browser source in OBS using its original URL.';
   }
 }
 

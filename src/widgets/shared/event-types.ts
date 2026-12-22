@@ -92,6 +92,7 @@ export interface FollowAutomationEvent {
 }
 
 export interface GiftAutomationEvent {
+  platform?: string;
   id: string;
   type: 'tiktok.gift' | 'live.gift';
   timestamp: number;

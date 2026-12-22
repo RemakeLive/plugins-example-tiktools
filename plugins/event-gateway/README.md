@@ -70,7 +70,7 @@ From the TikTools checkout, select this repository with
 `bun scripts/task.ts plugins --plugin event-gateway` to package the staged
 assets, or `bun scripts/task.ts prepare-plugins` for
 development. Keep the test hook unset for packaging. Saved documents and
-the local preview remain in the host. Event types in
+preview are outside this process package. Event types in
 `src/automation/contracts/generated` and identity helpers in `src/shared`
 were imported from TikTools revision `77ff502a7`. Refresh these copies
 and check the event parsing tests when the host contract changes.
@@ -88,25 +88,15 @@ The widget client authenticates to `/ws/widgets`, which accepts only that
 credential and the explicit widget topic allowlist. The full gateway `token`
 belongs to `/events` and `/ws`; do not put it in an OBS browser-source URL.
 
-## Overlays editor integration draft
+## Document compatibility
 
-The proposed package keeps the process id `tiktools.event-gateway`, executable,
-loopback configuration and existing `widgets/` tree. The schema 3 webview
-page `overlays` loads `ui/index.html` through the standard isolated SFC
-stager. Keep the UI outside the public widget directory. The catalog can
-recommend this package first and show its details without installing it.
-Only an explicit installation should contribute a page.
+The shipped manifest remains process-only with `events.subscribe`. The
+[editor prototype](../../experiments/gateway-editor/README.md) is excluded
+from packages. Current TikTools builds do not provide its document broker.
+The reader supports existing publications; it does not create, migrate or
+delete documents.
 
-### Document storage
-
-The manifest requests `widgets.documents` in both permissions and capabilities.
-[TikTools #480](https://github.com/RemakeLive/TikTools-app/pull/480) at
-`de5d6ed` implements seven native methods. The experimental adapter in
-[SDK #10](https://github.com/RemakeLive/tiktools-plugin-sdk/pull/10) at
-`a3164f1` exposes those methods. Signed integration and the complete
-migration remain release blockers.
-
-The host writes compiled files under
+A compatible publisher can place compiled files under
 `$TIKTOOLS_PLUGIN_DATA_DIR/tiktools.event-gateway/documents`. For the existing
 `/widgets/cloud-overlay/#doc=<id>` URL, the Gateway resolves only the
 corresponding JSON, JS and CSS files under the documents route. WebSocket
@@ -115,55 +105,6 @@ Older hosts use the bundle's document directory while the private directory
 is absent. Once the private directory exists, a missing file returns 404
 even if an older copy remains in the bundle. The host must regenerate the
 whole set of saved documents when migrating.
-
-### Required host support
-
-This draft requires the proposed `PluginBroker.overlaysV1` interface in
-[`ui/src/bridge.ts`](ui/src/bridge.ts). SDK 4.4.8 lacks it. The page displays
-a compatibility message if any of the first seven methods below are missing.
-Preview and cloud backup are independently optional. Each stays disabled
-with a localized explanation until the broker exposes that method. The host
-must verify the installed package identity, integrity and grant before
-dispatch, deny other callers, and validate each payload. Keep existing
-authorization and confirmation checks. Do not expose a general RPC bridge,
-credentials, raw settings or clipboard contents.
-
-| overlaysV1 method | Input | Response |
-| --- | --- | --- |
-| status | No arguments | Existing state, port and sanitized error |
-| documentsList | No arguments | Existing document summaries |
-| documentsGet | id | Existing document |
-| documentsCreate | kind | New document |
-| documentsSave | Optional id, title, behavior, template | id, diagnostics, css, updatedAt |
-| documentsDelete | id | { ok } |
-| copyDocumentUrl | id | Host copies the URL and returns ok |
-| previewDocument (optional) | id | { ok } after opening an isolated preview of the saved document with demo samples |
-| backupDocument (optional) | document containing title, behavior, template | id, revision |
-
-Each method takes one object unless noted. The host maps status, document
-management and clipboard operations to their existing `widgets.*` counterparts.
-Map `backupDocument` to `bundles.overlays.create` with explicit user consent.
-The new `previewDocument` method requires a host implementation. All methods
-return promises. The host must sanitize errors before returning them.
-
-Keep existing data in place and preserve document IDs and served paths on
-upgrade. Resolve preview destinations from validated saved IDs in the host.
-Never evaluate a saved template in the editor. The plugin CSP and sandbox
-remain unchanged. Do not start a listener on the editor's behalf.
-
-### Integration gates
-
-Before enabling the page, pin a compatible SDK and minimum app version,
-stage the process plus SFC and widget assets, and run the following checks.
-
-1. A clean profile has no feature routes, navigation, demo, widget files,
-   editor strings or Gateway listener. Opening catalog details changes none
-   of these.
-2. An explicitly installed, verified package supplies one localized page.
-   An old document opens, saves under the same id and previews in isolation.
-   Existing OBS document links and supported static paths still work.
-3. Removing the package removes the page and listener. Reinstallation can
-   still open the same document. An unverified package has no bridge access.
 
 ### Publication and rollback
 
@@ -181,8 +122,13 @@ with `manifestRevision`. Both identify the JSON bytes used for that read.
 On connection or reconnection the runtime requires matching markers and
 all requested topics. Older servers omit both markers. If the document
 changed, refresh the original browser source in OBS to load it again.
-Refresh previously loaded sources when deploying this runtime. The marker
-does not track edits to JS or CSS alone or push changes to open sockets.
+Refresh previously loaded sources when deploying this runtime. The Gateway also snapshots JS and CSS digests in
+`X-TikTools-JS-Revision` and `X-TikTools-CSS-Revision`. The runtime requests
+each artifact at `documents/<digest>/<filename>`. Changed bytes return 404
+instead of running a replacement under the previous subscription. Publish
+complete sets together. There is no live update of already loaded modules.
+The client buffers up to 256 events while confirming a document subscription.
+A mismatch discards the buffer. Overflow reconnects without replay.
 
 After private publication, rolling back the Gateway alone to a bundle-only
 version is unsupported. It can show stale content or lose access to new

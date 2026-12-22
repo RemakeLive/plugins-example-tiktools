@@ -34,17 +34,24 @@ test('a publication between manifest and socket requires a source refresh', asyn
   const base = 'http://127.0.0.1/widgets/cloud-overlay/';
   let revision = 'first';
   let imports = 0;
+  const js = 'a'.repeat(64);
+  const css = 'b'.repeat(64);
   await page.route(base + '**', route => {
     const path = new URL(route.request().url()).pathname.slice('/widgets/cloud-overlay/'.length);
     if (path === 'documents/sample.json') {
       return route.fulfill({
-        headers: { 'X-TikTools-Manifest-Revision': revision },
+        headers: {
+          'X-TikTools-Manifest-Revision': revision,
+          'X-TikTools-JS-Revision': js,
+          'X-TikTools-CSS-Revision': css,
+        },
         json: { id: 'sample', js: 'sample.js', css: 'sample.css', behavior: { type: 'ranking', rankingId: revision } },
       });
     }
-    if (path === 'documents/sample.css') return route.fulfill({ contentType: 'text/css', body: '' });
-    if (path === 'documents/sample.js') {
+    if (path === `documents/${css}/sample.css`) return route.fulfill({ contentType: 'text/css', body: '' });
+    if (path === `documents/${js}/sample.js`) {
       imports++;
+      if (imports === 1) return route.fulfill({ status: 404 });
       return route.fulfill({
         contentType: 'text/javascript',
         body: "import { h } from 'vue'; export default {render: () => h('p', 'Current ranking')}",
@@ -67,6 +74,10 @@ test('a publication between manifest and socket requires a source refresh', asyn
   revision = 'second';
   await page.goto('about:blank');
   await page.goto(base + '#doc=sample');
+  await expect(page.getByRole('alert')).toContainText('Widget template unavailable');
+  // Boot removes the fragment. OBS reopens its configured source URL.
+  await page.goto('about:blank');
+  await page.goto(base + '#doc=sample');
   await expect(page.getByText('Current ranking')).toBeVisible();
-  expect(imports).toBe(1);
+  expect(imports).toBe(2);
 });
