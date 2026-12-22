@@ -227,15 +227,16 @@ const WIDGET_INDEX_HTML: &str = r#"<!doctype html>
 <head><meta charset="utf-8"><title>TikTools Widgets</title></head>
 <body>
 <h1>TikTools Widgets</h1>
-<ul>
-<li><a href="/widgets/follow/">Follow Alert</a></li>
-<li><a href="/widgets/gift/">Gift Alert</a></li>
-<li><a href="/widgets/chat/">Chat Overlay</a></li>
-<li><a href="/widgets/share/">Share Alert</a></li>
-<li><a href="/widgets/subscribe/">Subscribe Alert</a></li>
-<li><a href="/widgets/likes/">Top Likes</a></li>
-<li><a href="/widgets/ranking/">Ranking</a></li>
-</ul>
+<p>Use the original browser source URL for a saved widget. Keep its document ID.</p>
+<p>URL format: <code>/widgets/cloud-overlay/#doc=&lt;id&gt;</code></p>
+<p>Use this gateway's origin and port. Do not add account or gateway credentials.</p>
+<h2>Missing output</h2>
+<ol>
+<li>Check the <a href="/health">gateway service</a> and the document ID.</li>
+<li>In the plugin repository, use <code>scripts/widget-revisions.ts</code> to check
+the manifest and both compiled files. Restore a trusted local revision if needed.</li>
+<li>Refresh your existing browser source and verify an event in OBS.</li>
+</ol>
 </body>
 </html>
 "#;
