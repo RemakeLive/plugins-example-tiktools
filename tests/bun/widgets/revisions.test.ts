@@ -20,9 +20,13 @@ test('restores the original ID after restaging without replacing shared files', 
     if (typeof key !== 'string') throw Error('Expected one backup');
     expect(await revisions(root, 'backup', 'scores')).toEqual(key);
     expect(await revisions(root, 'list', 'scores')).toEqual([key]);
+    await writeFile(join(docs, 'broken.json'), '{');
+    await writeFile(join(docs, 'invalid.json'), '{}');
     await rm(join(docs, manifest.css));
     await expect(revisions(root, 'check', 'scores')).rejects.toThrow();
     expect(await sources(root, 'reveal', 'likes', 'round-one')).toEqual(['/widgets/cloud-overlay/#doc=scores']);
+    await rm(join(docs, 'broken.json'));
+    await rm(join(docs, 'invalid.json'));
     await rm(path);
     await writeFile(join(docs, manifest.js), 'newer widget');
     await expect(revisions(root, 'check', 'scores')).rejects.toThrow();

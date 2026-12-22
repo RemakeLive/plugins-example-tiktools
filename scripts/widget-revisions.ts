@@ -131,7 +131,14 @@ export async function sources(dataRoot: string, kind: string, ranking: string, c
     if (!fileName.endsWith('.json')) continue;
     const id = fileName.slice(0, -5);
     if (!DOC_ID.test(id)) continue;
-    const { behavior } = parse(await file(join(documents, fileName)), id);
+    let manifest;
+    try {
+      manifest = parse(await file(join(documents, fileName)), id);
+    } catch {
+      console.warn('Skipped unreadable widget manifest:', id);
+      continue;
+    }
+    const { behavior } = manifest;
     if (behavior.type !== 'ranking' && behavior.type !== 'reveal') continue;
     if (behavior.type !== kind || behavior.rankingId !== ranking) continue;
     if (behavior.type === 'reveal' && behavior.competitionId !== competition) continue;
