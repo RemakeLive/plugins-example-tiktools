@@ -59,9 +59,11 @@ Rust plugins depend only on the public `tiktools-plugin-sdk` / `tiktools-plugin-
 crates, pinned to a standalone SDK revision in the root `Cargo.toml`. The plugin UI
 uses the host-provided `@tiktools/plugin-ui` broker client. The runtime is never
 vendored or bundled here: the installer rewrites those imports to TikTools'
-trusted host modules. Because the package is not on npm yet,
-`types/tiktools-plugin-ui` contains generated type-only declarations for editors
-and `vue-tsc` (refresh with `bun run sync-sdk`). The Event Gateway vendors the
+trusted host modules. The catalog uses the same immutable SDK archives as TikTools
+for development. Update the two devDependencies from the app's
+`vendor/tiktools-plugin-sdk/provenance.json` and regenerate `bun.lock`.
+Verify archive checksums, run a frozen install, then check the staged UI.
+To roll back, restore the manifest and lockfile together. The Event Gateway vendors the
 subset of the Universal Widget SDK it compiles
 (`plugins/event-gateway/vendor/universal`, with the same SHA-256 pins TikTools
 uses).
@@ -133,12 +135,9 @@ cargo build --workspace \
 The SonicBoom host/plugin interop suite (`plugins/sonicboom/ui/tests/interop.spec.ts`)
 bundles the real TikTools WebView host shim; it runs when `TIKTOOLS_APP_DIR`
 (or a sibling `TikTools-app` / `Tiktok-Live-APPv3` checkout) is present and is
-skipped otherwise. To refresh declarations, clone [tiktools-plugin-sdk](https://github.com/RemakeLive/tiktools-plugin-sdk)
-alongside this repository and run `bun install --frozen-lockfile` there.
-For custom checkout paths:
+skipped otherwise. For a custom checkout path:
 
 ```bash
-TIKTOOLS_PLUGIN_SDK_DIR=/path/to/tiktools-plugin-sdk bun run sync-sdk
 TIKTOOLS_APP_DIR=/path/to/TikTools bun run e2e:sonicboom
 ```
 
