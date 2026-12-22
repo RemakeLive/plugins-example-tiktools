@@ -117,12 +117,36 @@ export async function publish(root: string, id: string, bytes: Buffer, exclusive
   }
 }
 
+// Bind a copy/preview request to the publication currently served by the
+// chosen local listener. Never follow a redirect or send owner credentials.
+export async function checkListener(dataRoot: string, id: string, port: string) {
+  if (!dataRoot || !id || !DOC_ID.test(id) || !/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) {
+    throw Error('Expected a local document and port');
+  }
+  const plugin = resolve(dataRoot, 'tiktools.event-gateway');
+  const documents = join(plugin, 'documents');
+  await directory(plugin);
+  await directory(documents);
+  const before = await snapshot(documents, id);
+  const parts: string[] = JSON.parse(before.toString());
+  const url = 'http://127.0.0.1:' + port + '/widgets/cloud-overlay/documents/' + id + '.json';
+  const response = await fetch(url, { redirect: 'error', credentials: 'omit', cache: 'no-store',
+    signal: AbortSignal.timeout(3000) });
+  await response.body?.cancel();
+  const headers = ['Manifest', 'JS', 'CSS'];
+  if (response.status !== 200 || headers.some((name, index) =>
+    response.headers.get('X-TikTools-' + name + '-Revision') !== digest(Buffer.from(parts[index], 'base64')))
+    || !before.equals(await snapshot(documents, id))) throw Error('Gateway publication mismatch');
+  return id;
+}
+
 export async function revisions(dataRoot: string, action: string, id: string, revision?: string, confirm?: string) {
   if (!dataRoot || !DOC_ID.test(id) || !id) throw Error('Expected a data root and document ID');
   const plugin = resolve(dataRoot, 'tiktools.event-gateway');
   const documents = join(plugin, 'documents');
   const vault = join(plugin, 'private-widget-revisions');
   await directory(plugin);
+  if (action === 'listener' && revision) return checkListener(dataRoot, id, revision);
   if (action === 'check') {
     await directory(documents);
     await snapshot(documents, id);

@@ -254,3 +254,35 @@ For retention without deleting the document, review its revision list and
 run `owner-session | bun scripts/widget-cloud.ts prune "$CLOUD_ID" 3 --confirm`
 to retain the newest three revisions. The server protects current, pending
 and published revisions. The allowed retention count is 1–100.
+
+### Linux desktop source editor
+
+From a trusted plugin checkout, with Bun, Python 3, PyGObject, GTK 3,
+WebKitGTK 4.1 and the trusted compiler path configured as above, run
+
+```sh
+python3 scripts/widget_editor.py "$DATA_ROOT" "$PORT" "$DOC_ID"
+```
+
+Use the local Event Gateway port and the existing document ID. Edit the
+private JSON source, review executable template content, then choose **Save
+and publish**. Each save archives the source privately. **Load revision**
+opens a snapshot for review without publishing it. Save it to regenerate
+missing assets or a missing manifest at the same URL. If no editable source
+exists, paste a trusted source export or use the asset backup commands above.
+Keep a backup before replacing an older compiled-only document. Use a single
+writer per document.
+
+**Copy OBS URL** checks the local assets before copying. **Preview published**
+opens a disposable WebKit view of the published document with sample data.
+It requires a running local gateway. Only open trusted documents. The preview
+has no host IPC or Cloud session. Cloud operations remain in the owner CLI.
+
+Run `node scripts/test-widget-editor.mjs` with Xvfb and the same compiler
+configuration for an isolated gateway, GTK clipboard and WebKit smoke test.
+
+The desktop checks the selected listener's manifest, JavaScript and CSS
+revisions against the local publication before copying or previewing. This is
+a point-in-time check. Recheck after switching listeners or profiles. Existing
+clients keep their admitted event scope. **Stop Gateway before changing a
+document's scope and restart it after saving** to retire those sessions.
