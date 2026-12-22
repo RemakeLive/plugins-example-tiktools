@@ -12,6 +12,10 @@ test('restored assets render over the original gateway URL', async ({ page, requ
     const docs = join(gateway.dataDir, 'tiktools.event-gateway', 'documents');
     await writeWidgetFixtures(docs);
     const id = 'fixture-follow';
+    await page.goto(gateway.baseUrl + '/widgets');
+    await expect(page.getByText('/widgets/cloud-overlay/#doc=<id>')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(id);
+    await expect(page.locator('a[href^="/widgets/"]')).toHaveCount(0);
     const url = gateway.baseUrl + '/widgets/cloud-overlay/#doc=' + id;
     const key = await revisions(gateway.dataDir, 'backup', id);
     if (typeof key !== 'string') throw Error('Expected a backup ID');

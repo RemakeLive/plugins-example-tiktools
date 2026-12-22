@@ -6,11 +6,8 @@ through `events.subscribe` and exposes it locally:
 - `GET http://127.0.0.1:17452/health`
 - `GET http://127.0.0.1:17452/events` as authenticated NDJSON
 - `ws://127.0.0.1:17452/ws` as authenticated JSON WebSocket messages
-- `GET http://127.0.0.1:17452/widgets/follow/` as the Follow Alert OBS page
-- `GET http://127.0.0.1:17452/widgets/gift/` as the Gift Alert OBS page
-- `GET http://127.0.0.1:17452/widgets/chat/` as the Chat Overlay OBS page
-- `GET http://127.0.0.1:17452/widgets/share/` as the Share Alert OBS page
-- `GET http://127.0.0.1:17452/widgets/subscribe/` as the Subscribe Alert OBS page
+- `GET http://127.0.0.1:17452/widgets` for setup and recovery instructions
+- `http://127.0.0.1:17452/widgets/cloud-overlay/#doc=<id>` for an existing publication
 
 The plugin owns all transport behavior. TikTools core only sends serialized
 `{ "topic": "...", "data": ... }` envelopes through the plugin protocol.
@@ -79,14 +76,10 @@ The gateway probes `<executable-dir>/widgets/` then
 `<executable-dir>/dist/widgets/`; the `widgetsDir` setting overrides both.
 Without assets the widget routes answer 404 and the event APIs keep working.
 
-Widget page files carry no secrets, so they stay unauthenticated (loopback-only,
-behind the standard origin check like `/health`). The widget token travels in
-the page URL fragment (`#token=...`), which browsers never send to the
-server; see the TikTools Widgets settings page, which builds the full OBS
-URL including the fragment from the gateway port and the scoped `widgetToken`.
-The widget client authenticates to `/ws/widgets`, which accepts only that
-credential and the explicit widget topic allowlist. The full gateway `token`
-belongs to `/events` and `/ws`; do not put it in an OBS browser-source URL.
+The widget page uses the gateway's own origin. The URL fragment supplies
+the document ID. The gateway checks the origin and limits the widget socket
+to the document's topics. Keep both the gateway and widget credentials out
+of browser source URLs. Use the configured port if it differs from the default.
 
 ## Document compatibility
 
