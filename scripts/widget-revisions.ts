@@ -135,7 +135,7 @@ export async function sources(dataRoot: string, kind: string, ranking: string, c
     if (behavior.type !== 'ranking' && behavior.type !== 'reveal') continue;
     if (behavior.type !== kind || behavior.rankingId !== ranking) continue;
     if (behavior.type === 'reveal' && behavior.competitionId !== competition) continue;
-    await snapshot(documents, id);
+    // A missing asset is precisely when the owner needs the original URL.
     matches.push('/widgets/cloud-overlay/#doc=' + id);
   }
   return matches;

@@ -160,7 +160,7 @@ bun scripts/widget-revisions.ts "$DATA_ROOT" delete "$DOC_ID" "$REVISION" --conf
 ```
 
 Use the returned source path with your configured loopback gateway origin.
-An empty list means no matching document was found.
+Lookup uses the manifest even when output is missing. Run `check` separately to verify the files.
 
 Restore writes new assets before replacing the manifest at the original ID.
 Restart the gateway and refresh the original browser source in OBS. Check
