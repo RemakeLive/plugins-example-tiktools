@@ -77,6 +77,9 @@ jobs:
             ~/.cargo/git
           key: providers-${{ runner.os }}-${{ hashFiles('providers/Cargo.lock') }}-${{ hashFiles('hashes.txt') }}
           restore-keys: providers-${{ runner.os }}-${{ hashFiles('providers/Cargo.lock') }}-
+      - name: Install ALSA
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Fetch provider dependencies
         run: cargo fetch --locked --manifest-path providers/Cargo.toml
       - name: Build providers
