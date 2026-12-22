@@ -16,7 +16,15 @@ test('restores the original ID after restaging without replacing shared files', 
     await writeFile(path, JSON.stringify(manifest));
     await writeFile(join(docs, manifest.js), 'export default {}');
     await writeFile(join(docs, manifest.css), '.test {}');
-    const key = await revisions(root, 'backup', 'scores');
+    const vault = join(plugin, 'private-widget-revisions', 'scores');
+    await mkdir(vault, { recursive: true });
+    await writeFile(join(vault, 'interrupted.tmp'), 'partial backup');
+    expect(await revisions(root, 'list', 'scores')).toEqual([]);
+    const [key, concurrent] = await Promise.all([
+      revisions(root, 'backup', 'scores'),
+      revisions(root, 'backup', 'scores'),
+    ]);
+    expect(concurrent).toEqual(key);
     if (typeof key !== 'string') throw Error('Expected one backup');
     expect(await revisions(root, 'backup', 'scores')).toEqual(key);
     expect(await revisions(root, 'list', 'scores')).toEqual([key]);

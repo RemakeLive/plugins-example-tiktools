@@ -140,6 +140,7 @@ From the plugin repository, stop the gateway and any editor before changing
 files. Use the private plugin data root containing
 `tiktools.event-gateway/documents`. Keep this root outside the served bundle.
 Only use your own trusted local files. A revision includes executable JavaScript.
+Use a local filesystem with hard-link support for atomic backup publication.
 Back up while the source still works and keep the returned revision ID.
 
 ```sh

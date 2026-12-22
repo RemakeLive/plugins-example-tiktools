@@ -1,7 +1,7 @@
 // Offline owner tool. Backups contain executable widget assets and must
 // never be written into the gateway's served documents or package tree.
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { link, lstat, mkdir, open, readFile, readdir, rename, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { DOC_ID, readManifest } from '../src/widgets/runtime/manifest.ts';
 
@@ -28,6 +28,10 @@ function parse(bytes: Buffer, id: string) {
   return manifest;
 }
 
+function encode(data: Buffer, js: Buffer, css: Buffer) {
+  return Buffer.from(JSON.stringify([data, js, css].map(bytes => bytes.toString('base64'))));
+}
+
 async function snapshot(root: string, id: string) {
   const path = join(root, id + '.json');
   const data = await file(path);
@@ -35,7 +39,29 @@ async function snapshot(root: string, id: string) {
   const js = await file(join(root, manifest.js));
   const css = await file(join(root, manifest.css));
   if (!js.length || !data.equals(await file(path))) throw Error('Incomplete or changing document');
-  return Buffer.from(JSON.stringify([data, js, css].map(bytes => bytes.toString('base64'))));
+  return encode(data, js, css);
+}
+
+// Only expose complete snapshots. A crash can leave a .tmp file, which
+// cannot be listed or selected. A concurrent backup must never be replaced.
+async function saveRevision(folder: string, key: string, bytes: Buffer) {
+  const path = join(folder, key);
+  const staging = join(folder, randomUUID() + '.tmp');
+  const handle = await open(staging, 'wx', 0o600);
+  try {
+    try {
+      await handle.writeFile(bytes);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    if (!(await file(staging, maxFile * 5)).equals(bytes)) throw Error('Incomplete backup');
+    await link(staging, path).catch(async error => {
+      if (error.code !== 'EEXIST' || !(await file(path, maxFile * 5)).equals(bytes)) throw error;
+    });
+  } finally {
+    await unlink(staging);
+  }
 }
 
 async function publish(root: string, id: string, bytes: Buffer) {
@@ -50,6 +76,7 @@ async function publish(root: string, id: string, bytes: Buffer) {
   // after both files exist, by switching the original manifest atomically.
   const stem = id + '-' + randomUUID();
   const manifest = { ...JSON.parse(data.toString('utf8')), js: stem + '.js', css: stem + '.css' };
+  const publication = Buffer.from(JSON.stringify(manifest));
   const created: string[] = [];
   const stage = async (name: string, bytes: Buffer) => {
     const path = join(root, name);
@@ -67,11 +94,16 @@ async function publish(root: string, id: string, bytes: Buffer) {
   try {
     await stage(manifest.js, js);
     await stage(manifest.css, css);
-    const staged = await stage(stem + '.tmp', Buffer.from(JSON.stringify(manifest)));
+    const staged = await stage(stem + '.tmp', publication);
     await rename(staged, join(root, id + '.json'));
   } catch (error) {
     await Promise.allSettled(created.map(path => unlink(path)));
     throw error;
+  }
+  // Keep committed files on verification failure. Another restore may
+  // already be live, and its complete manifest is not evidence for ours.
+  if (!(await snapshot(root, id)).equals(encode(publication, js, css))) {
+    throw Error('Document changed during restore');
   }
 }
 
@@ -94,10 +126,7 @@ export async function revisions(dataRoot: string, action: string, id: string, re
     await directory(documents);
     const bytes = await snapshot(documents, id);
     const key = digest(bytes);
-    const path = join(folder, key);
-    await writeFile(path, bytes, { mode: 0o600, flag: 'wx' }).catch(async error => {
-      if (error.code !== 'EEXIST' || !(await file(path, maxFile * 5)).equals(bytes)) throw error;
-    });
+    await saveRevision(folder, key, bytes);
     return key;
   }
   if (!revision || !revisionId.test(revision) || confirm !== '--confirm') {
@@ -113,7 +142,6 @@ export async function revisions(dataRoot: string, action: string, id: string, re
   if (digest(bytes) !== revision) throw Error('Damaged revision');
   await directory(documents);
   await publish(documents, id, bytes);
-  await snapshot(documents, id);
   return id;
 }
 
