@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { samplesForBehavior } from '../runtime/samples.ts';
+import { edit, saveSource } from '../../../scripts/widget-source.ts';
 import { revisions, setupSource } from '../../../scripts/widget-revisions.ts';
 import { makeTestFollowEnvelope } from '../shared/test-events.ts';
 import { writeWidgetFixtures } from '../tests/widget-fixtures.ts';
@@ -57,6 +58,35 @@ test('setup URLs render the selected ranking and competition through the gateway
         .toContainText(subject.type === 'ranking' ? 'Ana · 125' : 'Ana');
       await page.goto('about:blank');
     }
+  } finally {
+    await gateway.stop();
+  }
+});
+
+test('recompiling private source restores the winner at the same URL', async ({ page }) => {
+  test.skip(!process.env.TIKTOOLS_TOOLCHAIN_BIN, 'Requires the installed widget compiler');
+  const gateway = await startGateway();
+  try {
+    const docs = join(gateway.dataDir, 'tiktools.event-gateway', 'documents');
+    await writeWidgetFixtures(docs);
+    const id = 'winner';
+    const behavior = { type: 'reveal', rankingId: 'season', competitionId: 'final' } as const;
+    const revision = await saveSource(gateway.dataDir, id, {
+      title: 'Final', behavior, template: '<template><strong>{{ winner }}</strong></template>',
+    }, '--confirm');
+    const url = await setupSource(gateway.dataDir, String(gateway.port), 'reveal', 'season', 'final');
+    const render = async () => {
+      await page.goto(url);
+      await expect.poll(() => page.evaluate(() => window.__tiktoolsWidgetTest?.connectionStatus())).toBe('connected');
+      gateway.sendEvent(samplesForBehavior(behavior)[0]);
+      await expect(page.locator('strong')).toHaveText('Ana');
+      await page.goto('about:blank');
+    };
+    await render();
+    const manifest = JSON.parse(await readFile(join(docs, id + '.json'), 'utf8'));
+    await rm(join(docs, manifest.js));
+    await edit(gateway.dataDir, 'repair', id, revision, '--confirm');
+    await render();
   } finally {
     await gateway.stop();
   }

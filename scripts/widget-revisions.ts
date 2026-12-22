@@ -6,17 +6,17 @@ import { join, resolve } from 'node:path';
 import { DOC_ID, readManifest } from '../src/widgets/runtime/manifest.ts';
 
 const revisionId = /^[a-f0-9]{64}$/;
-const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+export const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const maxFile = 8 * 1024 * 1024;
 
-async function directory(path: string, create = false) {
+export async function directory(path: string, create = false) {
   if (create) await mkdir(path, { mode: 0o700 }).catch(error => {
     if (error.code !== 'EEXIST') throw error;
   });
   if (!(await lstat(path)).isDirectory()) throw Error('Expected a local directory');
 }
 
-async function file(path: string, limit = maxFile) {
+export async function file(path: string, limit = maxFile) {
   const info = await lstat(path);
   if (!info.isFile() || info.size > limit) throw Error('Invalid widget file');
   return readFile(path);
@@ -28,7 +28,7 @@ function parse(bytes: Buffer, id: string) {
   return manifest;
 }
 
-function encode(data: Buffer, js: Buffer, css: Buffer) {
+export function encode(data: Buffer, js: Buffer, css: Buffer) {
   return Buffer.from(JSON.stringify([data, js, css].map(bytes => bytes.toString('base64'))));
 }
 
@@ -44,7 +44,7 @@ async function snapshot(root: string, id: string) {
 
 // Only expose complete snapshots. A crash can leave a .tmp file, which
 // cannot be listed or selected. A concurrent backup must never be replaced.
-async function saveRevision(folder: string, key: string, bytes: Buffer) {
+export async function saveRevision(folder: string, key: string, bytes: Buffer) {
   const path = join(folder, key);
   const staging = join(folder, randomUUID() + '.tmp');
   const handle = await open(staging, 'wx', 0o600);
@@ -64,7 +64,7 @@ async function saveRevision(folder: string, key: string, bytes: Buffer) {
   }
 }
 
-async function publish(root: string, id: string, bytes: Buffer, exclusive = false) {
+export async function publish(root: string, id: string, bytes: Buffer, exclusive = false) {
   const encoded: unknown = JSON.parse(bytes.toString('utf8'));
   if (!Array.isArray(encoded) || encoded.length !== 3 || encoded.some(s => typeof s !== 'string')) {
     throw Error('Invalid revision');
