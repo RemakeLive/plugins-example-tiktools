@@ -89,7 +89,7 @@ if (command === "hash-inputs") {
   // gitignored .prebind/ staging regenerates on a clean checkout. The
   // pins recorded in each plugin manifest are the committed truth; this
   // rewires the machine-local contract/binary paths to this checkout.
-  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"]];
+  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"], ["plugins/audio-process", "audio-rodio", "audio"], ["plugins/vad", "vad-capture", "vad"]];
   for (const [plugin, provider, api] of consumers) {
     const exe = join(providersDir, "dist", provider, process.platform === "win32" ? `${provider}.exe` : provider);
     if (!existsSync(exe)) throw Error(`build the provider first: missing ${exe}`);

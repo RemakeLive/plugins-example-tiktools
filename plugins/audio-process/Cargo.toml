@@ -4,7 +4,23 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[package.metadata.prebind-sdk]
+profile = "micro"
+
+[package.metadata.prebind.audio]
+version = 1
+api = "Audio"
+contract = "/home/meme/GitHub/plugins-prebind-experiment/providers/crates/audio-rodio/contract.json"
+contract_sha256 = "32a3f7e8c91ff0247cb19dacaaaf9b34f270f680c5920b9e13fcf75679bcbdb4"
+
+[package.metadata.prebind.audio.targets.x86_64-unknown-linux-gnu]
+path = "/home/meme/GitHub/plugins-prebind-experiment/providers/dist/audio-rodio/audio-rodio"
+sha256 = "348242bdf309cf99a704c41b83323062bdfb95415ac052c571beb0be93886e5c"
+
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 tiktools-plugin-sdk.workspace = true
-tiktools-audio-rodio = { path = "../../crates/tiktools-audio-rodio" }
+# The rodio/cpal engine moved into the project-owned audio-rodio provider;
+# this plugin consumes playback over IPC and no longer compiles audio backends.
+prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }

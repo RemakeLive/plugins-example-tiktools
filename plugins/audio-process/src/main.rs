@@ -14,13 +14,56 @@
 use std::path::Path;
 
 use serde_json::{json, Map, Value};
-use tiktools_audio_rodio::{AudioEngine, Overlap};
 use tiktools_plugin_sdk::prelude::*;
 
-#[derive(Default)]
-struct AudioPlugin {
-    engine: AudioEngine,
+#[path = "../.prebind/modules.rs"]
+mod prebind_modules;
+
+use std::sync::Mutex;
+use std::time::Duration;
+
+use prebind_modules::audio::AudioClient;
+
+/// One pinned provider session shared across action calls. The engine is
+/// provider-process-global (open output stream, active players), exactly
+/// like the previous in-process engine instance.
+static CLIENT: Mutex<Option<AudioClient>> = Mutex::new(None);
+
+fn with_client<R>(call: impl FnOnce(&mut AudioClient) -> prebind::Result<R>) -> PluginResult<R> {
+    let mut guard = CLIENT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if guard.is_none() {
+        *guard = Some(
+            prebind_modules::audio::connect_with_timeout(Duration::from_secs(20))
+                .map_err(|error| {
+                    PluginError::other(format!("could not start the audio provider: {error}"))
+                })?,
+        );
+    }
+    call(guard.as_mut().expect("session installed above"))
+        .map_err(|error| PluginError::other(format!("audio provider call failed: {error}")))
 }
+
+/// What to do when a sound is already playing (mirrors the engine enum;
+/// only the wire name crosses to the provider).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Overlap {
+    Allow,
+    Restart,
+    Drop,
+}
+
+/// The playback outcome shape the provider returns, identical to what the
+/// in-process engine produced.
+#[derive(Debug, serde::Deserialize)]
+struct PlaybackOutcome {
+    played: bool,
+    reason: Option<String>,
+    #[serde(rename = "activePlayers")]
+    active_players: usize,
+}
+
+#[derive(Default)]
+struct AudioPlugin {}
 
 impl Plugin for AudioPlugin {
     fn action(&mut self, _context: &PluginContext, call: ActionCall) -> PluginResult<ActionResult> {
@@ -52,10 +95,20 @@ impl Plugin for AudioPlugin {
             Some("drop") => Overlap::Drop,
             _ => Overlap::Allow,
         };
-        let outcome = self
-            .engine
-            .play_file_to_completion(Path::new(&file_ref.path), volume, overlap)
-            .map_err(|error| PluginError::other(error.to_string()))?;
+        let overlap_name = match overlap {
+            Overlap::Restart => "restart",
+            Overlap::Drop => "drop",
+            Overlap::Allow => "allow",
+        };
+        let outcome_json = with_client(|client| {
+            client.play_file_to_completion(
+                file_ref.path.clone(),
+                f64::from(volume),
+                overlap_name.to_owned(),
+            )
+        })?;
+        let outcome: PlaybackOutcome = serde_json::from_str(&outcome_json)
+            .map_err(|error| PluginError::other(format!("invalid playback outcome: {error}")))?;
         let summary = if outcome.played {
             format!("played {}", display_name)
         } else {
@@ -64,6 +117,7 @@ impl Plugin for AudioPlugin {
                 display_name,
                 outcome
                     .reason
+                    .as_ref()
                     .map(|reason| format!(" ({reason})"))
                     .unwrap_or_default()
             )

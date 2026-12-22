@@ -2851,8 +2851,9 @@ dependencies = [
 name = "tiktools-audio-process-plugin"
 version = "0.1.0"
 dependencies = [
+ "prebind-lite",
+ "serde",
  "serde_json",
- "tiktools-audio-rodio",
  "tiktools-plugin-sdk",
 ]
 
@@ -3000,7 +3001,7 @@ dependencies = [
 name = "tiktools-vad-plugin"
 version = "0.1.0"
 dependencies = [
- "rodio",
+ "prebind-lite",
  "serde_json",
  "tiktools-plugin-api",
  "tiktools-plugin-sdk",

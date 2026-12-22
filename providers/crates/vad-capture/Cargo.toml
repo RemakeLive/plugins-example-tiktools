@@ -1,0 +1,19 @@
+[package]
+name = "vad-capture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Project-owned Prebind provider carrying rodio/cpal microphone capture and the VAD state machine"
+
+[lib]
+name = "vad_capture"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vad-capture"
+path = "src/main.rs"
+
+[dependencies]
+prebind = { path = "../../../vendor/prebind-sdk/crates/prebind", features = ["mux"] }
+rodio = { version = "0.23.0", features = ["tracing"] }
+serde_json = "1"
