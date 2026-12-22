@@ -14,7 +14,7 @@ contract = "/home/meme/GitHub/plugins-prebind-experiment/providers/crates/textin
 contract_sha256 = "8b015629f7e25e4b52d766c428ab39a180f2f20c3604c832fc04979d7af2db84"
 
 [package.metadata.prebind.textintel.targets.x86_64-unknown-linux-gnu]
-path = "/home/meme/GitHub/plugins-prebind-experiment/providers/target/release/textintel-engine"
+path = "/home/meme/GitHub/plugins-prebind-experiment/providers/dist/textintel-engine/textintel-engine"
 sha256 = "a76cc67a3a22904a25402f6380e6e2eabeea2b7cb69ffdd065cd9bb149c1cbe7"
 
 [[bin]]

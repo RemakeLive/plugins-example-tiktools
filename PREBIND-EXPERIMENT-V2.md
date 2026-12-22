@@ -120,8 +120,12 @@ RSS comparison. These are the honest gaps.
 
 ## Reproducibility of provider pins
 
-(Two clean-target release builds of textintel-engine, same machine —
-result recorded here when the run finished; see git log / CI repro.txt.)
+Two fully clean-target release builds of textintel-engine on this machine
+produced the IDENTICAL sha256 (`a76cc67a3a22904a25402f6380e6e2eabeea2b7cb69ffdd065cd9bb149c1cbe7`),
+also matching the earlier incremental build — same-machine builds are
+bit-reproducible with the workspace lto+codegen-units=1 release profile
+(no SOURCE_DATE_EPOCH or remap work needed here). Cross-machine/cross-runner
+reproducibility is unproven; the pin policy below covers either outcome.
 Methodology note: pin policy implemented regardless — **the producing CI
 job records the pin, consumers verify** (`scripts/providers.ts pins/verify`),
 which is correct even if builds are not bit-reproducible across machines.
@@ -209,6 +213,6 @@ unproven, and the pin-recording CI policy is the mitigation.
 - Migrate remaining feasible plugins (order above).
 - Validate packaging against `tiktools-plugin-pack` (read-only).
 - RSS and in-process-control latency measurements; isolated cold builds.
-- Wire `scripts/providers.ts install` to regenerate `.prebind` staging on
-  clean checkouts (currently manual `cargo prebind add/install` replay).
+- ~~Wire scripts/providers.ts install~~ DONE: validated end-to-end — clean
+  checkout regeneration of .prebind staging followed by green tests.
 - Windows coverage: everything here is Linux-only so far.

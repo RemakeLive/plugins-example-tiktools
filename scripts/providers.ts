@@ -73,7 +73,26 @@ if (command === "hash-inputs") {
     else console.log(`${p}: pin verified`);
   }
   if (failed) process.exit(1);
+} else if (command === "install") {
+  // Re-run cargo prebind add+install for every consumer plugin so the
+  // gitignored .prebind/ staging regenerates on a clean checkout. The
+  // pins recorded in each plugin manifest are the committed truth; this
+  // rewires the machine-local contract/binary paths to this checkout.
+  const consumers: [string, string][] = [["plugins/textintel", "textintel-engine"]];
+  for (const [plugin, provider] of consumers) {
+    const exe = join(providersDir, "dist", provider, process.platform === "win32" ? `.exe` : provider);
+    if (!existsSync(exe)) throw Error(`build the provider first: missing `);
+    const pin = hashFile(exe);
+    const contract = join(providersDir, "crates", provider, "contract.json");
+    // add refuses an already-configured target; re-pinning is a deliberate
+    // remove+add so CI and clean checkouts converge on the fresh build.
+    Bun.spawnSync(["cargo", "prebind", "remove", "textintel", "--manifest-path", join(plugin, "Cargo.toml")], { stderr: "inherit" });
+    run(["cargo", "prebind", "add", "textintel", "--manifest-path", join(plugin, "Cargo.toml"),
+      "--contract", contract, "--provider", exe, "--sha256", pin]);
+    run(["cargo", "prebind", "install", "--manifest-path", join(plugin, "Cargo.toml")]);
+    console.log(`: installed textintel at pin `);
+  }
 } else {
-  console.error("usage: bun scripts/providers.ts <build|pins|verify|hash-inputs> [provider...]");
+  console.error("usage: bun scripts/providers.ts <build|pins|verify|hash-inputs|install> [provider...]");
   process.exit(1);
 }
