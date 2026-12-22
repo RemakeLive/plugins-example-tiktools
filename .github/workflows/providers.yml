@@ -77,6 +77,8 @@ jobs:
             ~/.cargo/git
           key: providers-${{ runner.os }}-${{ hashFiles('providers/Cargo.lock') }}-${{ hashFiles('hashes.txt') }}
           restore-keys: providers-${{ runner.os }}-${{ hashFiles('providers/Cargo.lock') }}-
+      - name: Fetch provider dependencies
+        run: cargo fetch --locked --manifest-path providers/Cargo.toml
       - name: Build providers
         shell: bash
         run: bun scripts/providers.ts build
