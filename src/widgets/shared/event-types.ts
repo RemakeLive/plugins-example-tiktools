@@ -52,6 +52,7 @@ export interface AutomationCreatorLike {
 
 /** Structural subset of the generated AutomationEvent widgets rely on. */
 export interface AutomationEventLike {
+  platform?: string;
   id: string;
   type: string;
   timestamp: number;
@@ -77,12 +78,13 @@ export function eventIdentity(event: AutomationEventLike): string {
     typeof data === 'object' && data !== null && !Array.isArray(data)
       ? (data as Record<string, unknown>)['msgId']
       : undefined;
-  return liveMessageIdentity(event.type, msgId, event.creator?.roomId, event.creator?.uniqueId) ?? event.id;
+  const identity = liveMessageIdentity(event.type, msgId, event.creator?.roomId, event.creator?.uniqueId) ?? event.id;
+  return event.platform ? JSON.stringify([event.platform, identity]) : identity;
 }
 
 export interface FollowAutomationEvent {
   id: string;
-  type: 'tiktok.follow';
+  type: 'tiktok.follow' | 'live.follow';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;
@@ -91,7 +93,7 @@ export interface FollowAutomationEvent {
 
 export interface GiftAutomationEvent {
   id: string;
-  type: 'tiktok.gift';
+  type: 'tiktok.gift' | 'live.gift';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;
@@ -100,7 +102,7 @@ export interface GiftAutomationEvent {
 
 export interface ChatAutomationEvent {
   id: string;
-  type: 'tiktok.chat';
+  type: 'tiktok.chat' | 'live.chat';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;
@@ -118,7 +120,7 @@ export interface EmoteChatAutomationEvent {
 
 export interface ShareAutomationEvent {
   id: string;
-  type: 'tiktok.share';
+  type: 'tiktok.share' | 'live.share';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;
@@ -127,7 +129,7 @@ export interface ShareAutomationEvent {
 
 export interface JoinAutomationEvent {
   id: string;
-  type: 'tiktok.join';
+  type: 'tiktok.join' | 'live.subscription';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;
@@ -136,7 +138,7 @@ export interface JoinAutomationEvent {
 
 export interface LikeAutomationEvent {
   id: string;
-  type: 'tiktok.like';
+  type: 'tiktok.like' | 'live.like';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;

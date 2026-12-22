@@ -74,3 +74,25 @@ describe('chat controller', () => {
     expect(snapshots[snapshots.length - 1]).toEqual([]);
   });
 });
+
+test('provider chat retains text and scopes replay IDs to the host platform', () => {
+  const { controller } = setup();
+  function message(platform: string, msgId: string) {
+    return {
+      topic: 'live.event',
+      data: {
+        eventType: 'live.chat',
+        event: {
+          id: 'local-' + msgId, type: 'live.chat', timestamp: 1, platform,
+          creator: { uniqueId: 'creator', roomId: 'room' },
+          data: { comment: 'hello', emotes: [], method: 'live.chat', msgId, isHistory: false },
+        },
+      },
+    };
+  }
+  expect(controller.handleEnvelope(message('provider:a', '1'))).toBe('added');
+  expect(controller.handleEnvelope(message('provider:a', '1'))).toBe('duplicate');
+  expect(controller.handleEnvelope(message('provider:b', '1'))).toBe('added');
+  expect(controller.handleEnvelope(message('provider:b', '2'))).toBe('added');
+  expect(controller.snapshot.map(item => item.text)).toEqual(['hello', 'hello', 'hello']);
+});

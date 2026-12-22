@@ -72,3 +72,23 @@ describe('event router', () => {
     expect(routeLiveEvent({ type: 'pong' })).toBeNull();
   });
 });
+
+test('canonical LIVE payloads share validation with legacy frames without changing the provider type', () => {
+  const cases = [
+    ['follow', 'follow', makeTestFollowEnvelope()],
+    ['gift', 'gift', makeTestGiftEnvelope()],
+    ['chat', 'chat', makeTestChatEnvelope()],
+    ['share', 'share', makeTestShareEnvelope()],
+    ['subscription', 'subscribe', makeTestSubscribeEnvelope()],
+    ['like', 'like', makeTestLikeEnvelope()],
+  ] as const;
+  for (const [name, kind, envelope] of cases) {
+    const original = routeLiveEvent(envelope);
+    if (!original) throw new Error('Invalid fixture: ' + name);
+    const type = 'live.' + name;
+    const event = { ...original.event, type, platform: 'provider:example' };
+    const canonical = { topic: envelope.topic, data: { eventType: type, event } };
+    expect(routeLiveEvent(canonical)).toEqual({ kind, event });
+    expect(routeLiveEvent({ ...canonical, data: { eventType: type, event: { ...event, data: {} } } })).toBeNull();
+  }
+});
