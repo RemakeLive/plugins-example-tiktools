@@ -45,6 +45,17 @@ export interface WidgetDocument {
   updatedAt: number;
 }
 
+export interface Subject {
+  type: 'ranking' | 'reveal';
+  rankingId: string;
+  competitionId?: string;
+}
+
+function matchesSubject(behavior: Record<string, unknown>, subject: Subject) {
+  return behavior.type === subject.type && behavior.rankingId === subject.rankingId
+    && (subject.type === 'ranking' || (behavior.competitionId ?? '') === (subject.competitionId ?? ''));
+}
+
 function parseSummary(value: unknown): WidgetDocumentSummary | null {
   if (!isPlainRecord(value)) return null;
   const { id, title, behaviorType, hasScript, updatedAt } = value;
@@ -181,6 +192,43 @@ export function createEditor(client: OverlaysV1) {
     }
   }
 
+  // A failed lookup must never create a second document. A new starter
+  // remains a draft until the owner reviews the binding and saves it.
+  async function findOrCreate(subject: Subject): Promise<'found' | 'draft' | null> {
+    if (disposed || !subject.rankingId.trim()) return null;
+    const request = ++selection;
+    try {
+      const rows = await client.documentsList();
+      if (request !== selection) return null;
+      if (!Array.isArray(rows) || rows.some(row => !parseSummary(row))) throw new Error('Invalid document list');
+      for (const row of rows) {
+        if (row.behaviorType !== subject.type) continue;
+        const doc = parseDocument(await client.documentsGet({ id: row.id }));
+        if (request !== selection) return null;
+        if (!doc || doc.id !== row.id) throw new Error('Invalid document response');
+        if (!matchesSubject(doc.behavior, subject)) continue;
+        documents.value = rows;
+        documentsError.value = null;
+        current.value = doc;
+        diagnostics.value = [];
+        saveError.value = null;
+        return 'found';
+      }
+      if (!await createDocument(subject.type)) return null;
+      const draft = current.value;
+      if (!draft || draft.behavior.type !== subject.type) return null;
+      draft.behavior.rankingId = subject.rankingId;
+      if (subject.type === 'reveal') {
+        if (subject.competitionId) draft.behavior.competitionId = subject.competitionId;
+        else delete draft.behavior.competitionId;
+      }
+      return 'draft';
+    } catch (failure) {
+      if (request === selection) documentsError.value = errorMessage(failure);
+      return null;
+    }
+  }
+
   async function saveCurrent(): Promise<boolean> {
     const draft = current.value;
     if (disposed || !draft || saving.value) return false;
@@ -219,8 +267,7 @@ export function createEditor(client: OverlaysV1) {
   /** Duplicates the current document as a new local document. */
   async function duplicateCurrent(): Promise<boolean> {
     const draft = current.value;
-    if (!draft) return false;
-    if (disposed) return false;
+    if (!draft || disposed) return false;
     const request = ++selection;
     try {
       const result = await client.documentsSave({
@@ -302,9 +349,24 @@ export function createEditor(client: OverlaysV1) {
     }
   }
 
-  async function copyCurrentUrl(): Promise<{ ok: boolean; message: string }> {
+  async function copyCurrentUrl(changedMessage = 'Document changed. Reopen before copying.'): Promise<{ ok: boolean; message: string }> {
     const draft = current.value;
-    if (!draft) return { ok: false, message: '' };
+    if (!draft || disposed) return { ok: false, message: '' };
+    const { type, rankingId, competitionId } = draft.behavior;
+    if (type === 'ranking' || type === 'reveal') {
+      const request = selection;
+      const failed = { ok: false, message: changedMessage };
+      if (disposed || typeof rankingId !== 'string' || !rankingId.trim()) return failed;
+      if (competitionId != null && typeof competitionId !== 'string') return failed;
+      const subject: Subject = { type, rankingId, competitionId: competitionId ?? undefined };
+      try {
+        const saved = parseDocument(await client.documentsGet({ id: draft.id }));
+        if (request !== selection || draft !== current.value || saved?.id !== draft.id
+          || !matchesSubject(saved.behavior, subject) || !matchesSubject(draft.behavior, subject)) return failed;
+      } catch (failure) {
+        return { ok: false, message: errorMessage(failure) };
+      }
+    }
     return copyDocumentUrlById(draft.id);
   }
 
@@ -323,6 +385,7 @@ export function createEditor(client: OverlaysV1) {
     loadDocuments,
     openDocument,
     createDocument,
+    findOrCreate,
     saveCurrent,
     deleteCurrent,
     deleteDocumentById,

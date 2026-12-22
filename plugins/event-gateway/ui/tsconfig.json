@@ -27,6 +27,7 @@
   },
   "include": [
     "env.d.ts",
+    "../tests/**/*.ts",
     "src/**/*.ts",
     "src/**/*.vue"
   ]

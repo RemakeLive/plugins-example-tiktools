@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { PluginBroker } from '@tiktools/plugin-ui';
 import { createEditor, templateHasScript } from './editor.ts';
 import { editorBridge, optionalActions } from './bridge.ts';
@@ -19,11 +19,19 @@ const diagnostics = computed(() => editor?.diagnostics.value ?? []);
 const status = computed(() => editor?.status.value);
 const failure = computed(() => editor?.saveError.value || editor?.documentsError.value || editor?.statusError.value);
 const kind = ref<WidgetKind>('gift');
+const ranking = ref('');
+const competition = ref('');
+const subjectKind = computed(() => kind.value === 'ranking' || kind.value === 'reveal');
+const confirmation = ref<HTMLDialogElement | null>(null);
 const busy = ref(false);
 const notice = ref('');
 const snapshot = ref('');
 const dirty = computed(() => JSON.stringify(current.value) !== snapshot.value && !!current.value);
 const pending = ref<'delete' | 'create' | 'open' | null>(null);
+watch(pending, action => {
+  if (action) confirmation.value?.showModal();
+  else confirmation.value?.close();
+}, { flush: 'post' });
 const target = ref('');
 const statusText = computed(() => t.value.gateway.states[status.value?.state ?? 'checking'].replace('{port}', String(status.value?.port ?? '')));
 const fields = computed(() => {
@@ -55,6 +63,14 @@ function proceed() {
   pending.value = null;
   if (!editor || !client) return;
   void run(async () => {
+    if (action === 'create' && (kind.value === 'ranking' || kind.value === 'reveal') && ranking.value.trim()) {
+      const result = await editor.findOrCreate({
+        type: kind.value, rankingId: ranking.value.trim(),
+        competitionId: kind.value === 'reveal' ? competition.value.trim() || undefined : undefined,
+      });
+      if (result) snapshot.value = result === 'draft' ? '' : JSON.stringify(current.value);
+      return;
+    }
     const changed = action === 'delete' ? await editor.deleteCurrent()
       : action === 'open' ? await editor.openDocument(target.value) : await editor.createDocument(kind.value);
     if (changed) snapshot.value = JSON.stringify(current.value);
@@ -86,7 +102,7 @@ function output(action: 'copy' | 'backup' | 'preview' | 'duplicate') {
       return;
     }
     if (action === 'backup' && !available.backup) return;
-    const result = action === 'backup' ? await editor.publishBackup() : await editor.copyCurrentUrl();
+    const result = action === 'backup' ? await editor.publishBackup() : await editor.copyCurrentUrl(t.value.source.changed);
     if (result.ok) notice.value = action === 'backup' ? t.value.documents.backedUp : t.value.source.copied;
     else editor.saveError.value = result.message || t.value.gateway.states.unreachable;
   });
@@ -120,12 +136,12 @@ onBeforeUnmount(() => {
     </header>
     <p v-if="failure" role="alert">{{ failure }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
-    <section v-if="pending" role="alertdialog" aria-modal="true" :aria-label="pending === 'delete' ? t.documents.delete : t.editor.discardTitle">
+    <dialog ref="confirmation" @cancel="pending = null" role="alertdialog" aria-modal="true" :aria-label="pending === 'delete' ? t.documents.delete : t.editor.discardTitle">
       <p>{{ (pending === 'delete' ? t.documents.deleteMessage : t.editor.discardMessage).replace('{name}', current?.title ?? '') }}</p>
-      <button @click="pending = null">{{ t.cancel }}</button>
+      <button autofocus @click="pending = null">{{ t.cancel }}</button>
       <button @click="proceed">{{ pending === 'delete' ? t.documents.delete : t.editor.discardConfirm }}</button>
-    </section>
-    <fieldset :disabled="busy || !!pending" class="workspace">
+    </dialog>
+    <fieldset :disabled="busy" class="workspace">
       <aside>
         <label>{{ t.documents.kind }}
           <select v-model="kind">
@@ -133,7 +149,11 @@ onBeforeUnmount(() => {
           </select>
         </label>
         <small>{{ t.kinds[kind].description }}</small>
-        <button class="primary" @click="request('create')">{{ t.documents.new }}</button>
+        <label v-if="subjectKind">{{ t.documents.rankingId }}<input v-model="ranking"></label>
+        <label v-if="kind === 'reveal'">{{ t.documents.competitionId }}<input v-model="competition"></label>
+        <button class="primary" :disabled="kind === 'reveal' && !!competition.trim() && !ranking.trim()" @click="request('create')">
+          {{ subjectKind && ranking.trim() ? t.documents.findOrCreate : t.documents.new }}
+        </button>
         <h2>{{ t.widgets }}</h2>
         <button v-for="doc in documents" :key="doc.id" :aria-current="current?.id === doc.id" @click="request('open', doc.id)">
           {{ doc.title }} <small v-if="doc.hasScript">{{ t.documents.scripted }}</small>

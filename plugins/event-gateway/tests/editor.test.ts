@@ -1,8 +1,8 @@
 import { expect, jest, test } from 'bun:test';
-import { createEditor, STARTING_RETRIES, STARTING_RETRY_MS } from './editor.ts';
-import { editorBridge, optionalActions, type OverlaysV1 } from './bridge.ts';
-import { stringsFor } from './messages.ts';
-import { widgetKinds } from './overlay-host.ts';
+import { createEditor, STARTING_RETRIES, STARTING_RETRY_MS } from '../ui/src/editor.ts';
+import { editorBridge, optionalActions, type OverlaysV1 } from '../ui/src/bridge.ts';
+import { stringsFor } from '../ui/src/messages.ts';
+import { widgetKinds } from '../ui/src/overlay-host.ts';
 
 test('each locale covers all eight existing widget kinds', () => {
   const titles = new Set<string>();
@@ -68,6 +68,7 @@ test('a saved document retains its id and behavior when edited and copied', asyn
   expect(requests).toEqual([
     ['documentsGet', { id: saved.id }],
     ['documentsSave', { ...saved, title: 'New name' }],
+    ['documentsGet', { id: saved.id }],
     ['copyDocumentUrl', { id: saved.id }],
   ]);
 });
@@ -260,5 +261,89 @@ test('disposal fences pending document reads', async () => {
   const open = model.openDocument('A');
   model.dispose();
   expect(await open).toBe(false);
+  expect(model.current.value).toBeNull();
+});
+
+function revealSummary(id: string) {
+  return { id, title: id, behaviorType: 'reveal', hasScript: false, updatedAt: 1 };
+}
+
+function reveal(id: string, rankingId: string, competitionId?: string) {
+  return { ...documentFixture(id), behavior: { type: 'reveal', rankingId, competitionId } };
+}
+
+test('competition setup only reuses a document matching both requested IDs', async () => {
+  const copied: string[] = [];
+  let competition = 'cup';
+  const model = createEditor({
+    ...core,
+    documentsList: async () => ['other', 'unbound', 'exact'].map(revealSummary),
+    documentsGet: async ({ id }) => reveal(id, id === 'other' ? 'other' : 'board', id === 'unbound' ? undefined : competition),
+    async copyDocumentUrl({ id }) {
+      copied.push(id);
+      return { ok: true };
+    },
+  });
+  expect(await model.findOrCreate({ type: 'reveal', rankingId: 'board', competitionId: 'cup' })).toBe('found');
+  expect(model.current.value?.id).toBe('exact');
+  expect((await model.copyCurrentUrl()).ok).toBe(true);
+  competition = 'other';
+  expect((await model.copyCurrentUrl()).ok).toBe(false);
+  expect(copied).toEqual(['exact']);
+  expect(await model.findOrCreate({ type: 'reveal', rankingId: 'board' })).toBe('found');
+  expect(model.current.value?.id).toBe('unbound');
+});
+
+test('a missing subject creates a draft without silently saving or copying an unbound URL', async () => {
+  const calls: string[] = [];
+  const model = createEditor({
+    ...core,
+    documentsList: async () => [],
+    async documentsCreate({ kind }) {
+      calls.push(kind);
+      return reveal('starter', 'default');
+    },
+    documentsGet: async () => reveal('starter', 'default'),
+    async copyDocumentUrl() {
+      calls.push('copy');
+      return { ok: true };
+    },
+  });
+  expect(await model.findOrCreate({ type: 'reveal', rankingId: 'board', competitionId: 'final' })).toBe('draft');
+  expect(model.current.value?.behavior).toEqual({ type: 'reveal', rankingId: 'board', competitionId: 'final' });
+  expect((await model.copyCurrentUrl()).ok).toBe(false);
+  expect(calls).toEqual(['reveal']);
+});
+
+test('a failed lookup never creates another starter', async () => {
+  let creates = 0;
+  const model = createEditor({
+    ...core,
+    documentsList: async () => [revealSummary('offline')],
+    async documentsGet() { throw new Error('unavailable'); },
+    async documentsCreate() {
+      creates++;
+      return reveal('new', 'default');
+    },
+  });
+  expect(await model.findOrCreate({ type: 'reveal', rankingId: 'board' })).toBeNull();
+  expect(model.documentsError.value).toBe('unavailable');
+  expect(creates).toBe(0);
+});
+
+test('a newer list refresh wins and a mismatched document ID never becomes current', async () => {
+  const older = Promise.withResolvers<ReturnType<typeof revealSummary>[]>();
+  let request = 0;
+  const model = createEditor({
+    ...core,
+    documentsList: () => ++request === 1 ? older.promise : Promise.resolve([revealSummary('B')]),
+    documentsGet: async () => documentFixture('wrong'),
+  });
+  const pending = model.loadDocuments();
+  await model.loadDocuments();
+  older.resolve([revealSummary('A')]);
+  await pending;
+  expect(model.documents.value.map(row => row.id)).toEqual(['B']);
+  expect(await model.openDocument('B')).toBe(false);
   expect(model.current.value).toBeNull();
 });

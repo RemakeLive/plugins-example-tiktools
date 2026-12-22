@@ -19,6 +19,7 @@ const messages = {
       "comboTimeoutMs": "Combo timeout (ms)",
       "minDiamonds": "Minimum diamonds",
       "limit": "Maximum rows",
+      "findOrCreate": "Find or create",
       "rankingId": "Ranking",
       "competitionId": "Competition (optional)",
       "delete": "Delete widget",
@@ -101,6 +102,7 @@ const messages = {
     "source": {
       "title": "Browser source URL",
       "copy": "Copy URL",
+      "changed": "Reopen the saved widget and check its ranking before copying.",
       "copied": "Copied"
     },
     "preview": {
@@ -136,6 +138,7 @@ const messages = {
       "comboTimeoutMs": "Espera del combo (ms)",
       "minDiamonds": "Diamantes mínimos",
       "limit": "Filas máximas",
+      "findOrCreate": "Buscar o crear",
       "rankingId": "Ranking",
       "competitionId": "Competición (opcional)",
       "delete": "Eliminar widget",
@@ -218,6 +221,7 @@ const messages = {
     "source": {
       "title": "URL de la fuente de navegador",
       "copy": "Copiar URL",
+      "changed": "Vuelve a abrir el widget guardado y revisa su ranking antes de copiar.",
       "copied": "Copiada"
     },
     "preview": {
@@ -253,6 +257,7 @@ const messages = {
       "comboTimeoutMs": "Délai du combo (ms)",
       "minDiamonds": "Diamants minimums",
       "limit": "Lignes maximales",
+      "findOrCreate": "Rechercher ou créer",
       "rankingId": "Classement",
       "competitionId": "Compétition (optionnel)",
       "delete": "Supprimer le widget",
@@ -335,6 +340,7 @@ const messages = {
     "source": {
       "title": "URL de la source navigateur",
       "copy": "Copier l’URL",
+      "changed": "Rouvrez le widget enregistré et vérifiez son classement avant de copier.",
       "copied": "Copié"
     },
     "preview": {
@@ -370,6 +376,7 @@ const messages = {
       "comboTimeoutMs": "コンボの待ち時間 (ms)",
       "minDiamonds": "最小ダイヤモンド数",
       "limit": "最大行数",
+      "findOrCreate": "検索または作成",
       "rankingId": "ランキング",
       "competitionId": "コンペティション (任意)",
       "delete": "ウィジェットを削除",
@@ -452,6 +459,7 @@ const messages = {
     "source": {
       "title": "ブラウザーソースのURL",
       "copy": "URLをコピー",
+      "changed": "保存したウィジェットを開き直し、ランキングを確認してからコピーしてください。",
       "copied": "コピーしました"
     },
     "preview": {
@@ -487,6 +495,7 @@ const messages = {
       "comboTimeoutMs": "Espera do combo (ms)",
       "minDiamonds": "Diamantes mínimos",
       "limit": "Linhas máximas",
+      "findOrCreate": "Encontrar ou criar",
       "rankingId": "Ranking",
       "competitionId": "Competição (opcional)",
       "delete": "Excluir widget",
@@ -569,6 +578,7 @@ const messages = {
     "source": {
       "title": "URL da fonte do navegador",
       "copy": "Copiar URL",
+      "changed": "Reabra o widget salvo e confira o ranking antes de copiar.",
       "copied": "Copiado"
     },
     "preview": {
@@ -604,6 +614,7 @@ const messages = {
       "comboTimeoutMs": "连击等待 (毫秒)",
       "minDiamonds": "最低钻石",
       "limit": "最大行数",
+      "findOrCreate": "查找或创建",
       "rankingId": "排行榜",
       "competitionId": "比赛 (可选)",
       "delete": "删除组件",
@@ -686,6 +697,7 @@ const messages = {
     "source": {
       "title": "浏览器源 URL",
       "copy": "复制 URL",
+      "changed": "请重新打开已保存的组件并检查排名，然后再复制。",
       "copied": "已复制"
     },
     "preview": {
