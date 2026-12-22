@@ -5,6 +5,18 @@ edition = "2021"
 publish = false
 description = "Neural chat moderation severity classifier (low/medium/high) combining textintel preprocessing with the d1-omni decision model"
 
+[package.metadata.prebind]
+
+[package.metadata.prebind.moderation]
+version = 1
+api = "Moderation"
+contract = "/home/meme/GitHub/plugins-prebind-experiment/providers/crates/moderation-d1/contract.json"
+contract_sha256 = "8e9efd6ea62e1e1fbb0c22d4a7ac815817a2d0efe8fe6178775c1bab90737e99"
+
+[package.metadata.prebind.moderation.targets.x86_64-unknown-linux-gnu]
+path = "/home/meme/GitHub/plugins-prebind-experiment/providers/dist/moderation-d1/moderation-d1"
+sha256 = "571ac24fa196f5ff2e70df26aef2f4214089245d4374646fe92216510f7d07c2"
+
 [[bin]]
 name = "tiktools-moderation"
 path = "src/main.rs"
@@ -13,17 +25,16 @@ path = "src/main.rs"
 name = "tiktools_moderation_plugin"
 path = "src/lib.rs"
 
+[package.metadata.prebind-sdk]
+profile = "micro"
+
 [dependencies]
+prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
 anyhow = "1"
-ndarray = "0.17"
-ort = { version = "=2.0.0-rc.15", features = ["ndarray", "webgpu"] }
 reqwest = { workspace = true, features = ["blocking"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2 = "0.10"
 thiserror = "2"
-tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
-# Same pinned upstream revision as the textintel plugin; bump deliberately.
-textintel = { git = "https://github.com/nglmercer/textintel", rev = "85ddfe474db93ecba30ce24a0f3b6c0769552f22", default-features = false, features = ["production-local-lite"] }
 tiktools-plugin-sdk.workspace = true
 tiktools-plugin-api.workspace = true

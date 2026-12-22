@@ -14,10 +14,9 @@ use std::thread;
 use serde_json::{json, Value};
 use tiktools_plugin_sdk::prelude::*;
 use tiktools_moderation_plugin::{
-    decision::moderation_decision, model, moderation_annotation, BackgroundLoader,
-    LoaderSnapshot, ModerationClassifier, ModerationSettings,
+    decision::moderation_decision, model, moderation_annotation, remote, BackgroundLoader,
+    LoaderSnapshot, ModerationSettings, RemoteClassifier,
 };
-use tiktools_moderation_plugin::tokenizer::Tokenizer;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 enum DownloadState {
@@ -43,7 +42,7 @@ struct ModerationPlugin {
     /// (tokenizer, ONNX session and warmup inference, ~10s cold) runs on
     /// a side thread so it never blocks the serialized process loop;
     /// enrichment passes through until the classifier is ready.
-    loader: Arc<BackgroundLoader<Arc<Mutex<ModerationClassifier>>>>,
+    loader: Arc<BackgroundLoader<Arc<Mutex<RemoteClassifier>>>>,
     download: Arc<Mutex<DownloadState>>,
     last_progress: Option<String>,
 }
@@ -131,7 +130,7 @@ impl ModerationPlugin {
     /// the single background load when the model files are present. A
     /// failed load is retried in the background by the next event, so a
     /// download finishing mid-stream needs no restart.
-    fn classifier_pass_through(&mut self) -> Option<Arc<Mutex<ModerationClassifier>>> {
+    fn classifier_pass_through(&mut self) -> Option<Arc<Mutex<RemoteClassifier>>> {
         if let Some(classifier) = self.loader.get_ready() {
             return Some(classifier);
         }
@@ -149,7 +148,7 @@ impl ModerationPlugin {
     /// Blocking classifier access for the explicit classify action, whose
     /// manifest timeout (15s) is sized for a cold load. Waits for the
     /// in-flight background load instead of starting a second session.
-    fn classifier_blocking(&mut self) -> PluginResult<Arc<Mutex<ModerationClassifier>>> {
+    fn classifier_blocking(&mut self) -> PluginResult<Arc<Mutex<RemoteClassifier>>> {
         if let Some(classifier) = self.loader.get_ready() {
             return Ok(classifier);
         }
@@ -343,21 +342,14 @@ impl ModerationPlugin {
     }
 }
 
-/// Loads the classifier on the loader thread, then runs one throwaway
-/// classification so first-inference costs (WebGPU shader compile, engine
-/// caches) are paid during warmup instead by the first real event.
-fn load_classifier(model_dir: &Path) -> Result<Arc<Mutex<ModerationClassifier>>, String> {
-    let tokenizer = Tokenizer::from_file(&model_dir.join("tokenizer.json"))
-        .map_err(|error| error.to_string())?;
-    let mut classifier = ModerationClassifier::load(model_dir, tokenizer)
-        .map_err(|error| format!("could not load the model: {error}"))?;
-    match classifier.classify("warm up", &ModerationSettings::default()) {
-        Ok(_) => eprintln!("moderation: classifier warmed up"),
-        Err(error) => {
-            eprintln!("moderation: warmup classification failed ({error}); continuing")
-        }
-    }
-    Ok(Arc::new(Mutex::new(classifier)))
+/// Loads the classifier inside the provider on the loader thread. The
+/// provider performs the same warm-up classification as the previous
+/// in-process loader, so first-inference costs (WebGPU shader compile,
+/// engine caches) are paid during warmup instead of by the first real event.
+fn load_classifier(model_dir: &Path) -> Result<Arc<Mutex<RemoteClassifier>>, String> {
+    remote::load(model_dir).map_err(|error| error.to_string())?;
+    eprintln!("moderation: classifier warmed up");
+    Ok(Arc::new(Mutex::new(RemoteClassifier)))
 }
 
 fn download_all(model_dir: &Path, state: &Arc<Mutex<DownloadState>>) -> anyhow::Result<()> {

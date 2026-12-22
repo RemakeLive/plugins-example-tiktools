@@ -3,7 +3,7 @@
   "target": "x86_64-unknown-linux-gnu",
   "files": {
     "bin/cargo-prebind": "c558422af63c1632a5c9c324ca77f466d103ecd900e2ec94a859a7e1691dbe05",
-    "crates/prebind-lite/Cargo.toml": "abc3a80f04346c6b74525bdcc08dcbfa7e3685f0d9e48e84122db8c71a5f4b24",
+    "crates/prebind-lite/Cargo.toml": "5d75a2adf07f145f0988da942fb3e0a41a41bc64168f51dbcd19695c2738b355",
     "crates/prebind-lite/src/codec.rs": "6d79bab9918deb730afdc976d6efa281c55716f0b52056eb3430d9bb01024f10",
     "crates/prebind-lite/src/dev.rs": "f1e46e113da07afa5e89cb986f1c58987aed1d67a377cdcad5df81d7bc02f253",
     "crates/prebind-lite/src/hello.rs": "8d875b97cd54a0ea218ad98033f0f1dc7e72b535517c6ea7a6c5315bbed2183f",
@@ -16,7 +16,7 @@
     "crates/prebind-macros/src/deprecation.rs": "00bddb2f9822c3b1c8c75ad86ab26928acac0046b10398a11118cd59d7234504",
     "crates/prebind-macros/src/exports.rs": "5ecd9ec83fb0419791d337757ab24fa4c95f5101d2d9f8712ca975c759a77c39",
     "crates/prebind-macros/src/lib.rs": "86c541061779c873de071e55e733bc7f52d4e983125b4fab2404367c11b532de",
-    "crates/prebind/Cargo.toml": "8bfa27d16d096e4ef9c28eeb386d7753eeaba150897b856ac56bb04eaa116b89",
+    "crates/prebind/Cargo.toml": "7cd34290966f396e32b0ad73ffbb6f282c27f634b3c7957b106e15926ee73838",
     "crates/prebind/build.rs": "4b1690ac9889345548018ed96dabd53268b296a366d560a166b1294b17ada6e0",
     "crates/prebind/src/binary.rs": "c1ebb0bbdb1139119a335eef72083ba598de57eefa3748ca160e1302f28df70a",
     "crates/prebind/src/binary_shape.rs": "6c218b72cdf8ceb477b8309f9550013cf7b62b054204b98fe0906f27d8f47d4d",

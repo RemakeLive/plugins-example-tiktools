@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "protocol": 2,
+  "package_version": "1.0.0",
+  "name": "moderation",
+  "version": 1,
+  "api": "Moderation",
+  "docs": [
+    " Wire contract for the moderation decision-model provider. This file is",
+    " the input to `cargo prebind export` and must contain exactly the exports",
+    " module. The 405 MB model is loaded by path inside this provider process",
+    " and never crosses IPC; classify calls are small text-in/evidence-out."
+  ],
+  "types": [],
+  "methods": [
+    {
+      "name": "load",
+      "docs": [
+        " Build the classifier for one model directory: textintel preprocessing",
+        " engine, LFM2 tokenizer and the ONNX session, followed by the same",
+        " warm-up classification the in-process loader performed. Blocks for",
+        " the multi-second load; callers run it from a warmup thread."
+      ],
+      "params": [
+        {
+          "name": "model_dir",
+          "docs": [],
+          "shape": {
+            "kind": "primitive",
+            "shape": "string"
+          }
+        }
+      ],
+      "output": {
+        "kind": "primitive",
+        "shape": "unit"
+      }
+    },
+    {
+      "name": "is_ready",
+      "docs": [
+        " Whether a classifier is loaded and ready in this provider process."
+      ],
+      "params": [],
+      "output": {
+        "kind": "primitive",
+        "shape": "bool"
+      }
+    },
+    {
+      "name": "classify",
+      "docs": [
+        " Classify one chat message. `settings_json` is the plugin settings",
+        " document, parsed leniently with the same code as before. Returns the",
+        " stable evidence JSON object (schemaVersion 1)."
+      ],
+      "params": [
+        {
+          "name": "text",
+          "docs": [],
+          "shape": {
+            "kind": "primitive",
+            "shape": "string"
+          }
+        },
+        {
+          "name": "settings_json",
+          "docs": [],
+          "shape": {
+            "kind": "primitive",
+            "shape": "string"
+          }
+        }
+      ],
+      "output": {
+        "kind": "primitive",
+        "shape": "string"
+      }
+    }
+  ]
+}

@@ -6,10 +6,10 @@
 //!   cargo test -p tiktools-moderation-plugin --test model_parity -- --ignored --nocapture
 //! ```
 
-use tiktools_moderation_plugin::classify::{moderation_options, MODERATION_INSTRUCTIONS};
-use tiktools_moderation_plugin::model::DecisionSession;
-use tiktools_moderation_plugin::prompt;
-use tiktools_moderation_plugin::tokenizer::Tokenizer;
+use moderation_d1::classify::{moderation_options, MODERATION_INSTRUCTIONS};
+use moderation_d1::model::DecisionSession;
+use moderation_d1::prompt;
+use moderation_d1::tokenizer::Tokenizer;
 
 fn load() -> Option<(Tokenizer, DecisionSession)> {
     let dir = std::env::var("MODERATION_TEST_MODEL_DIR").ok()?;

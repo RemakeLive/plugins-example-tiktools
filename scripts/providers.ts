@@ -1,6 +1,6 @@
 // Provider build/pin/verify lifecycle for project-owned Prebind providers.
 // Usage: bun scripts/providers.ts <build|pins|verify|hash-inputs> [provider...]
-import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, copyFileSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 
@@ -53,7 +53,18 @@ if (command === "hash-inputs") {
     const dist = join(providersDir, "dist", p);
     mkdirSync(dist, { recursive: true });
     copyFileSync(exe, join(dist, process.platform === "win32" ? `${p}.exe` : p));
+    // Companion shared libraries hard-NEEDED by the binary (e.g. ort's
+    // libwebgpu_dawn). The rpath is $ORIGIN, so they must travel next to
+    // the provider everywhere it is staged.
+    const companions: string[] = [];
+    for (const entry of readdirSync(join(providersDir, "target", "release"))) {
+      if (/^(libwebgpu.*\.so.*|webgpu_dawn\.dll|onnxruntime.*\.(dll|so.*)|libonnxruntime.*\.so.*)$/.test(entry)) {
+        copyFileSync(join(providersDir, "target", "release", entry), join(dist, entry));
+        companions.push(entry);
+      }
+    }
     writeFileSync(join(dist, "sha256.txt"), hashFile(exe) + "\n");
+    writeFileSync(join(dist, "companions.json"), JSON.stringify(companions) + "\n");
     console.log(`${p}: sha256=${hashFile(exe)}`);
   }
 } else if (command === "pins") {
@@ -78,19 +89,44 @@ if (command === "hash-inputs") {
   // gitignored .prebind/ staging regenerates on a clean checkout. The
   // pins recorded in each plugin manifest are the committed truth; this
   // rewires the machine-local contract/binary paths to this checkout.
-  const consumers: [string, string][] = [["plugins/textintel", "textintel-engine"]];
-  for (const [plugin, provider] of consumers) {
-    const exe = join(providersDir, "dist", provider, process.platform === "win32" ? `.exe` : provider);
-    if (!existsSync(exe)) throw Error(`build the provider first: missing `);
+  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"]];
+  for (const [plugin, provider, api] of consumers) {
+    const exe = join(providersDir, "dist", provider, process.platform === "win32" ? `${provider}.exe` : provider);
+    if (!existsSync(exe)) throw Error(`build the provider first: missing ${exe}`);
     const pin = hashFile(exe);
     const contract = join(providersDir, "crates", provider, "contract.json");
     // add refuses an already-configured target; re-pinning is a deliberate
     // remove+add so CI and clean checkouts converge on the fresh build.
-    Bun.spawnSync(["cargo", "prebind", "remove", "textintel", "--manifest-path", join(plugin, "Cargo.toml")], { stderr: "inherit" });
-    run(["cargo", "prebind", "add", "textintel", "--manifest-path", join(plugin, "Cargo.toml"),
+    Bun.spawnSync(["cargo", "prebind", "remove", api, "--manifest-path", join(plugin, "Cargo.toml")], { stderr: "inherit" });
+    run(["cargo", "prebind", "add", api, "--manifest-path", join(plugin, "Cargo.toml"),
       "--contract", contract, "--provider", exe, "--sha256", pin]);
+    // cargo prebind install stages only the provider executable and runs it
+    // for the staging handshake, so companion libraries must already sit in
+    // the pin directory before install: pre-create it from the known pin.
+    const distDir = join(providersDir, "dist", provider);
+    const companionsFile = join(distDir, "companions.json");
+    const artifactDir = join(plugin, ".prebind", "artifacts", process.platform === "win32" ? "x86_64-pc-windows-msvc" : "x86_64-unknown-linux-gnu", pin);
+    if (existsSync(companionsFile) && JSON.parse(readFileSync(companionsFile, "utf8")).length > 0) {
+      mkdirSync(artifactDir, { recursive: true });
+      // install verifies owner-only permissions up the managed tree.
+      // Every ancestor inside the managed tree, deepest first.
+      let dir = artifactDir;
+      while (dir !== join(plugin) && dir.includes(".prebind")) {
+        chmodSync(dir, 0o700);
+        dir = join(dir, "..");
+      }
+      for (const companion of JSON.parse(readFileSync(companionsFile, "utf8"))) {
+        copyFileSync(join(distDir, companion), join(artifactDir, companion));
+      }
+    }
     run(["cargo", "prebind", "install", "--manifest-path", join(plugin, "Cargo.toml")]);
-    console.log(`: installed textintel at pin `);
+    // Re-copy after install in case staging rewrote the directory contents.
+    if (existsSync(companionsFile)) {
+      for (const companion of JSON.parse(readFileSync(companionsFile, "utf8"))) {
+        copyFileSync(join(distDir, companion), join(artifactDir, companion));
+      }
+    }
+    console.log(`${api}: installed at pin ${pin}`);
   }
 } else {
   console.error("usage: bun scripts/providers.ts <build|pins|verify|hash-inputs|install> [provider...]");
