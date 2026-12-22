@@ -34,6 +34,10 @@ export function pluginArgs(input: string): string[] {
   return names.length === 0 ? ['--all'] : names.flatMap((name) => ['--plugin', name]);
 }
 
+export function includesGateway(args: readonly string[]): boolean {
+  return args.includes('--all') || args.includes('event-gateway') || args.includes('tiktools.event-gateway');
+}
+
 export function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }

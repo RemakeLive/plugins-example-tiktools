@@ -146,7 +146,7 @@ export class GiftController {
       return wasIdle ? 'shown' : 'queued';
     }
 
-    const key = JSON.stringify([event.creator?.uniqueId ?? '', event.creator?.roomId ?? '', sender, event.data.giftId, group]);
+    const key = JSON.stringify([event.platform ?? '', event.creator?.uniqueId ?? '', event.creator?.roomId ?? '', sender, event.data.giftId, group]);
     const previous = this.active.get(key);
     if (!previous && backendCombo && aggregate.increment === 0) return 'ignored';
     if (!previous && this.active.size >= DEFAULT_QUEUE_CAPACITY) {

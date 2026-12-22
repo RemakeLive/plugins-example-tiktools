@@ -24,6 +24,8 @@ pub struct GatewayConfig {
     pub token: String,
     pub widget_token: String,
     pub widgets_dir: Option<PathBuf>,
+    // Host-owned plugin data root. Never supplied by user settings.
+    pub(crate) plugin_data: Option<PathBuf>,
 }
 
 impl Default for GatewayConfig {
@@ -36,6 +38,7 @@ impl Default for GatewayConfig {
             token: String::new(),
             widget_token: String::new(),
             widgets_dir: None,
+            plugin_data: None,
         }
     }
 }
@@ -191,7 +194,12 @@ pub(crate) fn load_config(plugin_id: &str) -> PluginResult<(GatewayConfig, Optio
         }
     };
     GatewayConfig::from_settings(&settings)
-        .map(|config| (config, Some(path)))
+        .map(|mut config| {
+            if plugin_id == "tiktools.event-gateway" {
+                config.plugin_data = Some(data_directory);
+            }
+            (config, Some(path))
+        })
         .map_err(PluginError::other)
 }
 

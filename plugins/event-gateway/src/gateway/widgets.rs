@@ -85,33 +85,140 @@ fn base64_encode(bytes: &[u8]) -> String {
     encoded
 }
 
-/// Resolves the topics a widget document (by id) may subscribe to, from
-/// the behavior stored in its manifest next to the served bundle.
-/// `None` means no such (valid) document.
-pub(crate) async fn document_allowed_topics(
-    config: &GatewayConfig,
-    doc_id: &str,
-) -> Option<Vec<String>> {
-    if doc_id.is_empty()
-        || doc_id.len() > 64
-        || !doc_id
+fn valid_stem(id: &str, limit: usize) -> bool {
+    !id.is_empty()
+        && id.len() <= limit
+        && id
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
-    {
+}
+
+/// Older hosts write into the staged bundle. Once the host creates its
+/// private documents directory it owns the entire set, including deletions.
+async fn document_path(config: &GatewayConfig, root: &Path, name: &str) -> Option<PathBuf> {
+    let (id, extension) = name.rsplit_once('.')?;
+    let limit = match extension {
+        "json" => 64,
+        "css" | "js" => 255 - extension.len() - 1,
+        _ => return None,
+    };
+    if !valid_stem(id, limit) {
         return None;
     }
+    if let Some(data) = &config.plugin_data {
+        let base = tokio::fs::canonicalize(data).await.ok()?;
+        let documents = base.join("tiktools.event-gateway").join("documents");
+        match tokio::fs::symlink_metadata(&documents).await {
+            Ok(meta) if meta.is_dir() => {
+                let file = documents.join(name);
+                let canonical = tokio::fs::canonicalize(&file).await.ok()?;
+                return (canonical == file && canonical.is_file()).then_some(canonical);
+            }
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+            _ => return None,
+        }
+    }
+    contained_asset(root, &root.join("cloud-overlay/documents").join(name)).await
+}
+
+async fn contained_asset(root: &Path, path: &Path) -> Option<PathBuf> {
+    let canonical = tokio::fs::canonicalize(path).await.ok()?;
+    let root = tokio::fs::canonicalize(root).await.ok()?;
+    (canonical.starts_with(root) && canonical.is_file()).then_some(canonical)
+}
+
+pub(crate) async fn widget_asset_path(
+    config: &GatewayConfig,
+    segments: &[String],
+) -> Option<PathBuf> {
     let root = widgets_root(config)?;
-    let path = root
-        .join("cloud-overlay")
-        .join("documents")
-        .join(format!("{doc_id}.json"));
+    match segments {
+        [widget, dir, rest @ ..] if widget == "cloud-overlay" && dir == "documents" => {
+            let name = match rest {
+                [name] => name,
+                [digest, name]
+                    if digest.len() == 64
+                        && digest.bytes().all(|b| b.is_ascii_hexdigit())
+                        && (name.ends_with(".js") || name.ends_with(".css")) =>
+                {
+                    name
+                }
+                _ => return None,
+            };
+            document_path(config, &root, name).await
+        }
+        _ => contained_asset(&root, &root.join(segments.iter().collect::<PathBuf>())).await,
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct DocumentScope {
+    pub topics: Vec<String>,
+    pub revision: String,
+}
+
+// A consistency marker only. The gateway always derives access from the
+// on-disk behavior, never from a revision provided by the browser.
+fn content_revision(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    format!("{:x}", sha2::Sha256::digest(bytes))
+}
+
+// Bind deferred imports to the actual bytes from the same publication as
+// the manifest. A later cutover must never substitute a successor template.
+async fn artifact_revision(
+    config: &GatewayConfig,
+    manifest: &Path,
+    name: &str,
+    extension: &str,
+) -> Option<String> {
+    if !name.ends_with(extension) {
+        return None;
+    }
+    let path = document_path(config, &widgets_root(config)?, name).await?;
+    if path.parent() != manifest.parent() {
+        return None;
+    }
+    Some(content_revision(&tokio::fs::read(path).await.ok()?))
+}
+
+pub(crate) async fn artifact_revisions(
+    config: &GatewayConfig,
+    manifest: &Path,
+    body: &[u8],
+) -> Option<(String, String)> {
+    let doc: serde_json::Value = serde_json::from_slice(body).ok()?;
+    let js = artifact_revision(config, manifest, doc["js"].as_str()?, ".js").await?;
+    let css = artifact_revision(config, manifest, doc["css"].as_str()?, ".css").await?;
+    if tokio::fs::read(manifest).await.ok()? != body {
+        return None;
+    }
+    Some((js, css))
+}
+
+pub(crate) fn matches_asset_revision(segments: &[String], body: &[u8]) -> bool {
+    match segments {
+        [widget, folder, digest, _] if widget == "cloud-overlay" && folder == "documents" => {
+            *digest == content_revision(body)
+        }
+        _ => true,
+    }
+}
+
+/// Snapshot the revision and topic scope from a single read.
+pub(crate) async fn document_scope(config: &GatewayConfig, doc_id: &str) -> Option<DocumentScope> {
+    let root = widgets_root(config)?;
+    let path = document_path(config, &root, &format!("{doc_id}.json")).await?;
     let bytes = tokio::fs::read(&path).await.ok()?;
     let manifest: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
     let behavior_type = manifest
         .get("behavior")
         .and_then(|behavior| behavior.get("type"))
         .and_then(serde_json::Value::as_str)?;
-    super::auth::document_topics(behavior_type)
+    Some(DocumentScope {
+        topics: super::auth::document_topics(behavior_type)?,
+        revision: content_revision(&bytes),
+    })
 }
 pub(crate) const WIDGETS_INDEX: &str = "/widgets";
 
@@ -292,33 +399,44 @@ pub(crate) async fn serve_widget_request(
         )
         .await;
     }
-    let (Some(segments), Some(root)) = (
-        widget_asset_segments(request_path),
-        widgets_root(&state.config),
-    ) else {
+    let Some(segments) = widget_asset_segments(request_path) else {
         return write_widget_404(stream, &state.config, origin).await;
     };
-    let mut path = root.clone();
-    for segment in &segments {
-        path.push(segment);
-    }
-    // Canonicalize to collapse symlinks, then enforce containment: a
-    // compromised asset tree must not serve files outside the widget root.
-    let (Ok(canonical), Ok(root_canonical)) = (
-        tokio::fs::canonicalize(&path).await,
-        tokio::fs::canonicalize(&root).await,
-    ) else {
+    let Some(canonical) = widget_asset_path(&state.config, &segments).await else {
         return write_widget_404(stream, &state.config, origin).await;
     };
-    if !canonical.starts_with(&root_canonical) || !canonical.is_file() {
-        return write_widget_404(stream, &state.config, origin).await;
-    }
     let body = match tokio::fs::read(&canonical).await {
         Ok(body) => body,
         Err(_) => return write_widget_404(stream, &state.config, origin).await,
     };
+    if !matches_asset_revision(&segments, &body) {
+        return write_widget_404(stream, &state.config, origin).await;
+    }
     let file_name = segments.last().map(String::as_str).unwrap_or_default();
     let content_type = widget_content_type(file_name);
+    if matches!(segments.as_slice(), [widget, folder, file]
+        if widget == "cloud-overlay" && folder == "documents" && file.ends_with(".json"))
+    {
+        let Some((js, css)) = artifact_revisions(&state.config, &canonical, &body).await else {
+            return write_widget_404(stream, &state.config, origin).await;
+        };
+        let revision = content_revision(&body);
+        return write_http_response_with_headers(
+            stream,
+            200,
+            "OK",
+            content_type,
+            &body,
+            origin,
+            &state.config,
+            &[
+                ("X-TikTools-Manifest-Revision", &revision),
+                ("X-TikTools-JS-Revision", &js),
+                ("X-TikTools-CSS-Revision", &css),
+            ],
+        )
+        .await;
+    }
     if content_type.starts_with("text/html") {
         let csp = widget_page_csp(&body);
         return write_http_response_with_headers(

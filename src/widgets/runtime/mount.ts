@@ -93,9 +93,24 @@ export async function boot(): Promise<void> {
     return;
   }
   let manifest: WidgetManifest | null = null;
+  let manifestRevision: string | undefined;
+  let jsPrefix = '';
+  let cssPrefix = '';
   try {
     const response = await fetch(`documents/${id}.json`, { cache: 'no-store' });
-    if (response.ok) manifest = readManifest(await response.json(), id);
+    if (response.ok) {
+      manifest = readManifest(await response.json(), id);
+      manifestRevision = response.headers.get('X-TikTools-Manifest-Revision') ?? undefined;
+      const js = response.headers.get('X-TikTools-JS-Revision');
+      const css = response.headers.get('X-TikTools-CSS-Revision');
+      if (js !== null || css !== null) {
+        if (!js || !css || !/^[a-f0-9]{64}$/.test(js) || !/^[a-f0-9]{64}$/.test(css)) {
+          throw new Error('Invalid document asset revisions');
+        }
+        jsPrefix = js + '/';
+        cssPrefix = css + '/';
+      }
+    }
   } catch {
     manifest = null;
   }
@@ -106,14 +121,26 @@ export async function boot(): Promise<void> {
 
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL(`documents/${manifest.css}`, window.location.href).href;
-  document.head.append(link);
+  link.href = new URL(`documents/${cssPrefix}${manifest.css}`, window.location.href).href;
+  if (cssPrefix) {
+    const loaded = new Promise<boolean>(resolve => {
+      link.onload = () => resolve(true);
+      link.onerror = () => resolve(false);
+    });
+    document.head.append(link);
+    if (!await loaded) {
+      fail('Widget stylesheet unavailable. Refresh this browser source in OBS using its original URL.');
+      return;
+    }
+  } else {
+    document.head.append(link);
+  }
 
-  const componentUrl = new URL(`documents/${manifest.js}`, window.location.href).href;
+  const componentUrl = new URL(`documents/${jsPrefix}${manifest.js}`, window.location.href).href;
 
   const mode = isPreviewHash(window.location.hash) ? 'preview' : 'live';
   createApp({
-    render: () => h(WidgetHost, { componentUrl, behavior: manifest.behavior, docId: id, mode }),
+    render: () => h(WidgetHost, { componentUrl, behavior: manifest.behavior, docId: id, manifestRevision, mode }),
   }).mount('#app');
   reportHeightToParent();
 }

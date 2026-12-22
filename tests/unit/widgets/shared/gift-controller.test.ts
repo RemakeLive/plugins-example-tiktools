@@ -5,6 +5,7 @@ import { createFakeClock } from '../../../../src/widgets/shared/test-clock.ts';
 import {
   makeTestFollowEnvelope,
   makeTestGiftCombo,
+  makeTestGiftEvent,
   makeTestGiftEnvelope,
 } from '../../../../src/widgets/shared/test-events.ts';
 import type { GiftAutomationData } from '../../../../src/widgets/shared/event-types.ts';
@@ -301,4 +302,16 @@ test('missing group IDs stay independent and identical groups from different sen
   controller.handleEnvelope(makeTestGiftEnvelope({ groupId: 'same', streakable: true, user: { uniqueId: 'b', userId: '2' } }));
   expect(controller.activeCount).toBe(2);
   controller.dispose();
+});
+
+test('canonical gift streaks with identical IDs stay separate across platforms', () => {
+  const { controller } = setup();
+  const gift = makeTestGiftEvent({ streakable: true, repeatEnd: false, groupId: 'group' });
+  for (const platform of ['first', 'second']) {
+    controller.handleEnvelope({
+      topic: 'live.event',
+      data: { eventType: 'live.gift', event: { ...gift, type: 'live.gift', platform } },
+    });
+  }
+  expect(controller.activeCount).toBe(2);
 });

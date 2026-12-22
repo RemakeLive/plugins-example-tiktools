@@ -66,6 +66,7 @@ const props = defineProps<{
   componentUrl: string;
   behavior: OverlayBehavior;
   docId: string;
+  manifestRevision?: string;
   mode: 'live' | 'preview';
   samples?: unknown[];
   debug?: boolean;
@@ -143,7 +144,8 @@ async function loadComponent(): Promise<void> {
     if (loaded.default) loadedComponent.value = loaded.default;
     else loadError.value = 'compiled template did not export a component';
   } catch (failure) {
-    loadError.value = failure instanceof Error ? failure.message : String(failure);
+    log.warn('template unavailable', failure);
+    loadError.value = 'Widget template unavailable. Refresh this browser source in OBS using its original URL.';
   }
 }
 
@@ -174,11 +176,15 @@ function start(): void {
   instance.value = next;
   installBridge();
 
+  // A private publication can switch between HTTP boot and WebSocket
+  // admission. Do not import the live template until its scope matches.
+  let awaitingRevision = !!props.manifestRevision;
   loadError.value = '';
   loadedComponent.value = null;
   try {
     runtime = createWidgetRuntime({
       docId: props.docId,
+      manifestRevision: props.manifestRevision,
       topics: behaviorTopics(props.behavior),
       onEnvelope: (envelope) => {
         lastEvents.record(envelope);
@@ -191,7 +197,15 @@ function start(): void {
       },
       onStatus: (nextStatus) => {
         status.value = nextStatus;
+        if (nextStatus === 'document-changed') {
+          next.controller.clear();
+          return;
+        }
         if (nextStatus === 'connected') {
+          if (awaitingRevision) {
+            awaitingRevision = false;
+            void loadComponent();
+          }
           bridgeReadyResolve?.();
           bridgeReadyResolve = null;
         }
@@ -222,7 +236,7 @@ function start(): void {
 
   runtime.start();
   stripFragment();
-  void loadComponent();
+  if (!props.manifestRevision) void loadComponent();
   generation.value += 1;
 }
 
@@ -314,8 +328,11 @@ if (isWidgetTestHookEnabled()) {
     class="widget-host"
     :data-widget-doc="docId"
   >
+    <p v-if="status === 'document-changed'" role="alert">
+      Widget changed. Refresh this browser source in OBS to load the updated document.
+    </p>
     <p
-      v-if="loadError && !loadedComponent"
+      v-else-if="loadError && !loadedComponent"
       role="alert"
     >
       {{ loadError }}
@@ -323,7 +340,7 @@ if (isWidgetTestHookEnabled()) {
     <!-- Single-alert behaviors (follow/share/subscribe queues, gift combos) -->
     <component
       :is="loadedComponent"
-      v-if="loadedComponent && alertItem"
+      v-else-if="loadedComponent && alertItem"
       :key="`${generation}:${alertItem.key}`"
       v-bind="itemProps(alertItem)"
     />

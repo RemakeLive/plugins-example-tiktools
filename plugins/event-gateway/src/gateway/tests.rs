@@ -507,3 +507,107 @@ async fn reconcile_drops_only_finished_tasks() {
         let _ = handle.await;
     }
 }
+
+#[tokio::test]
+async fn saved_documents_switch_together_without_changing_static_widget_paths() {
+    use super::widgets::{document_scope, widget_asset_path, widget_asset_segments};
+    use std::fs;
+
+    let fixture = std::env::temp_dir().join(format!("gateway-docs-{}", std::process::id()));
+    let assets = fixture.join("dist/widgets");
+    let legacy = assets.join("cloud-overlay/documents");
+    let data = fixture.join("plugin-data");
+    let private = data.join("tiktools.event-gateway/documents");
+    fs::create_dir_all(&legacy).unwrap();
+    fs::create_dir_all(&data).unwrap();
+    let config = GatewayConfig {
+        widgets_dir: Some(assets.clone()),
+        plugin_data: Some(data),
+        ..GatewayConfig::default()
+    };
+    let manifest = "default-gift.json";
+    let segments =
+        widget_asset_segments("/widgets/cloud-overlay/documents/default-gift.json").unwrap();
+    let entry = widget_asset_segments("/widgets/cloud-overlay/").unwrap();
+    let index = assets.join("cloud-overlay/index.html");
+    fs::write(&index, "static bundle").unwrap();
+    fs::write(
+        legacy.join(manifest),
+        r#"{"id":"default-gift","behavior":{"type":"gift-combo"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        widget_asset_path(&config, &segments).await,
+        Some(legacy.join(manifest).canonicalize().unwrap())
+    );
+    let legacy_scope = document_scope(&config, "default-gift").await.unwrap();
+    assert_eq!(legacy_scope.topics, document_topics("gift-combo").unwrap());
+
+    use super::widgets::{artifact_revisions, matches_asset_revision};
+    let long_name = format!("{}.js", "x".repeat(96));
+    let doc = json!({"js": long_name, "css": "default-gift.css", "behavior":{"type":"gift-combo"}});
+    let body = serde_json::to_vec(&doc).unwrap();
+    fs::write(legacy.join(manifest), &body).unwrap();
+    fs::write(legacy.join(&long_name), "original").unwrap();
+    fs::write(legacy.join("default-gift.css"), ".original {}").unwrap();
+    let (js, css) = artifact_revisions(&config, &legacy.join(manifest), &body)
+        .await
+        .unwrap();
+    let pinned = widget_asset_segments(&format!(
+        "/widgets/cloud-overlay/documents/{js}/{long_name}"
+    ))
+    .unwrap();
+    let style = widget_asset_segments(&format!(
+        "/widgets/cloud-overlay/documents/{css}/default-gift.css"
+    ))
+    .unwrap();
+    assert!(matches_asset_revision(&pinned, b"original"));
+    assert!(matches_asset_revision(&style, b".original {}"));
+    assert!(document_scope(&config, &"x".repeat(96)).await.is_none());
+
+    // The host can migrate an existing id while the process is running.
+    fs::create_dir_all(&private).unwrap();
+    fs::write(
+        private.join(manifest),
+        r#"{"id":"default-gift","behavior":{"type":"ranking"}}"#,
+    )
+    .unwrap();
+    fs::write(private.join("default-gift.js"), "export default {}").unwrap();
+    fs::write(private.join("default-gift.css"), ".board {}").unwrap();
+    for name in [manifest, "default-gift.js", "default-gift.css"] {
+        let path =
+            widget_asset_segments(&format!("/widgets/cloud-overlay/documents/{name}")).unwrap();
+        assert_eq!(
+            widget_asset_path(&config, &path).await,
+            Some(private.join(name).canonicalize().unwrap())
+        );
+    }
+    fs::write(private.join(&long_name), "successor").unwrap();
+    for asset in [&pinned, &style] {
+        let path = widget_asset_path(&config, asset).await.unwrap();
+        assert!(!matches_asset_revision(asset, &fs::read(path).unwrap()));
+    }
+    let private_scope = document_scope(&config, "default-gift").await.unwrap();
+    assert_eq!(private_scope.topics, document_topics("ranking").unwrap());
+    assert_eq!(
+        widget_asset_path(&config, &entry).await,
+        Some(index.canonicalize().unwrap())
+    );
+
+    assert_ne!(legacy_scope.revision, private_scope.revision);
+    fs::remove_file(private.join(manifest)).unwrap();
+    assert_eq!(widget_asset_path(&config, &segments).await, None);
+    assert_eq!(document_scope(&config, "default-gift").await, None);
+    fs::remove_dir_all(fixture).unwrap();
+}
+
+#[test]
+fn gateway_stays_process_only_without_document_grants() {
+    let manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../plugin.json")).unwrap();
+    assert_eq!(manifest["runtime"], "process");
+    assert_eq!(manifest["capabilities"], json!(["events.subscribe"]));
+    for key in ["ui", "pages", "permissions"] {
+        assert!(manifest.get(key).is_none());
+    }
+}

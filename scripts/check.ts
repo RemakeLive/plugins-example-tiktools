@@ -32,35 +32,21 @@ for (const entry of await readdir(join(root, 'plugins'), { withFileTypes: true }
   if (previous) problems.push(`plugins/${entry.name}: id ${id} already used by plugins/${previous}`);
   seen.set(id, entry.name);
 }
-// The UI SDK is a host runtime capability. Keep only generated declarations in
-// this repository: accidentally restoring executable runtime sources would let
-// plugin typechecks pass against code the host does not actually execute.
-const vendoredUiSdk = join(root, 'vendor', 'tiktools-plugin-ui');
-if (await stat(vendoredUiSdk).catch(() => null)) {
-  problems.push('vendor/tiktools-plugin-ui must not exist; use generated type-only declarations instead');
+// Only the host supplies runtime modules to a staged plugin. Editors and
+// tests consume the same immutable SDK distribution as the app checkout.
+const rootPackage = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+for (const dir of ['types/tiktools-plugin-ui', 'vendor/tiktools-plugin-ui']) {
+  if (await stat(join(root, dir)).catch(() => null)) problems.push('Unexpected local SDK copy: ' + dir);
 }
-const rootPackage = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as {
-  devDependencies?: Record<string, unknown>;
-};
-if (rootPackage.devDependencies?.['@tiktools/plugin-ui'] !== 'file:./types/tiktools-plugin-ui') {
-  problems.push('@tiktools/plugin-ui must resolve to file:./types/tiktools-plugin-ui');
-}
-const typeSurface = join(root, 'types', 'tiktools-plugin-ui');
-async function collectFiles(directory: string): Promise<string[]> {
-  const files: string[] = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...await collectFiles(path));
-    else files.push(path);
-  }
-  return files;
-}
-if (!await stat(typeSurface).catch(() => null)) {
-  problems.push('types/tiktools-plugin-ui is missing; run bun run sync-sdk with a TikTools checkout available');
-} else {
-  for (const file of await collectFiles(typeSurface)) {
-    const allowed = file.endsWith('.d.ts') || file.endsWith('package.json') || file.endsWith('README.md');
-    if (!allowed) problems.push(`types/tiktools-plugin-ui contains executable runtime file ${file.slice(root.length + 1)}`);
+for (const name of ['plugin-sdk', 'plugin-ui']) {
+  const id = '@tiktools/' + name;
+  const manifest = JSON.parse(await readFile(join(root, 'node_modules', id, 'package.json'), 'utf8'));
+  const spec = rootPackage.devDependencies[id];
+  const prefix = 'https://raw.githubusercontent.com/RemakeLive/tiktools-plugin-sdk/';
+  if (manifest.name !== id || typeof spec !== 'string' || !spec.startsWith(prefix)
+    || !/^[0-9a-f]{40}$/.test(spec.slice(prefix.length).split('/')[0] ?? '')
+    || !spec.endsWith('/distribution/tiktools-' + name + '-' + manifest.version + '.tgz')) {
+    problems.push(id + ' must resolve to its pinned standalone distribution');
   }
 }
 

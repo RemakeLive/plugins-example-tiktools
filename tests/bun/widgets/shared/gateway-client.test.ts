@@ -233,3 +233,54 @@ for (const reply of ['silent', 'error'] as const) {
     });
   }
 }
+
+for (const scenario of [
+  { name: 'matching revisions', page: 'first', socket: 'first', connected: true },
+  { name: 'same topics but different revisions', page: 'first', socket: 'second', connected: false },
+  { name: 'legacy server', page: undefined, socket: undefined, connected: true },
+  { name: 'partial legacy acknowledgment', page: undefined, socket: undefined, connected: false, partial: true },
+  { name: 'downgraded server', page: 'first', socket: undefined, connected: false },
+]) {
+  test(`document subscription checks ${scenario.name}`, async () => {
+    const gateway = startFakeGateway('ttk_test', 0, 'silent');
+    const client = new GatewayClient({
+      port: gateway.port, docId: 'example', manifestRevision: scenario.page,
+      reconnectRandom: () => 0, reconnectBaseMs: 10,
+    });
+    clients.push(client);
+    const seen = track(client);
+    client.connect();
+    await waitFor(() => gateway.received.length === 1);
+    gateway.broadcast(JSON.stringify(makeTestFollowEnvelope()));
+    gateway.broadcast(JSON.stringify({
+      type: 'subscribed', manifestRevision: scenario.socket,
+      topics: scenario.partial ? [EVENT_GAP_TOPIC] : DEFAULT_TOPICS,
+    }));
+    await waitFor(() => client.currentStatus === (scenario.connected ? 'connected' : 'document-changed'));
+    expect(seen.events).toHaveLength(scenario.connected ? 1 : 0);
+    if (!scenario.connected) {
+      expect(seen.statuses).not.toContain('connected');
+      expect(seen.statuses).not.toContain('reconnecting');
+    }
+  });
+}
+
+test('a reconnect after publication requires refreshing the original document source', async () => {
+  const gateway = startFakeGateway('ttk_test', 0, 'silent');
+  const client = new GatewayClient({
+    port: gateway.port, docId: 'example', manifestRevision: 'first',
+    reconnectRandom: () => 0, reconnectBaseMs: 100,
+  });
+  clients.push(client);
+  const seen = track(client);
+  client.connect();
+  await waitFor(() => gateway.received.length === 1);
+  gateway.broadcast(JSON.stringify({ type: 'subscribed', topics: DEFAULT_TOPICS, manifestRevision: 'first' }));
+  await waitFor(() => client.currentStatus === 'connected');
+  gateway.stop();
+  const updated = startFakeGateway('ttk_test', gateway.port, 'silent');
+  await waitFor(() => updated.received.length === 1);
+  updated.broadcast(JSON.stringify({ type: 'subscribed', topics: [EVENT_GAP_TOPIC], manifestRevision: 'second' }));
+  await waitFor(() => client.currentStatus === 'document-changed');
+  expect(seen.statuses.filter(status => status === 'connected')).toHaveLength(1);
+});

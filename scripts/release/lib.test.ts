@@ -6,6 +6,7 @@ import {
   humanSize,
   ortAcceleratorFeaturesFromCargoToml,
   parseOrtDistTable,
+  includesGateway,
   pluginArgs,
   releaseCreateArgs,
   renderChecksums,
@@ -183,4 +184,11 @@ describe('release rendering', () => {
     expect(flagged).toContain('--draft');
     expect(flagged).toContain('T');
   });
+});
+
+test('stage browser sources only for a release including the Gateway', () => {
+  expect(includesGateway(pluginArgs(''))).toBe(true);
+  expect(includesGateway(pluginArgs('event-gateway'))).toBe(true);
+  expect(includesGateway(pluginArgs('tts,tiktools.event-gateway'))).toBe(true);
+  expect(includesGateway(pluginArgs('sonicboom,tts'))).toBe(false);
 });

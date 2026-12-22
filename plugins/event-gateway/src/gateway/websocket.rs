@@ -7,6 +7,7 @@ use super::config::GatewayConfig;
 use super::http::{cors_headers, write_http_response};
 use super::state::GatewayState;
 use super::topics::matches_topics;
+use super::widgets::DocumentScope;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -66,7 +67,7 @@ pub(crate) async fn websocket_connection(
     origin: Option<&str>,
     version: http::Version,
     endpoint: WsEndpoint,
-    allowed_topics: Option<Vec<String>>,
+    scope: Option<DocumentScope>,
 ) -> io::Result<()> {
     if headers
         .get("upgrade")
@@ -140,8 +141,9 @@ pub(crate) async fn websocket_connection(
     let self_authenticated = endpoint == WsEndpoint::Widgets && self_origin(origin, &state.config);
     let mut authenticated = header_authenticated || self_authenticated;
     let mut topics = if authenticated {
-        allowed_topics
-            .clone()
+        scope
+            .as_ref()
+            .map(|document| document.topics.clone())
             .unwrap_or_else(|| endpoint.initial_topics())
     } else {
         Vec::new()
@@ -168,7 +170,7 @@ pub(crate) async fn websocket_connection(
                 }
                 message = websocket.next() => {
                     match message {
-                        Some(Ok(message)) => match handle_websocket_control(message, &state.config, endpoint, &mut authenticated, &mut topics, &allowed_topics, &mut websocket).await {
+                        Some(Ok(message)) => match handle_websocket_control(message, &state.config, endpoint, &mut authenticated, &mut topics, &scope, &mut websocket).await {
                             Ok(true) => {}
                             Ok(false) => break,
                             Err(error) => return Err(error),
@@ -189,7 +191,7 @@ pub(crate) async fn websocket_connection(
             }
             message = websocket.next() => {
                 match message {
-                    Some(Ok(message)) => match handle_websocket_control(message, &state.config, endpoint, &mut authenticated, &mut topics, &allowed_topics, &mut websocket).await {
+                    Some(Ok(message)) => match handle_websocket_control(message, &state.config, endpoint, &mut authenticated, &mut topics, &scope, &mut websocket).await {
                         Ok(true) => {}
                         Ok(false) => break,
                         Err(error) => return Err(error),
@@ -222,7 +224,7 @@ async fn handle_websocket_control<S>(
     endpoint: WsEndpoint,
     authenticated: &mut bool,
     topics: &mut Vec<String>,
-    allowed_topics: &Option<Vec<String>>,
+    scope: &Option<DocumentScope>,
     websocket: &mut WebSocketStream<S>,
 ) -> io::Result<bool>
 where
@@ -251,7 +253,7 @@ where
                 endpoint,
                 authenticated,
                 topics,
-                allowed_topics,
+                scope,
                 websocket,
             )
             .await
@@ -269,7 +271,7 @@ where
                 endpoint,
                 authenticated,
                 topics,
-                allowed_topics,
+                scope,
                 websocket,
             )
             .await
@@ -284,7 +286,7 @@ async fn handle_websocket_json<S>(
     endpoint: WsEndpoint,
     authenticated: &mut bool,
     topics: &mut Vec<String>,
-    allowed_topics: &Option<Vec<String>>,
+    scope: &Option<DocumentScope>,
     websocket: &mut WebSocketStream<S>,
 ) -> io::Result<bool>
 where
@@ -342,11 +344,11 @@ where
                 send_control_error(websocket, "topic not allowed for widget credentials").await?;
                 return Ok(true);
             }
-            let next = match allowed_topics {
+            let next = match scope {
                 Some(allowed) => {
                     let filtered: Vec<String> = next
                         .into_iter()
-                        .filter(|topic| allowed.contains(topic))
+                        .filter(|topic| allowed.topics.contains(topic))
                         .collect();
                     if filtered.is_empty() {
                         send_control_error(websocket, "topic not allowed for this document")
@@ -358,12 +360,12 @@ where
                 None => next,
             };
             *topics = next;
+            let mut reply = json!({"type": "subscribed", "topics": topics});
+            if let Some(document) = scope {
+                reply["manifestRevision"] = json!(document.revision);
+            }
             websocket
-                .send(Message::Text(
-                    json!({"type": "subscribed", "topics": topics})
-                        .to_string()
-                        .into(),
-                ))
+                .send(Message::Text(reply.to_string().into()))
                 .await
                 .map_err(io::Error::other)?;
             Ok(true)

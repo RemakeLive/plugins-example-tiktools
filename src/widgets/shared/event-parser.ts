@@ -102,6 +102,7 @@ function isAutomationUser(value: unknown): value is AutomationUser {
 
 function isAutomationEventLike(value: unknown): value is AutomationEventLike {
   if (!isRecord(value)) return false;
+  if (value['platform'] !== undefined && !isNonEmptyString(value['platform'])) return false;
   if (!isNonEmptyString(value['id'])) return false;
   if (!isNonEmptyString(value['type'])) return false;
   if (!isNumber(value['timestamp'])) return false;
@@ -235,15 +236,15 @@ export function parseLiveEvent(envelope: DomainEventEnvelope): LiveEventPayload 
 }
 
 export function isFollowEvent(event: AutomationEventLike): event is FollowAutomationEvent {
-  return event.type === 'tiktok.follow' && isSocialAutomationData(event.data);
+  return (event.type === 'tiktok.follow' || event.type === 'live.follow') && isSocialAutomationData(event.data);
 }
 
 export function isGiftEvent(event: AutomationEventLike): event is GiftAutomationEvent {
-  return event.type === 'tiktok.gift' && isGiftAutomationData(event.data);
+  return (event.type === 'tiktok.gift' || event.type === 'live.gift') && isGiftAutomationData(event.data);
 }
 
 export function isChatEvent(event: AutomationEventLike): event is ChatAutomationEvent {
-  return event.type === 'tiktok.chat' && isChatAutomationData(event.data);
+  return (event.type === 'tiktok.chat' || event.type === 'live.chat') && isChatAutomationData(event.data);
 }
 
 export function isEmoteChatEvent(event: AutomationEventLike): event is EmoteChatAutomationEvent {
@@ -251,15 +252,15 @@ export function isEmoteChatEvent(event: AutomationEventLike): event is EmoteChat
 }
 
 export function isShareEvent(event: AutomationEventLike): event is ShareAutomationEvent {
-  return event.type === 'tiktok.share' && isSocialAutomationData(event.data);
+  return (event.type === 'tiktok.share' || event.type === 'live.share') && isSocialAutomationData(event.data);
 }
 
 export function isJoinEvent(event: AutomationEventLike): event is JoinAutomationEvent {
-  return event.type === 'tiktok.join' && isMemberAutomationData(event.data);
+  return (event.type === 'tiktok.join' || event.type === 'live.subscription') && isMemberAutomationData(event.data);
 }
 
 export function isLikeEvent(event: AutomationEventLike): event is LikeAutomationEvent {
-  return event.type === 'tiktok.like' && isLikeAutomationData(event.data);
+  return (event.type === 'tiktok.like' || event.type === 'live.like') && isLikeAutomationData(event.data);
 }
 
 export function isSocialEvent(event: AutomationEventLike): event is SocialAutomationEvent {

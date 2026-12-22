@@ -3,16 +3,7 @@
  * presentation: envelopes in, typed widget events out.
  */
 
-import {
-  CHAT_EVENT_TYPE,
-  EMOTE_CHAT_EVENT_TYPE,
-  FOLLOW_EVENT_TYPE,
-  GIFT_EVENT_TYPE,
-  JOIN_EVENT_TYPE,
-  LIKE_EVENT_TYPE,
-  SHARE_EVENT_TYPE,
-  SUBSCRIBE_MEMBER_ACTION,
-} from './config.ts';
+import { SUBSCRIBE_MEMBER_ACTION } from './config.ts';
 import {
   isChatEvent,
   isEmoteChatEvent,
@@ -52,27 +43,27 @@ export function routeLiveEvent(value: unknown): RoutedLiveEvent | null {
   const payload = parseLiveEvent(value);
   if (!payload) return null;
   const { event } = payload;
-  if (event.type === FOLLOW_EVENT_TYPE && isFollowEvent(event)) {
+  if (isFollowEvent(event)) {
     return { kind: 'follow', event };
   }
-  if (event.type === GIFT_EVENT_TYPE && isGiftEvent(event)) {
+  if (isGiftEvent(event)) {
     return { kind: 'gift', event };
   }
-  if (event.type === CHAT_EVENT_TYPE && isChatEvent(event)) {
+  if (isChatEvent(event)) {
     return { kind: 'chat', event };
   }
-  if (event.type === EMOTE_CHAT_EVENT_TYPE && isEmoteChatEvent(event)) {
+  if (isEmoteChatEvent(event)) {
     return { kind: 'chat', event };
   }
-  if (event.type === SHARE_EVENT_TYPE && isShareEvent(event)) {
+  if (isShareEvent(event)) {
     return { kind: 'share', event };
   }
-  if (event.type === LIKE_EVENT_TYPE && isLikeEvent(event)) {
+  if (isLikeEvent(event)) {
     return { kind: 'like', event };
   }
   // Plain joins stay unrouted: no widget renders them, and the subscribe
   // widget only wants member action 3.
-  if (event.type === JOIN_EVENT_TYPE && isJoinEvent(event)) {
+  if (isJoinEvent(event)) {
     if (event.data.action === SUBSCRIBE_MEMBER_ACTION) {
       return { kind: 'subscribe', event };
     }

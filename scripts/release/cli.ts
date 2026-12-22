@@ -30,6 +30,7 @@ import {
   collectOrtFeatureSets,
   hostRustTarget,
   parseOrtDistTable,
+  includesGateway,
   pluginArgs,
   releaseCreateArgs,
   renderChecksums,
@@ -315,6 +316,9 @@ const commands: Record<string, () => void | Promise<void>> = {
     const args = env('PLUGIN_ARGS', '--all').split(/\s+/).filter(Boolean);
     // Re-validate: the value crosses a workflow boundary before reaching here.
     pluginArgs(args.filter((arg) => arg !== '--plugin' && arg !== '--all').join(','));
+    if (includesGateway(args)) {
+      run('bun', ['scripts/build-widgets.ts', '--stage'], pluginsRepository());
+    }
     run('bun', ['scripts/task.ts', 'plugins', ...args, '--out', out]);
     const built = archives(out);
     if (built.length === 0) throw new Error(`No .plugin archives were produced in ${out}`);

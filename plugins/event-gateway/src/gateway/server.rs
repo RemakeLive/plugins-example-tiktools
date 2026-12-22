@@ -226,10 +226,10 @@ async fn handle_connection(stream: TcpStream, state: Arc<GatewayState>) -> io::R
                 .split('&')
                 .find_map(|pair| pair.strip_prefix("doc="))
                 .map(str::to_owned);
-            let allowed_topics = match doc_id {
+            let scope = match doc_id {
                 Some(doc_id) => {
-                    match super::widgets::document_allowed_topics(&state.config, &doc_id).await {
-                        Some(topics) => Some(topics),
+                    match super::widgets::document_scope(&state.config, &doc_id).await {
+                        Some(scope) => Some(scope),
                         None => {
                             return write_http_response(
                                 &mut stream,
@@ -253,7 +253,7 @@ async fn handle_connection(stream: TcpStream, state: Arc<GatewayState>) -> io::R
                 origin.as_deref(),
                 version,
                 WsEndpoint::Widgets,
-                allowed_topics,
+                scope,
             )
             .await
         }

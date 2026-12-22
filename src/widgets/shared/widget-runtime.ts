@@ -14,6 +14,7 @@ const log = createLogger('runtime');
 
 export interface WidgetRuntimeOptions {
   docId?: string;
+  manifestRevision?: string;
   topics?: readonly string[];
   heartbeatMs?: number;
   credentials?: CredentialProvider;
@@ -41,6 +42,7 @@ export function createWidgetRuntime(options: WidgetRuntimeOptions): WidgetRuntim
     port: credentials.port,
     token: () => credentials.token,
     docId: options.docId,
+    manifestRevision: options.manifestRevision,
     topics: options.topics ?? DEFAULT_TOPICS,
     heartbeatMs: options.heartbeatMs,
   });

@@ -27,6 +27,7 @@ export type GatewayStatus =
   | 'authenticating'
   | 'connected'
   | 'reconnecting'
+  | 'document-changed'
   | 'auth-failed'
   | 'closed';
 
@@ -46,6 +47,7 @@ export interface GatewayClientOptions {
   token?: string | (() => string | null) | null;
   /** Widget document id; sent as `?doc=` so the gateway can scope topics. */
   docId?: string;
+  manifestRevision?: string;
   topics?: readonly string[];
   heartbeatMs?: number;
   reconnectRandom?: () => number;
@@ -63,6 +65,7 @@ export class GatewayClient {
   private readonly host: string;
   private readonly port: number;
   private readonly resolveToken: () => string | null;
+  private readonly manifestRevision: string | undefined;
   private readonly docId: string | undefined;
   private readonly topics: readonly string[];
   private readonly heartbeatMs: number;
@@ -74,6 +77,7 @@ export class GatewayClient {
   private status: GatewayStatus = 'idle';
   private attempt = 0;
   private reconnectTimer: Timer | null = null;
+  private pendingEvents: DomainEventEnvelope[] = [];
   private handshakeTimer: Timer | null = null;
   private awaitingAuth = false;
   private heartbeatTimer: Timer | null = null;
@@ -92,6 +96,7 @@ export class GatewayClient {
     this.resolveToken =
       typeof token === 'function' ? token : () => (token && token.trim() !== '' ? token : null);
     this.docId = options.docId;
+    this.manifestRevision = options.manifestRevision;
     this.topics = options.topics ?? DEFAULT_TOPICS;
     this.heartbeatMs = options.heartbeatMs ?? HEARTBEAT_INTERVAL_MS;
     this.reconnectRandom = options.reconnectRandom;
@@ -240,6 +245,20 @@ export class GatewayClient {
       log.warn('ignoring malformed gateway frame');
       return;
     }
+    // Same-origin sockets may deliver events before the scope is confirmed.
+    if (this.docId && this.status !== 'connected') {
+      if (this.pendingEvents.length >= 256) {
+        log.warn('document handshake backlog exceeded, reconnecting');
+        this.handleClose();
+        return;
+      }
+      this.pendingEvents.push(parsed);
+      return;
+    }
+    this.deliver(parsed);
+  }
+
+  private deliver(parsed: DomainEventEnvelope): void {
     if (parsed.topic === EVENT_GAP_TOPIC) {
       const gap = parseEventGap(parsed);
       if (gap) {
@@ -274,10 +293,24 @@ export class GatewayClient {
         break;
       case 'subscribed':
         if (this.awaitingAuth || this.handshakeTimer === null) break;
+        // A reconnect may have crossed a host publication. Older gateways
+        // omit both markers, so also check for a partial acknowledgment.
+        if (this.docId && (this.manifestRevision !== message.manifestRevision
+          || this.topics.some(topic => !message.topics.includes(topic)))) {
+          this.intentionalClose = true;
+          this.closeSocket();
+          this.unbindOnlineHandler();
+          this.setStatus('document-changed');
+          return;
+        }
         this.clearHandshake();
         this.attempt = 0;
         this.setStatus('connected');
         this.startHeartbeat();
+        for (const event of this.pendingEvents.splice(0)) {
+          if (this.status !== 'connected') break;
+          this.deliver(event);
+        }
         break;
       case 'pong':
         break;
@@ -315,6 +348,7 @@ export class GatewayClient {
   }
 
   private closeSocket(): void {
+    this.pendingEvents.length = 0;
     this.clearHandshake();
     const socket = this.socket;
     this.socket = null;
