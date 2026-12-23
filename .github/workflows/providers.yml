@@ -253,6 +253,13 @@ jobs:
           fi
           "$smoke" "packed/$(cat packed/textintel-name.txt)" textintel
           "$smoke" "packed/$(cat packed/tts-name.txt)" tts
+      - name: Keep the verified plugin archives for manual host testing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prebind-plugin-smokes-${{ runner.os }}
+          path: packed/*.plugin
+          if-no-files-found: error
+          retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: providers-dist-${{ runner.os }}
