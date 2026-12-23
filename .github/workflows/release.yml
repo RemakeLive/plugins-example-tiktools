@@ -3,10 +3,9 @@ name: Release plugins
 # Manual release: builds every plugin as a distributable `.plugin` archive for
 # Linux and Windows (x64) and publishes them to the Releases section.
 #
-# Packaging is owned by TikTools (`bun scripts/task.ts plugins`), which builds
-# each plugin and packs it with `tiktools-plugin-pack`. This workflow checks out
-# TikTools next to this repository, at the independent packaging revision in Cargo.toml unless `tiktools_ref` says otherwise, and runs it once per
-# platform on a native runner (no cross-compilation).
+# This repository builds, pins, and packages the Prebind providers and
+# consumers. The generic TikTools packager still handles legacy plugins on
+# the same native runners; neither path adds Prebind logic to the host.
 
 on:
   workflow_dispatch:
@@ -39,6 +38,11 @@ on:
         required: false
         default: false
         type: boolean
+      dry_run:
+        description: 'Build and upload temporary artifacts only; do not create a release'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -50,6 +54,7 @@ concurrency:
 env:
   BUN_VERSION: 1.4.4
   RUSTUP_TOOLCHAIN: 1.100.1
+  CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
   TIKTOOLS_REPOSITORY: RemakeLive/TikTools-app
   GH_TOKEN: ${{ github.token }}
 
@@ -60,6 +65,7 @@ jobs:
     outputs:
       tiktools_ref: ${{ steps.resolve.outputs.tiktools_ref }}
       plugin_args: ${{ steps.resolve.outputs.plugin_args }}
+      provider_names: ${{ steps.resolve.outputs.provider_names }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,7 +87,7 @@ jobs:
     name: package (${{ matrix.platform }})
     needs: prepare
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -94,9 +100,6 @@ jobs:
     env:
       RELEASE_CLI: ${{ github.workspace }}/plugins-example-tiktools/scripts/release/cli.ts
       ORT_CACHE_DIR: ${{ github.workspace }}/ort-runtime-cache
-      ORT_DIST_CACHE: ${{ github.workspace }}/ort-dist-cache
-      ORT_DOWNLOAD_TIMEOUT_SECONDS: '90'
-      ORT_PREPARE_TIMEOUT_SECONDS: '300'
       CARGO_INCREMENTAL: '0'
       # Sibling checkouts; TikTools resolves the plugin sources from here.
       TIKTOOLS_PLUGINS_REPO: ${{ github.workspace }}/plugins-example-tiktools
@@ -190,27 +193,66 @@ jobs:
         working-directory: TikTools-app
         run: bun ci
 
-      - name: Restore ONNX Runtime cache
-        continue-on-error: true
-        id: onnxruntime-cache
+      - name: Bootstrap the pinned Prebind toolchain
+        if: needs.prepare.outputs.provider_names != ''
+        working-directory: plugins-example-tiktools
+        timeout-minutes: 20
+        run: bun scripts/release/setup-prebind.ts
+
+      - name: Hash selected provider inputs
+        if: needs.prepare.outputs.provider_names != ''
+        working-directory: plugins-example-tiktools
+        shell: bash
+        env:
+          PROVIDER_NAMES: ${{ needs.prepare.outputs.provider_names }}
+        run: |
+          set -euo pipefail
+          read -ra selected <<< "$PROVIDER_NAMES"
+          bun scripts/providers.ts hash-inputs "${selected[@]}" | tee provider-inputs.txt
+
+      - name: Restore provider build cache
+        if: needs.prepare.outputs.provider_names != ''
+        id: provider-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ort-dist-cache
-          key: onnxruntime-dist-v1-${{ matrix.platform }}-${{ hashFiles('plugins-example-tiktools/Cargo.lock', 'plugins-example-tiktools/plugins/**/Cargo.toml', 'plugins-example-tiktools/crates/**/Cargo.toml') }}
-          restore-keys: |
-            onnxruntime-dist-v1-${{ matrix.platform }}-
+          path: |
+            plugins-example-tiktools/providers/target
+            plugins-example-tiktools/providers/dist
+            ort-runtime-cache
+          key: provider-release-v1-${{ matrix.platform }}-${{ hashFiles('plugins-example-tiktools/provider-inputs.txt','plugins-example-tiktools/providers/Cargo.lock','plugins-example-tiktools/scripts/providers.ts','plugins-example-tiktools/scripts/lib/prebind-assets.ts','plugins-example-tiktools/scripts/release/setup-prebind.ts') }}
 
-      - name: Prefetch ONNX Runtime binaries
-        timeout-minutes: 10
-        run: bun "${{ env.RELEASE_CLI }}" prepare-ort
+      - name: Verify or build the selected providers
+        if: needs.prepare.outputs.provider_names != ''
+        id: provider-build
+        working-directory: plugins-example-tiktools
+        shell: bash
+        env:
+          PROVIDER_NAMES: ${{ needs.prepare.outputs.provider_names }}
+          CACHE_HIT: ${{ steps.provider-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          read -ra selected <<< "$PROVIDER_NAMES"
+          fresh=0
+          if [ "$CACHE_HIT" = "true" ] && bun scripts/providers.ts verify "${selected[@]}"; then
+            echo "cached provider outputs verify exactly; skipping rebuild"
+          else
+            cargo fetch --locked --manifest-path providers/Cargo.toml
+            bun scripts/providers.ts build "${selected[@]}"
+            bun scripts/providers.ts verify "${selected[@]}"
+            fresh=1
+          fi
+          echo "fresh=$fresh" >> "$GITHUB_OUTPUT"
 
-      - name: Save ONNX Runtime cache
+      - name: Save provider build cache
         continue-on-error: true
-        if: always() && steps.onnxruntime-cache.outputs.cache-hit != 'true'
+        if: always() && needs.prepare.outputs.provider_names != '' && steps.provider-cache.outputs.cache-hit != 'true' && steps.provider-build.outputs.fresh == '1'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ort-dist-cache
-          key: onnxruntime-dist-v1-${{ matrix.platform }}-${{ hashFiles('plugins-example-tiktools/Cargo.lock', 'plugins-example-tiktools/plugins/**/Cargo.toml', 'plugins-example-tiktools/crates/**/Cargo.toml') }}
+          path: |
+            plugins-example-tiktools/providers/target
+            plugins-example-tiktools/providers/dist
+            ort-runtime-cache
+          key: provider-release-v1-${{ matrix.platform }}-${{ hashFiles('plugins-example-tiktools/provider-inputs.txt','plugins-example-tiktools/providers/Cargo.lock','plugins-example-tiktools/scripts/providers.ts','plugins-example-tiktools/scripts/lib/prebind-assets.ts','plugins-example-tiktools/scripts/release/setup-prebind.ts') }}
 
       - name: Build and package plugins
         id: build-plugins
@@ -264,6 +306,7 @@ jobs:
 
   publish:
     name: publish release
+    if: ${{ !inputs.dry_run }}
     needs: [prepare, build]
     runs-on: ubuntu-24.04
     permissions:

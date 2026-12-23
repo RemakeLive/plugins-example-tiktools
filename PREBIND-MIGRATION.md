@@ -43,6 +43,12 @@ On Linux, 20 planner tests passed. The installed package preserved reverse
 calls and results against a mock host, and rejected malformed input and
 disallowed operations without issuing host calls.
 
+The plugin release workflow builds and caches the selected providers, checks
+the cached pins before reuse, and packages each Rust plugin with only its own
+runtime files. Declarative and TypeScript plugins still use the generic
+packager. The workflow's `dry_run` option uploads temporary `.plugin`
+archives without creating a release. Prebind releases remain toolchain-only.
+
 For every migrated plugin, record build and test results and verify a
 relocated package on Linux and Windows. Compare the same feature set before
 and after; report provider builds separately from consumer builds. A
