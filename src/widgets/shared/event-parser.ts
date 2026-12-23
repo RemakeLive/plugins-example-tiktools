@@ -248,7 +248,7 @@ export function isChatEvent(event: AutomationEventLike): event is ChatAutomation
 }
 
 export function isEmoteChatEvent(event: AutomationEventLike): event is EmoteChatAutomationEvent {
-  return event.type === 'tiktok.emote_chat' && isEmoteChatAutomationData(event.data);
+  return (event.type === 'tiktok.emote_chat' || event.type === 'live.emote_chat') && isEmoteChatAutomationData(event.data);
 }
 
 export function isShareEvent(event: AutomationEventLike): event is ShareAutomationEvent {
@@ -256,7 +256,9 @@ export function isShareEvent(event: AutomationEventLike): event is ShareAutomati
 }
 
 export function isJoinEvent(event: AutomationEventLike): event is JoinAutomationEvent {
-  return (event.type === 'tiktok.join' || event.type === 'live.subscription') && isMemberAutomationData(event.data);
+  const member = event.type === 'tiktok.join' || event.type === 'live.join';
+  const subscription = event.type === 'tiktok.subscribe' || event.type === 'live.subscription';
+  return (member || subscription) && isMemberAutomationData(event.data);
 }
 
 export function isLikeEvent(event: AutomationEventLike): event is LikeAutomationEvent {
@@ -264,16 +266,17 @@ export function isLikeEvent(event: AutomationEventLike): event is LikeAutomation
 }
 
 export function isSocialEvent(event: AutomationEventLike): event is SocialAutomationEvent {
-  return event.type === 'tiktok.social' && isSocialAutomationData(event.data);
+  return (event.type === 'tiktok.social' || event.type === 'live.social') && isSocialAutomationData(event.data);
 }
 
 export function isRoomStatsEvent(event: AutomationEventLike): event is RoomStatsAutomationEvent {
-  return event.type === 'tiktok.room_stats' && isRoomStatsAutomationData(event.data);
+  return (event.type === 'tiktok.room_stats' || event.type === 'live.room_stats') && isRoomStatsAutomationData(event.data);
 }
 
 export function isConnectionEvent(event: AutomationEventLike): event is ConnectionAutomationEvent {
   return (
-    (event.type === 'tiktok.connected' || event.type === 'tiktok.disconnected') &&
+    (event.type === 'tiktok.connected' || event.type === 'live.connected' ||
+      event.type === 'tiktok.disconnected' || event.type === 'live.disconnected') &&
     isConnectionAutomationData(event.data)
   );
 }

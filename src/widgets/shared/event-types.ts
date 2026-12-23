@@ -112,7 +112,7 @@ export interface ChatAutomationEvent {
 
 export interface EmoteChatAutomationEvent {
   id: string;
-  type: 'tiktok.emote_chat';
+  type: 'tiktok.emote_chat' | 'live.emote_chat';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;
@@ -130,7 +130,7 @@ export interface ShareAutomationEvent {
 
 export interface JoinAutomationEvent {
   id: string;
-  type: 'tiktok.join' | 'live.subscription';
+  type: 'tiktok.join' | 'live.join' | 'tiktok.subscribe' | 'live.subscription';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;
@@ -148,7 +148,7 @@ export interface LikeAutomationEvent {
 
 export interface SocialAutomationEvent {
   id: string;
-  type: 'tiktok.social';
+  type: 'tiktok.social' | 'live.social';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;
@@ -157,7 +157,7 @@ export interface SocialAutomationEvent {
 
 export interface RoomStatsAutomationEvent {
   id: string;
-  type: 'tiktok.room_stats';
+  type: 'tiktok.room_stats' | 'live.room_stats';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;
@@ -166,7 +166,7 @@ export interface RoomStatsAutomationEvent {
 
 export interface ConnectionAutomationEvent {
   id: string;
-  type: 'tiktok.connected' | 'tiktok.disconnected';
+  type: 'tiktok.connected' | 'live.connected' | 'tiktok.disconnected' | 'live.disconnected';
   timestamp: number;
   creator?: AutomationCreatorLike | null;
   user?: AutomationUser | null;

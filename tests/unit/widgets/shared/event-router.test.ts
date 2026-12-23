@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { routeLiveEvent } from '../../../../src/widgets/shared/event-router.ts';
 import {
   makeTestChatEnvelope,
+  makeTestEmoteChatEnvelope,
   makeTestFollowEnvelope,
   makeTestGapEnvelope,
   makeTestGiftEnvelope,
@@ -78,6 +79,7 @@ test('canonical LIVE payloads share validation with legacy frames without changi
     ['follow', 'follow', makeTestFollowEnvelope()],
     ['gift', 'gift', makeTestGiftEnvelope()],
     ['chat', 'chat', makeTestChatEnvelope()],
+    ['emote_chat', 'chat', makeTestEmoteChatEnvelope()],
     ['share', 'share', makeTestShareEnvelope()],
     ['subscription', 'subscribe', makeTestSubscribeEnvelope()],
     ['like', 'like', makeTestLikeEnvelope()],
@@ -91,4 +93,15 @@ test('canonical LIVE payloads share validation with legacy frames without changi
     expect(routeLiveEvent(canonical)).toEqual({ kind, event });
     expect(routeLiveEvent({ ...canonical, data: { eventType: type, event: { ...event, data: {} } } })).toBeNull();
   }
+});
+
+test('a canonical join cannot grant a subscription even with the legacy member action', () => {
+  const original = routeLiveEvent(makeTestSubscribeEnvelope());
+  if (original?.kind !== 'subscribe') throw Error('Invalid subscription fixture');
+  function route(type: string) {
+    const event = { ...original.event, type };
+    return routeLiveEvent({ topic: TOPIC.liveEvent, data: { eventType: type, event } });
+  }
+  expect(route('live.join')).toBeNull();
+  expect(route('tiktok.subscribe')?.kind).toBe('subscribe');
 });
