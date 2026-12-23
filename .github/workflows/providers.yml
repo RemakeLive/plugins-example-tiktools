@@ -29,7 +29,7 @@ on:
       - 'scripts/lib/**'
       - 'scripts/package-prebind-plugin.ts'
       - 'scripts/prebind-install-smoke.rs'
-      - 'crates/tiktools-tts-wire.rs'
+      - 'crates/tiktools-provider-*.rs'
       - 'crates/tiktools-audio-rodio/**'
       - 'plugins/**'
       - '.github/workflows/providers.yml'
@@ -46,7 +46,7 @@ env:
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
   # Exact experimental pins — no published toolchain carries bundle support
   # yet, so nothing here assumes a released artifact.
-  PREBIND_REV: 809d7f7189293d11424e914d5232e9c0ca28c612
+  PREBIND_REV: a32e46558588c828e242a0ccfdaf13e126960dc8
   PACKER_REV: 89c805252401229a5a31d057c62c52311db42b4b
   RUNTIME_REV: 1a3bb112b0d2c4f959c4db83baaf233c9458bce1
 
@@ -189,6 +189,7 @@ jobs:
           cargo test --release -p tiktools-moderation-plugin
           cargo test --release -p tiktools-vad-plugin
           cargo test --release -p tiktools-audio-process-plugin
+          cargo test --release --locked -p sonicboom-backend
           (cd providers && cargo test --release)
       - name: Build packaged consumer binaries
         # Compile-time packaged mode pins the staged lock and disables every
@@ -197,7 +198,7 @@ jobs:
         run: |
           set -euo pipefail
           export PREBIND_PACKAGED=1
-          cargo build --release --locked -p tiktools-tts-plugin -p tiktools-textintel-plugin
+          cargo build --release --locked -p tiktools-tts-plugin -p tiktools-textintel-plugin -p sonicboom-backend
       - name: Pack consumer plugins
         shell: bash
         run: |
@@ -216,6 +217,8 @@ jobs:
           ttsver=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("plugins/tts/plugin.json","utf8")).version)')
           echo "textintel-$tiver-$ptarget.plugin" > packed/textintel-name.txt
           echo "tts-$ttsver-$ptarget.plugin" > packed/tts-name.txt
+          sbver=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("plugins/sonicboom/plugin.json","utf8")).version)')
+          echo "sonicboom-$sbver-$ptarget.plugin" > packed/sonicboom-name.txt
           bun scripts/package-prebind-plugin.ts \
             --plugin-dir plugins/textintel \
             --entry "target/release/tiktools-textintel$suffix" \
@@ -227,6 +230,13 @@ jobs:
             --entry "target/release/tiktools-tts-plugin$suffix" \
             --target "$ptarget" --rust-target "$rtriple" \
             --output "packed/tts-$ttsver-$ptarget.plugin" \
+            --packer "$PACKER_EXE"
+          bun scripts/package-prebind-plugin.ts \
+            --plugin-dir plugins/sonicboom \
+            --prebind-dir plugins/sonicboom/backend/.prebind \
+            --entry "target/release/sonicboom-backend$suffix" \
+            --target "$ptarget" --rust-target "$rtriple" \
+            --output "packed/sonicboom-$sbver-$ptarget.plugin" \
             --packer "$PACKER_EXE"
           ls -la packed
       - name: Compile the install smoke inside the pinned runtime
@@ -253,6 +263,7 @@ jobs:
           fi
           "$smoke" "packed/$(cat packed/textintel-name.txt)" textintel
           "$smoke" "packed/$(cat packed/tts-name.txt)" tts
+          "$smoke" "packed/$(cat packed/sonicboom-name.txt)" sonicboom
       - name: Keep the verified plugin archives for manual host testing
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

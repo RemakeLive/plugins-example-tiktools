@@ -32,7 +32,7 @@ function fail(message: string): never {
 }
 
 const parsed = parseCliArgs(Bun.argv.slice(2), {
-  values: ["--plugin-dir", "--entry", "--target", "--rust-target", "--output", "--packer"],
+  values: ["--plugin-dir", "--prebind-dir", "--entry", "--target", "--rust-target", "--output", "--packer"],
 });
 const pluginDir = resolve(requiredOption(parsed, "--plugin-dir"));
 const entry = resolve(requiredOption(parsed, "--entry"));
@@ -45,7 +45,20 @@ if (!/^[A-Za-z0-9_-]{1,128}$/.test(rustTarget)) fail(`--rust-target is malformed
 if (!existsSync(entry)) fail(`entry binary missing: ${entry}`);
 if (!existsSync(packer)) fail(`packer missing: ${packer}`);
 
-const prebindRoot = join(pluginDir, ".prebind");
+const prebindRoot = resolve(parsed.values.get("--prebind-dir") ?? join(pluginDir, ".prebind"));
+
+// The installed layout mirrors the manifest entry path: a plugin whose
+// entry is nested (backend/dist/sonicboom-backend) resolves its managed
+// `.prebind` tree beside the executable leaf, never at the plugin root.
+// Every entry component must be a portable bundle-safe name so the archive
+// prefix cannot escape or collide under ASCII folding. The Windows `.exe`
+// suffix only ever appends to the leaf, never to this prefix.
+const pluginManifest = join(pluginDir, "plugin.json");
+const archivedEntry: unknown = JSON.parse(readBoundedRegular(pluginManifest, 1024 * 1024).toString("utf8")).entry;
+if (typeof archivedEntry !== "string" || !archivedEntry.split("/").every(isSafeBundleName)) {
+  fail("manifest entry must be a portable relative path");
+}
+const archivePrebind = [...archivedEntry.split("/").slice(0, -1), ".prebind"].join("/");
 const lockPath = join(prebindRoot, "prebind.lock");
 if (!existsSync(lockPath)) {
   fail(`${lockPath} missing; run bun scripts/providers.ts install (cargo prebind install) first`);
@@ -114,7 +127,7 @@ const runtimeFiles: [string, string][] = [];
 const runtimeExecutables: [string, string][] = [];
 
 // The lock itself is runtime input for prebind-lite's installed resolution.
-runtimeFiles.push([".prebind/prebind.lock", lockPath]);
+runtimeFiles.push([`${archivePrebind}/prebind.lock`, lockPath]);
 
 for (const lockEntry of lockEntries) {
   if (/\\/.test(lockEntry.path)) fail(`${lockEntry.name}: backslash separators are not portable: ${lockEntry.path}`);
@@ -143,7 +156,7 @@ for (const lockEntry of lockEntries) {
   if (executableDigest !== lockEntry.sha256) {
     fail(`${lockEntry.name}: provider digest ${executableDigest} does not match the lock pin ${lockEntry.sha256}; refusing to pack`);
   }
-  runtimeExecutables.push([`.prebind/${lockEntry.path}`, executable]);
+  runtimeExecutables.push([`${archivePrebind}/${lockEntry.path}`, executable]);
 
   if (lockEntry.bundleSha256) {
     const manifestPath = join(artifactDir, BUNDLE_FILE);
@@ -161,7 +174,7 @@ for (const lockEntry of lockEntries) {
     if (manifest.executableSha256 !== lockEntry.sha256) {
       fail(`${lockEntry.name}: bundle executable pin does not match the lock sha256`);
     }
-    runtimeFiles.push([`.prebind/${artifacts}/${target}/${pinDirectory}/${BUNDLE_FILE}`, manifestPath]);
+    runtimeFiles.push([`${archivePrebind}/${artifacts}/${target}/${pinDirectory}/${BUNDLE_FILE}`, manifestPath]);
     const declared = new Set<string>([leaf, BUNDLE_FILE]);
     for (const companion of manifest.companions) {
       if (!isSafeBundleName(companion.name)) fail(`${lockEntry.name}: unsafe companion name ${companion.name}`);
@@ -180,7 +193,7 @@ for (const lockEntry of lockEntries) {
         fail(`${lockEntry.name}: companion ${companion.name} digest ${digest} does not match the pinned manifest ${companion.sha256}; refusing to pack`);
       }
       declared.add(companion.name);
-      runtimeFiles.push([`.prebind/${artifacts}/${target}/${pinDirectory}/${companion.name}`, companionPath]);
+      runtimeFiles.push([`${archivePrebind}/${artifacts}/${target}/${pinDirectory}/${companion.name}`, companionPath]);
     }
     // Exact directory membership: undeclared siblings never ship.
     const actual = readdirSync(artifactDir).sort();
@@ -194,7 +207,7 @@ for (const lockEntry of lockEntries) {
 const argv = [
   packer,
   "pack",
-  "--manifest", join(pluginDir, "plugin.json"),
+  "--manifest", pluginManifest,
   "--entry", entry,
   "--output", output,
   "--target", pluginTarget,

@@ -6,7 +6,7 @@
 //! four-byte little-endian length + JSON body — because the installer crate
 //! exposes no frame helpers; the shapes mirror the host exactly.
 //!
-//! Usage: prebind_install_smoke <archive-path> <textintel|tts>
+//! Usage: prebind_install_smoke <archive-path> <textintel|tts|sonicboom>
 //!
 //! Positive leg: real Installer prepare/commit with no hooks, spawn the
 //! installed entry with an empty PATH and no development checkout access,
@@ -562,6 +562,99 @@ fn main() {
                 "COMPANION TAMPER: non-success exit ({status}) with exact companion digest cause surfaced"
             );
             println!("TTS INSTALL SMOKE PASSED");
+        }
+        "sonicboom" => {
+            // The nested layout is the whole point of this fixture: the
+            // entry is backend/dist/sonicboom-backend, so the pinned
+            // `.prebind` tree resolves beside the executable leaf — prove
+            // the lock-driven provider path exists exactly there.
+            let nested_base = entry.parent().expect("entry parent");
+            assert!(
+                installed_provider_path(nested_base).is_file(),
+                "nested installed provider missing beside {nested_base:?}"
+            );
+            println!("sonicboom nested provider layout verified");
+            let mut driver = spawn_plugin(
+                &entry,
+                &install_dir,
+                &data_dir,
+                &cwd,
+                &empty_bin,
+                id,
+                version,
+                None,
+            );
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(
+                driver.child.0.try_wait().unwrap().is_none(),
+                "sonicboom consumer exited during startup — initialize/provider spawn failed"
+            );
+            let response = call(
+                &mut driver,
+                "sb-event",
+                serde_json::json!({
+                    "type": "event",
+                    "event": {"topic": "live.disconnected", "data": {}},
+                }),
+            );
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "live.disconnected event failed: {response}"
+            );
+            println!("sonicboom live.disconnected event ok");
+            let response = call(&mut driver, "sb-poll", serde_json::json!({"type": "poll"}));
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "poll failed: {response}"
+            );
+            assert_eq!(
+                response
+                    .pointer("/result/events/0/type")
+                    .and_then(|v| v.as_str()),
+                Some("sonicboom.speech-status"),
+                "poll must surface the provider speech-status diagnostic: {response}"
+            );
+            println!("sonicboom poll speech-status diagnostic ok");
+            let response = call(
+                &mut driver,
+                "sb-bad",
+                action_call("sonicboom.no-such-action", serde_json::json!({})),
+            );
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(false),
+                "invalid action must fail"
+            );
+            let error = response.get("error").and_then(|v| v.as_str()).unwrap_or("");
+            assert_eq!(
+                error, "unsupported action: sonicboom.no-such-action",
+                "typed error must round-trip exactly"
+            );
+            println!("sonicboom typed error ok: {error}");
+
+            // Clean shutdown: the host protocol ends on stdin EOF, the thin
+            // adapter forwards Shutdown into the provider session and the
+            // worker joins — the process must exit successfully, bounded.
+            drop(driver.child.0.stdin.take());
+            let deadline = Instant::now() + Duration::from_secs(30);
+            let status = loop {
+                if let Some(status) = driver.child.0.try_wait().expect("try_wait") {
+                    break status;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "sonicboom plugin must exit within 30 s of stdin EOF"
+                );
+                std::thread::sleep(Duration::from_millis(200));
+            };
+            assert!(
+                status.success(),
+                "clean shutdown must exit successfully, got {status}"
+            );
+            println!("sonicboom clean shutdown ok ({status})");
+            println!("SONICBOOM INSTALL SMOKE PASSED");
         }
         other => panic!("unknown mode {other}"),
     }
