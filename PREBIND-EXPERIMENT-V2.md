@@ -354,6 +354,11 @@ GitHub provenance verification. The downloaded Linux CLI independently
 passed `sdk verify`, `add --bundle-sha256`, `install`, and `doctor` with the
 real TTS provider in a clean Micro project. The draft contains no providers,
 catalogs, or downloaded models.
+The downloaded Linux CLI also ran `package` and `package verify` on the
+actual TTS plugin. The resulting standalone directory contained the same
+provider bundle pin as the TikTools `.plugin` archive and answered
+`tts.doctor` with an empty tools `PATH`, without running the TikTools
+installer. These are two distinct packaging formats and test paths.
 
 ## Open items (not done in this pass)
 
