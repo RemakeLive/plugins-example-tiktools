@@ -154,6 +154,28 @@ the DSP rather than streaming audio.
 
 ## TikTools packaging validation (read-only, evidenced)
 
+**Follow-up: real Linux installs pass with the experimental toolchains.**
+The findings below describe the original pinned TikTools stack. The runtime
+patch (`1a3bb11`) and corresponding packer add explicit
+`--runtime-executable` entries and create owner-private extraction
+directories. Both are required by Prebind on Linux. The new Prebind bundle
+implementation (`5eaa332`) stages and verifies the native companions along
+with the provider. It does not require a registry or a Prebind installation
+on the machine running a packaged plugin.
+
+- `textintel`: packed with the real packer, installed with the real
+  `Installer`, and returned engine annotations over the host protocol with
+  no tools on `PATH`. Modifying the installed executable blocked startup.
+- `moderation`: same install path, real 405 MB model and WebGPU. The model
+  remained separate plugin data; the archive carried the provider and
+  `libwebgpu_dawn.so`. Classification took about 130 ms. Modifying the
+  installed shared library blocked startup with a companion digest mismatch.
+- `scripts/package-prebind-plugin.ts` now packages the verified executable,
+  lock, and declared bundle files; it does not ship build-time bindings.
+  This path still requires experimental CLI and packer builds. Native
+  Windows installation and an upstream TikTools toolchain update are not
+  yet verified.
+
 Sources: TikTools-app `scripts/build/build-plugin.ts` +
 `crates/tiktools-core/src/plugin_packages.rs`, and the pinned
 `tiktools-plugin-runtime` crates (`tiktools-plugin-package`,
