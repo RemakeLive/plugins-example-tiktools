@@ -180,6 +180,10 @@ on the machine running a packaged plugin.
   and verified the pinned Supertonic models (383 MB). `tts.speak` generated
   a non-silent 44.1 kHz mono PCM WAV (1.98 s) on CPU. No poll was issued
   after speech was queued, so physical-device playback was not tested.
+  Repeating with the final output limits produced the same host reply
+  shapes and the same PCM format and frame count (87,527), with a nonzero
+  signal. The sample bytes differed: the action's `seed` applies to Reverb,
+  not Supertonic, so this is functional parity, not a bit-for-bit result.
 - [Native Linux and Windows packaging matrix](https://github.com/RemakeLive/plugins-example-tiktools/actions/runs/51235933927):
   both runners passed the install-and-run step for `textintel` and `tts`,
   including textintel's tampered-executable rejection. The Windows TTS test
