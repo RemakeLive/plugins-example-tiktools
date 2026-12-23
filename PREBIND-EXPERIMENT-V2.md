@@ -192,6 +192,11 @@ on the machine running a packaged plugin.
   including textintel's tampered-executable rejection. The Windows TTS test
   used the installed native companion bundle and model-free preview; it did
   not run a speech model or test playback.
+- The [final packaging matrix](https://github.com/RemakeLive/plugins-example-tiktools/actions/runs/51242119411)
+  passed the strengthened install tests on both platforms: the TTS preview
+  decoded as a 24 kHz WAV of 1,440,044 bytes, and editing its installed
+  `.so` or DLL prevented startup with `companion digest mismatch`. The
+  `.plugin` files are available as short-lived workflow artifacts.
 - `scripts/package-prebind-plugin.ts` now packages the verified executable,
   lock, and declared bundle files; it does not ship build-time bindings.
   This path requires a bundle-aware SDK and the experimental TikTools
