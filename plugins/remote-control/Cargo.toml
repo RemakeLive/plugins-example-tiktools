@@ -2,11 +2,24 @@
 name = "tiktools-remote-control-plugin"
 version = "1.0.0"
 edition = "2021"
+publish = false
+
+[package.metadata.prebind]
+
+[package.metadata.prebind-sdk]
+profile = "micro"
 
 [[bin]]
 name = "tiktools-remote-control-plugin"
 path = "src/main.rs"
 
 [dependencies]
-tiktools-plugin-sdk.workspace = true
+serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
+tiktools-plugin-sdk.workspace = true
+# Action input validation and parameter shaping moved into the project-owned
+# Prebind planner provider (providers/crates/remote-control-planner); this
+# plugin consumes it as a thin pinned client and never compiles it. Every
+# host_remote_execute call, the host method destinations and the final
+# answers stay here.
+prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }

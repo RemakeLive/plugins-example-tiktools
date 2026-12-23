@@ -2008,6 +2008,8 @@ dependencies = [
 name = "tiktools-remote-control-plugin"
 version = "1.0.0"
 dependencies = [
+ "prebind-lite",
+ "serde",
  "serde_json",
  "tiktools-plugin-sdk",
 ]

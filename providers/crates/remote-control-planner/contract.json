@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "protocol": 2,
+  "package_version": "1.0.0",
+  "name": "remote_control",
+  "version": 1,
+  "api": "RemoteControl",
+  "docs": [
+    " Wire contract for the remote-control planner provider: the exact input",
+    " to `cargo prebind export`, containing only the exports module. This",
+    " provider is pure planning — validated input shaping only. No host",
+    " channel, raw events, tokens or host method destinations ever cross this",
+    " surface; the typed action answers carry only shaped parameters."
+  ],
+  "types": [],
+  "methods": [
+    {
+      "name": "begin",
+      "docs": [
+        " Starts receiving one wire message of exactly `len` bytes."
+      ],
+      "params": [
+        {
+          "name": "len",
+          "docs": [],
+          "shape": {
+            "kind": "primitive",
+            "shape": "u64"
+          }
+        }
+      ],
+      "output": {
+        "kind": "primitive",
+        "shape": "unit"
+      }
+    },
+    {
+      "name": "push",
+      "docs": [
+        " Appends one bounded chunk to the in-flight message."
+      ],
+      "params": [
+        {
+          "name": "chunk",
+          "docs": [],
+          "shape": {
+            "kind": "primitive",
+            "shape": "bytes"
+          }
+        }
+      ],
+      "output": {
+        "kind": "primitive",
+        "shape": "unit"
+      }
+    },
+    {
+      "name": "execute",
+      "docs": [
+        " Dispatches the complete assembled message to the plugin exactly once",
+        " and stages the bounded reply. Returns the reply length in bytes."
+      ],
+      "params": [],
+      "output": {
+        "kind": "primitive",
+        "shape": "u64"
+      }
+    },
+    {
+      "name": "pull",
+      "docs": [
+        " Returns the next bounded chunk of the staged reply."
+      ],
+      "params": [],
+      "output": {
+        "kind": "primitive",
+        "shape": "bytes"
+      }
+    },
+    {
+      "name": "reset",
+      "docs": [
+        " Drops any in-flight message or unread reply without dispatching."
+      ],
+      "params": [],
+      "output": {
+        "kind": "primitive",
+        "shape": "unit"
+      }
+    }
+  ]
+}

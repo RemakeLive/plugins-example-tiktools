@@ -35,6 +35,14 @@ provider tests passed. A real installed package sent the exact protocol v2
 pause request to a local Unix-socket stub and returned the expected host
 reply. This verifies the boundary, not a build speedup or physical playback.
 
+Remote Control uses a pure parameter planner; the plugin adapter alone
+selects host methods and makes reverse calls. The planner refuses to start
+if it inherits either host-channel credential, and the adapter uses
+[Prebind's environment exclusions](https://github.com/RemakeLive/prebind/pull/2).
+On Linux, 20 planner tests passed. The installed package preserved reverse
+calls and results against a mock host, and rejected malformed input and
+disallowed operations without issuing host calls.
+
 For every migrated plugin, record build and test results and verify a
 relocated package on Linux and Windows. Compare the same feature set before
 and after; report provider builds separately from consumer builds. A
