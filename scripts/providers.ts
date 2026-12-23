@@ -11,7 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { createHash } from "node:crypto";
 import {
   BUNDLE_FILE,
@@ -210,6 +210,13 @@ if (command === "check-source") {
     console.log(`${p} ${inputHash(p)}`);
   }
 } else if (command === "build") {
+  // The build honors CARGO_TARGET_DIR, so staging must resolve the real
+  // target directory instead of assuming providers/target.
+  const metadata = Bun.spawnSync(["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"], { cwd: providersDir, stdout: "pipe", stderr: "inherit" });
+  if (!metadata.success) throw Error("failed to resolve provider Cargo target directory");
+  const targetDir: unknown = JSON.parse(metadata.stdout.toString()).target_directory;
+  if (typeof targetDir !== "string" || !isAbsolute(targetDir)) throw Error("Cargo metadata did not return an absolute provider target directory");
+  const releaseDir = join(targetDir, "release");
   for (const p of all) {
     console.log(`building ${p} (input hash ${inputHash(p)})`);
     // Builds are online by default: the first ORT build must download its
@@ -221,7 +228,7 @@ if (command === "check-source") {
   }
   // Stage binaries + pins into providers/dist/<name>/.
   for (const p of all) {
-    const exe = join(providersDir, "target", "release", exeName(p));
+    const exe = join(releaseDir, exeName(p));
     if (!existsSync(exe)) throw Error(`missing built binary ${exe}`);
     const dist = join(providersDir, "dist", p);
     mkdirSync(dist, { recursive: true });
@@ -248,9 +255,9 @@ if (command === "check-source") {
     // providers opt into shipping them.
     const companions: string[] = [];
     if (bundledProviders.has(p)) {
-      for (const entry of readdirSync(join(providersDir, "target", "release"))) {
+      for (const entry of readdirSync(releaseDir)) {
         if (COMPANION_PATTERN.test(entry)) {
-          copyCompanionMaterialized(join(providersDir, "target", "release", entry), join(dist, entry));
+          copyCompanionMaterialized(join(releaseDir, entry), join(dist, entry));
           companions.push(entry);
         }
       }

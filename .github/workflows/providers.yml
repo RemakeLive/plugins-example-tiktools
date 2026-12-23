@@ -196,7 +196,13 @@ jobs:
           cargo test --release -p tiktools-vad-plugin
           cargo test --release -p tiktools-audio-process-plugin
           cargo test --release --locked -p sonicboom-backend
-          (cd providers && cargo test --release)
+          # Headless Linux runners have no Vulkan driver: the tts gpu test
+          # registers the WebGPU EP, and Dawn's teardown segfaults the test
+          # binary on exit. TIKTOOLS_TTS_EP=cpu is the provider's escape
+          # hatch for driverless machines. Windows keeps the real GPU
+          # registration check, so the override is scoped to Linux only.
+          if [ "$RUNNER_OS" = Linux ]; then export TIKTOOLS_TTS_EP=cpu; fi
+          (cd providers && cargo test --release --locked)
       - name: Build packaged consumer binaries
         # Compile-time packaged mode pins the staged lock and disables every
         # development fallback, exactly what the packed archives rely on.
