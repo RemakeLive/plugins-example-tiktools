@@ -272,23 +272,29 @@ fn is_widget_name(name: &str) -> bool {
 }
 
 /// Resolves the widget asset root: an explicit `widgetsDir` setting wins;
-/// otherwise probe the executable directory for `widgets/` (hand-placed dev
-/// copy) and `dist/widgets/` (packaged layout — the plugin packager stages
-/// `dist/` beside the entry). Returns `None` when hosting is unavailable.
+/// otherwise probe the package root for `widgets/` (hand-placed dev copy)
+/// and `dist/widgets/` (packaged layout — the plugin packager stages
+/// `dist/` beside the entry). The root is the plugin package directory the
+/// loader exports as `TIKTOOLS_PLUGIN_DIRECTORY`; the fallback is the
+/// executable's own directory for standalone runs — under a pinned provider
+/// layout that directory is the managed artifact cache, never the plugin
+/// assets. Returns `None` when hosting is unavailable.
 pub(crate) fn widgets_root(config: &GatewayConfig) -> Option<PathBuf> {
     if let Some(dir) = config.widgets_dir.as_ref() {
         return dir.is_dir().then(|| dir.clone());
     }
-    let exe_dir = std::env::current_exe()
-        .ok()?
-        .parent()
-        .map(Path::to_path_buf)?;
-    [
-        exe_dir.join("widgets"),
-        exe_dir.join("dist").join("widgets"),
-    ]
-    .into_iter()
-    .find(|dir| dir.is_dir())
+    let root = std::env::var_os("TIKTOOLS_PLUGIN_DIRECTORY")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::current_exe()
+                .ok()?
+                .parent()
+                .map(Path::to_path_buf)
+        })?;
+    [root.join("widgets"), root.join("dist").join("widgets")]
+        .into_iter()
+        .find(|dir| dir.is_dir())
 }
 
 /// Decodes and validates the path after `/widgets/`, mapping bare widget

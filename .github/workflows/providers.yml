@@ -217,6 +217,11 @@ jobs:
             suffix=
           fi
           mkdir -p packed
+          # A tiny deterministic asset isolates the installed widget routing
+          # check from frontend builds; the release flow stages the real UI.
+          mkdir -p plugins/event-gateway/dist/widgets/overlay
+          printf '%s\n' '<!doctype html><title>Packaged Gateway widget</title>' \
+            > plugins/event-gateway/dist/widgets/overlay/index.html
           tiver=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("plugins/textintel/plugin.json","utf8")).version)')
           ttsver=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("plugins/tts/plugin.json","utf8")).version)')
           echo "textintel-$tiver-$ptarget.plugin" > packed/textintel-name.txt
@@ -280,6 +285,7 @@ jobs:
           "$smoke" "packed/$(cat packed/textintel-name.txt)" textintel
           "$smoke" "packed/$(cat packed/tts-name.txt)" tts
           "$smoke" "packed/$(cat packed/sonicboom-name.txt)" sonicboom
+          "$smoke" "packed/$(cat packed/event-gateway-name.txt)" event-gateway
       - name: Keep the verified plugin archives for manual host testing
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

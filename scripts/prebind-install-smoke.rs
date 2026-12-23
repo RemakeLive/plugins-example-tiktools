@@ -6,7 +6,7 @@
 //! four-byte little-endian length + JSON body — because the installer crate
 //! exposes no frame helpers; the shapes mirror the host exactly.
 //!
-//! Usage: prebind_install_smoke <archive-path> <textintel|tts|sonicboom>
+//! Usage: prebind_install_smoke <archive-path> <textintel|tts|sonicboom|event-gateway>
 //!
 //! Positive leg: real Installer prepare/commit with no hooks, spawn the
 //! installed entry with an empty PATH and no development checkout access,
@@ -655,6 +655,151 @@ fn main() {
             );
             println!("sonicboom clean shutdown ok ({status})");
             println!("SONICBOOM INSTALL SMOKE PASSED");
+        }
+        "event-gateway" => {
+            // The packaged widget regression proof: the archive must carry
+            // the staged dist/widgets tree beside the entry, and the pinned
+            // provider — whose own executable lives in the managed artifact
+            // cache — must resolve those assets through the exported plugin
+            // package directory, not beside its own binary.
+            let widget_html = install_dir.join("dist/widgets/overlay/index.html");
+            assert!(
+                widget_html.is_file(),
+                "packaged widget asset missing: {widget_html:?}"
+            );
+            let expected_html = std::fs::read(&widget_html).unwrap();
+            println!("event-gateway packaged widget asset present");
+
+            // Reserve then release an ephemeral loopback port; port 0 is
+            // rejected by the schema, so the release-then-bind race is
+            // accepted as in every loopback test harness.
+            let probe = std::net::TcpListener::bind("127.0.0.1:0").expect("probe bind");
+            let port = probe.local_addr().unwrap().port();
+            drop(probe);
+            let settings_dir = data_dir.join(id);
+            std::fs::create_dir_all(&settings_dir).unwrap();
+            std::fs::write(
+                settings_dir.join("settings.json"),
+                serde_json::json!({"port": port}).to_string(),
+            )
+            .unwrap();
+
+            let mut driver = spawn_plugin(
+                &entry,
+                &install_dir,
+                &data_dir,
+                &cwd,
+                &empty_bin,
+                id,
+                version,
+                None,
+            );
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(
+                driver.child.0.try_wait().unwrap().is_none(),
+                "event-gateway consumer exited during startup — initialize/provider spawn failed"
+            );
+            let response = call(
+                &mut driver,
+                "gw-event",
+                serde_json::json!({
+                    "type": "event",
+                    "event": {"topic": "live.disconnected", "data": {}},
+                }),
+            );
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "live.disconnected event failed: {response}"
+            );
+            println!("event-gateway live.disconnected event ok");
+
+            // Bounded loopback HTTP probe: one request per connection,
+            // response read to EOF with a hard byte cap.
+            fn http_get(port: u16, path: &str) -> (String, Vec<u8>) {
+                use std::io::{Read as _, Write as _};
+                let mut stream = std::net::TcpStream::connect(("127.0.0.1", port))
+                    .unwrap_or_else(|error| panic!("connect {path}: {error}"));
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                stream
+                    .write_all(
+                        format!(
+                            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+                        )
+                        .as_bytes(),
+                    )
+                    .unwrap();
+                let mut bytes = Vec::new();
+                let mut chunk = [0_u8; 8192];
+                loop {
+                    let read = stream
+                        .read(&mut chunk)
+                        .unwrap_or_else(|error| panic!("read {path}: {error}"));
+                    if read == 0 {
+                        break;
+                    }
+                    bytes.extend_from_slice(&chunk[..read]);
+                    assert!(bytes.len() <= 1024 * 1024, "unbounded response for {path}");
+                }
+                let text = String::from_utf8_lossy(&bytes);
+                let status = text.lines().next().unwrap_or("").to_owned();
+                let body = bytes
+                    .windows(4)
+                    .position(|window| window == b"\r\n\r\n")
+                    .map(|pos| bytes[pos + 4..].to_vec())
+                    .unwrap_or_default();
+                (status, body)
+            }
+
+            let (status, body) = http_get(port, "/health");
+            assert!(
+                status.contains("200"),
+                "/health must answer 200, got: {status}"
+            );
+            assert!(
+                String::from_utf8_lossy(&body).contains("\"ok\":true"),
+                "/health body must report ok: {}",
+                String::from_utf8_lossy(&body)
+            );
+            println!("event-gateway /health served on loopback");
+
+            let (status, body) = http_get(port, "/widgets/overlay/");
+            assert!(
+                status.contains("200"),
+                "/widgets/overlay/ must answer 200, got: {status}"
+            );
+            assert_eq!(
+                body, expected_html,
+                "served widget HTML must equal the installed packaged asset byte-exactly"
+            );
+            println!("event-gateway /widgets/overlay/ served the packaged asset byte-exactly");
+
+            // Clean shutdown: stdin EOF, bounded successful exit, then the
+            // loopback listener must be gone.
+            drop(driver.child.0.stdin.take());
+            let deadline = Instant::now() + Duration::from_secs(30);
+            let status = loop {
+                if let Some(status) = driver.child.0.try_wait().expect("try_wait") {
+                    break status;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "event-gateway plugin must exit within 30 s of stdin EOF"
+                );
+                std::thread::sleep(Duration::from_millis(200));
+            };
+            assert!(
+                status.success(),
+                "clean shutdown must exit successfully, got {status}"
+            );
+            assert!(
+                std::net::TcpStream::connect(("127.0.0.1", port)).is_err(),
+                "gateway listener must be closed after clean shutdown"
+            );
+            println!("event-gateway clean shutdown ok, listener closed ({status})");
+            println!("EVENT-GATEWAY INSTALL SMOKE PASSED");
         }
         other => panic!("unknown mode {other}"),
     }

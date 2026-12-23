@@ -30,6 +30,7 @@ import {
   readBoundedRegular,
   renderBundleManifest,
 } from "./lib/prebind-assets.ts";
+import { providerConsumers } from "./lib/provider-consumers.ts";
 
 const root = process.cwd();
 const providersDir = join(root, "providers");
@@ -278,21 +279,21 @@ if (command === "hash-inputs") {
   // Re-run cargo prebind add+install for every consumer plugin so the
   // gitignored .prebind/ staging regenerates on a clean checkout. install
   // only touches consumers whose provider is explicitly selected.
-  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"], ["plugins/audio-process", "audio-rodio", "audio"], ["plugins/vad", "vad-capture", "vad"], ["plugins/tts", "tts-engine", "tts"], ["plugins/sonicboom/backend", "sonicboom-engine", "sonicboom"], ["plugins/event-gateway", "event-gateway-engine", "event_gateway"], ["plugins/sonora", "sonora-engine", "sonora"], ["plugins/remote-control", "remote-control-planner", "remote_control"]];
-  for (const [plugin, provider, api] of consumers) {
+  for (const { plugin, crateDir, provider, module: api } of providerConsumers) {
     if (!all.includes(provider)) continue;
+    const manifest = join("plugins", plugin, crateDir ?? "", "Cargo.toml");
     const { exe, pin, bundlePin } = validateProvider(provider);
     const contract = join(providersDir, "crates", provider, "contract.json");
     // add refuses an already-configured target; re-pinning is a deliberate
     // remove+add so CI and clean checkouts converge on the fresh build.
-    Bun.spawnSync(["cargo", "prebind", "remove", api, "--manifest-path", join(plugin, "Cargo.toml")], { stderr: "inherit" });
-    run(["cargo", "prebind", "add", api, "--manifest-path", join(plugin, "Cargo.toml"),
+    Bun.spawnSync(["cargo", "prebind", "remove", api, "--manifest-path", manifest], { stderr: "inherit" });
+    run(["cargo", "prebind", "add", api, "--manifest-path", manifest,
       "--contract", contract, "--provider", exe, "--sha256", pin,
       ...(bundlePin ? ["--bundle-sha256", bundlePin] : [])]);
     // The bundle-aware installer stages the executable, the pinned manifest
     // and every declared companion itself; no pre-created directories or
     // permission repair happen here.
-    run(["cargo", "prebind", "install", "--manifest-path", join(plugin, "Cargo.toml")]);
+    run(["cargo", "prebind", "install", "--manifest-path", manifest]);
     console.log(`${api}: installed at pin ${pin}${bundlePin ? ` (bundle ${bundlePin})` : ""}`);
   }
 } else {
