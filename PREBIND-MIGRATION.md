@@ -25,10 +25,11 @@ tests and three existing observer integration tests passed. Its installed
 archive handled events and diagnostics and shut down cleanly with `.prebind/`
 beside the executable under `backend/dist/`.
 
-Event Gateway's adapter also resolves 34 dependencies. On Linux, 47
-provider tests passed. The installed archive answered a loopback health
-request, accepted a host event, and stopped listening when the plugin
-shut down. This smoke does not verify every WebSocket or OBS workflow.
+Event Gateway's adapter also resolves 34 dependencies. On Linux, 48
+provider tests passed after incorporating the latest Gateway changes. The
+installed archive answered a loopback health request, served its packaged
+widget byte for byte, accepted a host event, and stopped listening when the
+plugin shut down. This smoke does not verify every WebSocket or OBS workflow.
 
 Sonora's adapter resolves 34 dependencies, up from 32. On Linux, 29
 provider tests passed. A real installed package sent the exact protocol v2
@@ -48,6 +49,15 @@ the cached pins before reuse, and packages each Rust plugin with only its own
 runtime files. Declarative and TypeScript plugins still use the generic
 packager. The workflow's `dry_run` option uploads temporary `.plugin`
 archives without creating a release. Prebind releases remain toolchain-only.
+
+Existing Linux host releases that use the older extractor cannot install these
+plugins as-is: Prebind requires private directories to verify and launch the
+provider. The shared [runtime change](https://github.com/RemakeLive/tiktools-plugin-runtime/pull/5)
+creates private extraction directories without looking at plugin internals,
+and the shared [packer change](https://github.com/RemakeLive/tiktools-toolchain/pull/7)
+marks only declared auxiliary executables. A host distribution must pick up
+the compatible generic runtime before the migrated packages ship to users;
+there is no Prebind-specific code or configuration in the host.
 
 For every migrated plugin, record build and test results and verify a
 relocated package on Linux and Windows. Compare the same feature set before

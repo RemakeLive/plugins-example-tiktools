@@ -1,5 +1,9 @@
 # Prebind provider experiment v2 — project-owned providers
 
+This report records the initial five-plugin experiment and its measurements.
+For the current nine-plugin migration, release workflow, and rollout
+requirements, see [Plugin-owned Prebind migration](PREBIND-MIGRATION.md).
+
 **Status: five plugins migrated to repository-owned providers**: textintel,
 moderation, audio-process, vad and tts. The first four passed IPC tests on
 Linux and Windows in the original matrix. The packaging follow-up installed
