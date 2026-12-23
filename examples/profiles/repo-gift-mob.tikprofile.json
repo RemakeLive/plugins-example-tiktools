@@ -27,12 +27,17 @@
         "event": {
           "name": "Rosa",
           "enabled": true,
-          "trigger": "tiktok.gift",
+          "trigger": "live.gift",
           "filters": [
             {
               "path": "event.data.giftName",
               "operator": "eq",
               "value": "Rose"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
             }
           ],
           "cooldownMs": 10000,
@@ -64,12 +69,17 @@
         "event": {
           "name": "TikTok",
           "enabled": true,
-          "trigger": "tiktok.gift",
+          "trigger": "live.gift",
           "filters": [
             {
               "path": "event.data.giftName",
               "operator": "eq",
               "value": "TikTok"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
             }
           ],
           "cooldownMs": 10000,
@@ -101,12 +111,17 @@
         "event": {
           "name": "Finger Heart",
           "enabled": true,
-          "trigger": "tiktok.gift",
+          "trigger": "live.gift",
           "filters": [
             {
               "path": "event.data.giftName",
               "operator": "eq",
               "value": "Finger Heart"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
             }
           ],
           "cooldownMs": 10000,
@@ -138,12 +153,17 @@
         "event": {
           "name": "Hand Hearts",
           "enabled": true,
-          "trigger": "tiktok.gift",
+          "trigger": "live.gift",
           "filters": [
             {
               "path": "event.data.giftName",
               "operator": "eq",
               "value": "Hand Hearts"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
             }
           ],
           "cooldownMs": 10000,
@@ -175,12 +195,17 @@
         "event": {
           "name": "Perfume",
           "enabled": true,
-          "trigger": "tiktok.gift",
+          "trigger": "live.gift",
           "filters": [
             {
               "path": "event.data.giftName",
               "operator": "eq",
               "value": "Perfume"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
             }
           ],
           "cooldownMs": 10000,
@@ -212,12 +237,17 @@
         "event": {
           "name": "Doughnut",
           "enabled": true,
-          "trigger": "tiktok.gift",
+          "trigger": "live.gift",
           "filters": [
             {
               "path": "event.data.giftName",
               "operator": "eq",
               "value": "Doughnut"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
             }
           ],
           "cooldownMs": 15000,
@@ -249,12 +279,17 @@
         "event": {
           "name": "Heart Me",
           "enabled": true,
-          "trigger": "tiktok.gift",
+          "trigger": "live.gift",
           "filters": [
             {
               "path": "event.data.giftName",
               "operator": "eq",
               "value": "Heart Me"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
             }
           ],
           "cooldownMs": 15000,
@@ -286,12 +321,17 @@
         "event": {
           "name": "Galaxy",
           "enabled": true,
-          "trigger": "tiktok.gift",
+          "trigger": "live.gift",
           "filters": [
             {
               "path": "event.data.giftName",
               "operator": "eq",
               "value": "Galaxy"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
             }
           ],
           "cooldownMs": 15000,

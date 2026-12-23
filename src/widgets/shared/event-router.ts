@@ -64,7 +64,7 @@ export function routeLiveEvent(value: unknown): RoutedLiveEvent | null {
   // Plain joins stay unrouted: no widget renders them, and the subscribe
   // widget only wants member action 3.
   if (isJoinEvent(event)) {
-    if (event.data.action === SUBSCRIBE_MEMBER_ACTION) {
+    if (event.type !== 'live.join' && event.data.action === SUBSCRIBE_MEMBER_ACTION) {
       return { kind: 'subscribe', event };
     }
     return null;

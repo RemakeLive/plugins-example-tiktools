@@ -41,8 +41,19 @@
         "event": {
           "name": "Minecraft Rose",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Rose" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Rose"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 0,
           "cooldownScope": "global",
           "runMode": "all"
@@ -83,8 +94,19 @@
         "event": {
           "name": "Minecraft Galaxy",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Galaxy" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Galaxy"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 0,
           "cooldownScope": "global",
           "runMode": "all"
@@ -125,8 +147,19 @@
         "event": {
           "name": "Minecraft TNT",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "TNT" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "TNT"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 0,
           "cooldownScope": "global",
           "runMode": "all"
@@ -167,8 +200,19 @@
         "event": {
           "name": "Minecraft GG",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "GG" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "GG"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -209,8 +253,19 @@
         "event": {
           "name": "Minecraft Heart",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Heart" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Heart"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -251,8 +306,14 @@
         "event": {
           "name": "Minecraft follow",
           "enabled": true,
-          "trigger": "tiktok.follow",
-          "filters": [],
+          "trigger": "live.follow",
+          "filters": [
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 0,
           "cooldownScope": "global",
           "runMode": "all"

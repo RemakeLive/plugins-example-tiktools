@@ -470,12 +470,17 @@
       ],
       "event": {
         "name": "Chat TTS command",
-        "trigger": "tiktok.chat",
+        "trigger": "live.chat",
         "filters": [
           {
             "path": "event.data.comment",
             "operator": "starts-with",
             "value": "{{ params.command }}"
+          },
+          {
+            "path": "event.platform",
+            "operator": "eq",
+            "value": "org.remakelive.tiktok"
           }
         ]
       }
@@ -542,12 +547,17 @@
       ],
       "event": {
         "name": "Gift TTS",
-        "trigger": "tiktok.gift",
+        "trigger": "live.gift",
         "filters": [
           {
             "path": "event.data.giftName",
             "operator": "eq",
             "value": "{{ params.giftName }}"
+          },
+          {
+            "path": "event.platform",
+            "operator": "eq",
+            "value": "org.remakelive.tiktok"
           }
         ]
       }
