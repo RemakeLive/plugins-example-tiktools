@@ -8,9 +8,10 @@
 //!
 //! This plugin embeds the speech engine library in its own isolated process. It
 //! deliberately has no HTTP server, WebSocket transport, token flow, admin
-//! account, or server-side playback queue: synthesis produces a WAV inside
-//! the plugin data directory and playback is delegated to TikTools through
-//! an `audio-play` host intent.
+//! account, or server-side playback queue: synthesis writes a WAV inside the
+//! plugin data directory and this provider plays it through its embedded audio
+//! engine when the host polls. `tts.audio-stop` stops active players; it does
+//! not cancel pending inference.
 
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -537,7 +538,6 @@ impl LocalTtsPlugin {
                 match engine.synthesize(&request) {
                     Ok(output) => {
                         let generated_dir = data_dir.join("generated");
-                        prune_generated(&generated_dir);
                         match write_wav(&generated_dir, &output.wav) {
                             Ok(path) => {
                                 if let Ok(mut queue) = pending_logs.lock() {
@@ -653,6 +653,7 @@ impl LocalTtsPlugin {
         }
         let decoded = decoded
             .map_err(|error| PluginError::other(format!("audio preview failed: {error}")))?;
+        validate_preview_size(decoded.samples.len())?;
         let wav = audioio::encode_wav_pcm16(&decoded.samples, decoded.sample_rate);
         Ok(ActionResult::summary("Preview rendered").result(json!({
             "wavBase64": base64_encode(&wav),
@@ -1969,11 +1970,22 @@ fn base64_encode(bytes: &[u8]) -> String {
 }
 
 fn write_wav(generated_dir: &Path, bytes: &[u8]) -> PluginResult<PathBuf> {
+    let size = bytes.len() as u64;
+    if size == 0 || size > GENERATED_MAX_BYTES {
+        return Err(PluginError::invalid_request(
+            "generated audio exceeds the file size limit",
+        ));
+    }
+    prune_generated(generated_dir, GENERATED_MAX_BYTES - size)?;
     let id = uuid::Uuid::new_v4().simple().to_string();
     let path = generated_dir.join(format!("{id}.wav"));
     let temporary = generated_dir.join(format!("{id}.wav.tmp"));
-    fs::write(&temporary, bytes)
-        .map_err(|error| PluginError::other(format!("could not write generated audio: {error}")))?;
+    if let Err(error) = fs::write(&temporary, bytes) {
+        let _ = fs::remove_file(&temporary);
+        return Err(PluginError::other(format!(
+            "could not write generated audio: {error}"
+        )));
+    }
     fs::rename(&temporary, &path).map_err(|error| {
         let _ = fs::remove_file(&temporary);
         PluginError::other(format!("could not finalize generated audio: {error}"))
@@ -1981,15 +1993,23 @@ fn write_wav(generated_dir: &Path, bytes: &[u8]) -> PluginResult<PathBuf> {
     Ok(path)
 }
 
-fn prune_generated(generated_dir: &Path) {
-    let Ok(entries) = fs::read_dir(generated_dir) else {
-        return;
-    };
+fn prune_generated(generated_dir: &Path, retained_budget: u64) -> PluginResult<()> {
+    let entries = fs::read_dir(generated_dir).map_err(|error| {
+        PluginError::other(format!("could not scan the generated audio cache: {error}"))
+    })?;
     let now = SystemTime::now();
     let mut files = Vec::new();
     let mut total_bytes = 0_u64;
     for entry in entries.flatten() {
         let path = entry.path();
+        // Only regular files participate in the budget; symlinks, directories
+        // and anything else are ignored before any accounting.
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if !file_type.is_file() {
+            continue;
+        }
         if path.extension().and_then(|value| value.to_str()) == Some("tmp") {
             let stale = entry
                 .metadata()
@@ -2010,25 +2030,48 @@ fn prune_generated(generated_dir: &Path) {
             continue;
         };
         let modified = metadata.modified().unwrap_or(now);
-        if now.duration_since(modified).unwrap_or_default() > GENERATED_MAX_AGE {
-            let _ = fs::remove_file(&path);
+        if now.duration_since(modified).unwrap_or_default() > GENERATED_MAX_AGE
+            && fs::remove_file(&path).is_ok()
+        {
             continue;
         }
-        total_bytes += metadata.len();
+        // Fresh files, and stale files whose removal failed, all count
+        // against the retained budget.
+        total_bytes = total_bytes.saturating_add(metadata.len());
         files.push((path, modified, metadata.len()));
     }
-    if total_bytes <= GENERATED_MAX_BYTES {
-        return;
+    if total_bytes <= retained_budget {
+        return Ok(());
     }
     files.sort_by_key(|(_, modified, _)| *modified);
     for (path, _, bytes) in files {
-        if total_bytes <= GENERATED_MAX_BYTES {
+        if total_bytes <= retained_budget {
             break;
         }
         if fs::remove_file(path).is_ok() {
             total_bytes = total_bytes.saturating_sub(bytes);
         }
     }
+    if total_bytes > retained_budget {
+        return Err(PluginError::other(
+            "could not free space for generated audio",
+        ));
+    }
+    Ok(())
+}
+
+/// PCM16 WAV bytes for a preview are base64-encoded into one reply that must
+/// fit the exchange ceiling; the 4 KiB slack leaves room for the framing and
+/// the JSON metadata around the payload.
+const MAX_PREVIEW_WAV_BYTES: usize = ((wire::MAX_EXCHANGE_BYTES - 4096) / 4) * 3;
+
+fn validate_preview_size(samples: usize) -> PluginResult<()> {
+    if samples.saturating_mul(2).saturating_add(44) > MAX_PREVIEW_WAV_BYTES {
+        return Err(PluginError::invalid_request(
+            "audio preview is too large; select a shorter duration",
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -2059,6 +2102,70 @@ mod tests {
             .flatten()
             .all(|entry| entry.path().extension().is_none_or(|value| value != "tmp")));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn write_wav_evicts_the_oldest_file_to_fit_the_budget() {
+        let root = std::env::temp_dir().join(format!("tts-test-{}", uuid::Uuid::new_v4().simple()));
+        fs::create_dir_all(&root).unwrap();
+        // A sparse file exactly at the cache cap: writing anything new must
+        // evict it before the new bytes are written.
+        let old = root.join("old.wav");
+        fs::File::create(&old)
+            .unwrap()
+            .set_len(GENERATED_MAX_BYTES)
+            .unwrap();
+        let path = write_wav(&root, b"RIFFtiny").unwrap();
+        assert!(!old.exists(), "over-budget old file must be evicted");
+        assert_eq!(fs::read(&path).unwrap(), b"RIFFtiny");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn write_wav_rejects_empty_audio_without_creating_a_file() {
+        let root = std::env::temp_dir().join(format!("tts-test-{}", uuid::Uuid::new_v4().simple()));
+        fs::create_dir_all(&root).unwrap();
+        let error = write_wav(&root, b"").unwrap_err();
+        assert!(error.to_string().contains("file size limit"), "{error}");
+        assert!(fs::read_dir(&root).unwrap().next().is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn prune_generated_counts_only_regular_wav_files() {
+        let root = std::env::temp_dir().join(format!("tts-test-{}", uuid::Uuid::new_v4().simple()));
+        fs::create_dir_all(&root).unwrap();
+        let keeper = root.join("keeper.wav");
+        fs::write(&keeper, b"RIFFkeeper").unwrap();
+        // A directory with a .wav name and a non-wav file must never enter
+        // the accounting at all.
+        fs::create_dir_all(root.join("subdir.wav")).unwrap();
+        fs::write(root.join("notes.txt"), b"not audio").unwrap();
+        // On Unix, counting the linked file would force eviction even though
+        // the only regular WAV is well within the budget.
+        #[cfg(unix)]
+        {
+            let large = root.join("large.bin");
+            fs::File::create(&large)
+                .unwrap()
+                .set_len(1024 * 1024)
+                .unwrap();
+            std::os::unix::fs::symlink(&large, root.join("linked.wav")).unwrap();
+        }
+        prune_generated(&root, 64).unwrap();
+        assert!(keeper.is_file(), "tiny regular WAV must be retained");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn validate_preview_size_accepts_the_cap_and_rejects_over_and_overflow() {
+        let cap_samples = (MAX_PREVIEW_WAV_BYTES - 44) / 2;
+        validate_preview_size(cap_samples).unwrap();
+        validate_preview_size(0).unwrap();
+        let error = validate_preview_size(cap_samples + 1).unwrap_err();
+        assert!(error.to_string().contains("too large"), "{error}");
+        let error = validate_preview_size(usize::MAX).unwrap_err();
+        assert!(error.to_string().contains("too large"), "{error}");
     }
 
     #[test]

@@ -10,9 +10,10 @@
 //! reference management live in the pinned `tts-engine` provider binary,
 //! consumed over bounded chunked IPC through the generated Prebind client.
 //! It deliberately has no HTTP server, WebSocket transport, token flow, admin
-//! account, or server-side playback queue: synthesis produces a WAV inside
-//! the plugin data directory and playback is delegated to TikTools through
-//! an `audio-play` host intent.
+//! account, or server-side playback queue: synthesis writes a WAV inside the
+//! plugin data directory and the provider plays it through its embedded audio
+//! engine when the host polls. `tts.audio-stop` stops active players; it does
+//! not cancel pending inference.
 //!
 //! Transport contract: one JSON request in, one JSON reply out, framed by the
 //! chunked exchange in 64 KiB slices with a 16 MiB ceiling per message.

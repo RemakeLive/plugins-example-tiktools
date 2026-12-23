@@ -18,10 +18,11 @@ controls and the doctor report. Everything it does is also available through
 CLI actions, so agents can script the same flows end-to-end.
 
 The first `prepare` action downloads the verified Supertonic model into the
-plugin data directory. `speak` synthesizes a WAV there and returns an
-`audio-play` host intent. The package also provides `audio.play` itself, so a
-single installation can play speech locally without installing a separate audio
-provider; if another provider is installed, TikTools may route playback to it.
+plugin data directory. `speak` writes the synthesized WAV there, and the
+provider plays it through its embedded audio engine when the host polls, so a
+single installation can play speech locally without installing a separate
+audio provider. `tts.audio-stop` stops active players; it does not cancel
+pending inference.
 
 ## CLI flow
 
