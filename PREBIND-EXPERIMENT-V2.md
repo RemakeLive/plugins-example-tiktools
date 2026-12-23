@@ -337,6 +337,13 @@ SDK, a TikTools toolchain that uses the new packer, and native packaged
 acceptance tests. The earlier Windows run `51186225167` tested IPC, not
 installation of these `.plugin` archives.
 
+The [rc.4 draft build](https://github.com/RemakeLive/prebind/actions/runs/51235996000)
+provides the bundle-aware toolchain. Both SDK archives passed checksum and
+GitHub provenance verification. The downloaded Linux CLI independently
+passed `sdk verify`, `add --bundle-sha256`, `install`, and `doctor` with the
+real TTS provider in a clean Micro project. The draft contains no providers,
+catalogs, or downloaded models.
+
 ## Open items (not done in this pass)
 
 - Additional TTS coverage: Reverb, ASR, and physical-device playback.

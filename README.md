@@ -150,7 +150,7 @@ Plugin-specific instructions live in each package's README.
 The `providers/` tree builds the project-owned Prebind providers the
 process plugins pin (`bun scripts/providers.ts <build|pins|verify|install>
 [provider...]`). Providers with companion shared libraries (currently
-`moderation-d1`, which ships the WebGPU runtime next to the binary) are
+`moderation-d1` and `tts-engine`, which ship the WebGPU runtime) are
 staged as verified bundles: `build` writes the canonical `provider.bundle`
 manifest plus `bundle-sha256.txt` into `providers/dist/<name>/`, and
 `install` passes `--bundle-sha256` to `cargo prebind add` so
@@ -163,17 +163,28 @@ PATH` packs one installed plugin into a `.plugin` archive, digest-checking
 every shipped provider byte against `.prebind/prebind.lock` and the
 canonical companion manifest before invoking the packer.
 
-Both flows currently require local builds of the bundle-aware Prebind CLI
-and the runtime-file-executable packer: neither is part of the published
-rc.3 toolchain yet, and the vendored SDK here still tracks the published
-release. Do not run them against rc.3 artifacts.
+Both flows require the bundle-aware Prebind CLI/SDK and a TikTools packer
+that supports `--runtime-executable`. Prebind `v0.1.0-rc.4` has prebuilt
+toolchains for Linux and Windows in a draft release. The tracked SDK here
+is still rc.3, which cannot install bundles.
 
 ### Using the experimental pinned toolchain without touching the vendor tree
 
-The tracked `vendor/prebind-sdk` remains the blessed published rc.3 state —
-verify it first (`bun scripts/vendor-sdk.ts verify`) and never edit it for
-the experiment. The experimental SDK is overlaid per checkout exactly the
-way the providers workflow does it:
+Verify the tracked rc.3 baseline first (`bun scripts/vendor-sdk.ts verify`).
+Use a disposable checkout for the experimental overlay; do not commit it.
+If you have access to the rc.4 draft, download the target archive, merged
+`prebind-release.json`, and `SHA256SUMS.txt`. Check the archive and metadata
+against the checksums, then run the extracted `sdk/bin/cargo-prebind` (with
+`.exe` on Windows):
+
+```bash
+sdk/bin/cargo-prebind sdk verify sdk "$pin"
+```
+
+Here `$pin` is `targets[<Rust target>].sdk_index_sha256` from the release
+metadata. Put the verified CLI on `PATH` and overlay only `sdk/crates` into
+`vendor/prebind-sdk/crates` in the disposable checkout. If the draft is not
+accessible, build the same source revision as the providers workflow:
 
 ```bash
 # 1. Check out the exact pinned Prebind commit and build the CLI.
