@@ -145,6 +145,29 @@ Run host commands such as `bun scripts/task.ts prepare-plugins` in TikTools;
 this repository has its own `package.json` commands and no `scripts/task.ts`.
 Plugin-specific instructions live in each package's README.
 
+## Prebind providers (experimental)
+
+The `providers/` tree builds the project-owned Prebind providers the
+process plugins pin (`bun scripts/providers.ts <build|pins|verify|install>
+[provider...]`). Providers with companion shared libraries (currently
+`moderation-d1`, which ships the WebGPU runtime next to the binary) are
+staged as verified bundles: `build` writes the canonical `provider.bundle`
+manifest plus `bundle-sha256.txt` into `providers/dist/<name>/`, and
+`install` passes `--bundle-sha256` to `cargo prebind add` so
+`cargo prebind install` stages and pin-verifies the executable, the
+manifest and every declared companion itself.
+
+`bun scripts/package-prebind-plugin.ts --plugin-dir DIR --entry EXE
+--target PLUGIN_TARGET --rust-target RUST_TARGET --output FILE --packer
+PATH` packs one installed plugin into a `.plugin` archive, digest-checking
+every shipped provider byte against `.prebind/prebind.lock` and the
+canonical companion manifest before invoking the packer.
+
+Both flows currently require local builds of the bundle-aware Prebind CLI
+and the runtime-file-executable packer: neither is part of the published
+rc.3 toolchain yet, and the vendored SDK here still tracks the published
+release. Do not run them against rc.3 artifacts.
+
 ## Releases
 
 The **Release plugins** workflow (`.github/workflows/release.yml`) is manual:
