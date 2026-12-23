@@ -35,17 +35,30 @@ use prebind_modules::vad::VadClient;
 static CLIENT: Mutex<Option<VadClient>> = Mutex::new(None);
 
 fn with_client<R>(call: impl FnOnce(&mut VadClient) -> prebind::Result<R>) -> PluginResult<R> {
-    let mut guard = CLIENT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = CLIENT
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     if guard.is_none() {
         *guard = Some(
-            prebind_modules::vad::connect_with_timeout(Duration::from_secs(20))
-                .map_err(|error| {
-                    PluginError::other(format!("could not start the vad provider: {error}"))
-                })?,
+            prebind_modules::vad::connect_with_timeout(Duration::from_secs(20)).map_err(
+                |error| PluginError::other(format!("could not start the vad provider: {error}")),
+            )?,
         );
     }
-    call(guard.as_mut().expect("session installed above"))
-        .map_err(|error| PluginError::other(error.to_string()))
+    // Pinned Micro reports provider method errors as `ErrorKind::Other` over
+    // a still-open transport; transport/protocol errors carry any other kind
+    // and poison the channel, so the dead session is dropped. The microphone
+    // is never restarted automatically after a crash: a new status/poll
+    // session simply reads idle provider state, and only the next explicit
+    // start action reacquires the capture.
+    let result = call(guard.as_mut().expect("session installed above"));
+    if result
+        .as_ref()
+        .is_err_and(|error| error.kind() != std::io::ErrorKind::Other)
+    {
+        *guard = None;
+    }
+    result.map_err(|error| PluginError::other(error.to_string()))
 }
 
 #[derive(Default)]
@@ -97,7 +110,10 @@ impl VadPlugin {
         let status_json = with_client(|client| client.status())?;
         let status: Value = serde_json::from_str(&status_json)
             .map_err(|error| PluginError::other(format!("invalid status payload: {error}")))?;
-        let running = status.get("running").and_then(Value::as_bool).unwrap_or(false);
+        let running = status
+            .get("running")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         Ok(ActionResult::summary(if running {
             "VAD is running"
         } else {
