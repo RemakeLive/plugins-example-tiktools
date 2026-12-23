@@ -46,6 +46,7 @@ All numbers measured in this pass unless marked v1; load recorded per run.
 | audio-process | 93 → **40** | 57 s → **37 s** (load 10+) | 1 s → 1 s | no tests existed; none added |
 | vad | 93 → **41** | 44 s → **40 s** (load 10+) | 0–1 s → 1 s | 1 plugin (manifest) green, 8 DSP green in provider |
 | textintel | 57 → 41 | 129 s → (see handoff-B notes) | ~1 s | 25+4 green through IPC |
+| tts | Heavy engine and decoder deps moved into provider; comparable counts not collected | 255 s in v1; not remeasured under comparable conditions | 144 s in v1; not remeasured under comparable conditions | 97 provider tests, installed preview and real Supertonic CPU synthesis on Linux |
 
 **The headline: the 112 s no-change rebuild of the moderation plugin —
 caused by ort-sys fingerprint instability plus the LTO relink — drops to
@@ -227,16 +228,16 @@ Facts established:
 ## CI as implemented
 
 `.github/workflows/providers.yml` (matrix ubuntu-24.04 + windows-latest):
-installs Rust 1.100.1, builds the pinned `cargo-prebind` CLI from the
-public rc.3 tag (the draft release assets are unreachable cross-repo with
-GITHUB_TOKEN; production would use the setup-prebind action against the
-published release), verifies the vendored SDK against the rc.3 index pin,
-builds all providers cached keyed by input hash, runs the reproducibility
-check for textintel, installs providers into the consumer plugins, verifies
-pins, and runs every consumer plugin test suite plus the provider test
-suites through IPC. Never a release; artifacts retained 3 days.
+verifies the tracked rc.3 SDK, then builds the bundle-aware Prebind CLI
+from an exact revision and overlays its verified SDK for that checkout.
+It validates cached provider pins before reusing an exact cache hit,
+installs providers into the consumer plugins, and runs consumer and provider
+tests. It builds the packer and installer from exact TikTools revisions,
+then packs, installs, and drives `textintel` and `tts` outside the checkout
+with an empty tools `PATH`. Providers and `.plugin` packages from this
+workflow are temporary CI artifacts, not release assets.
 
-Windows run evidence (run 51186225167, matrix green: ubuntu 8m35s,
+Original Windows IPC evidence (run 51186225167, matrix green: ubuntu 8m35s,
 windows 16m6s): the vendored SDK verifies verbatim against the rc.3 pin on
 both platforms; all four providers build, install and pin-verify; the
 consumer plugin suites pass through IPC on Windows exactly as on Linux
