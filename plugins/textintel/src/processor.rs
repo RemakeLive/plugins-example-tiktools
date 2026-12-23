@@ -10,7 +10,7 @@ use std::{
 };
 
 use serde_json::{json, Map, Value};
-use tiktools_plugin_sdk::{PluginError, PluginResult, TextView};
+use tiktools_plugin_sdk::{PluginResult, TextView};
 
 use crate::{
     cache::BoundedCache,

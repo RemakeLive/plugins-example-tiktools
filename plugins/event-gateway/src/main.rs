@@ -22,6 +22,9 @@ use tiktools_plugin_sdk::prelude::*;
 use tiktools_plugin_sdk::run_process_plugin_with;
 
 #[path = "../.prebind/modules.rs"]
+// Generated bindings expose the full typed client surface; this
+// consumer uses only a subset, and generated code is not edited.
+#[allow(dead_code)]
 mod prebind_modules;
 #[path = "../../../crates/tiktools-provider-wire.rs"]
 mod wire;

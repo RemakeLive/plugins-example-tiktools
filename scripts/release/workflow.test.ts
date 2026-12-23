@@ -6,6 +6,7 @@ type Step = {
   name?: string;
   run?: string;
   uses?: string;
+  shell?: string;
   if?: string;
   with?: Record<string, string>;
   'working-directory'?: string;
@@ -80,7 +81,8 @@ describe('release workflow', () => {
     expect(save?.if).toContain("steps.provider-build.outputs.fresh == '1'");
 
     const verifyOrBuild = buildSteps.find((step) => step.name === 'Verify or build the selected providers');
-    expect(verifyOrBuild?.run).toContain('read -ra selected <<< "$PROVIDER_NAMES"');
+    expect(verifyOrBuild?.shell).toBe('pwsh');
+    expect(verifyOrBuild?.run).toContain('bun scripts/providers.ts verify @selected');
     expect(verifyOrBuild?.run).toContain('bun scripts/providers.ts build');
     expect(verifyOrBuild?.run).toContain('cargo fetch --locked --manifest-path providers/Cargo.toml');
   });

@@ -32,6 +32,9 @@ use tiktools_plugin_sdk::{host_remote_execute, run_process_plugin};
 #[path = "../../../crates/tiktools-remote-plan.rs"]
 mod plan;
 #[path = "../.prebind/modules.rs"]
+// Generated bindings expose the full typed client surface; this
+// consumer uses only a subset, and generated code is not edited.
+#[allow(dead_code)]
 mod prebind_modules;
 #[path = "../../../crates/tiktools-provider-wire.rs"]
 mod wire;

@@ -6,7 +6,7 @@
 //! four-byte little-endian length + JSON body — because the installer crate
 //! exposes no frame helpers; the shapes mirror the host exactly.
 //!
-//! Usage: prebind_install_smoke <archive-path> <textintel|tts|sonicboom|event-gateway>
+//! Usage: prebind_install_smoke <archive-path> <textintel|tts|sonicboom|event-gateway|sonora|remote-control>
 //!
 //! Positive leg: real Installer prepare/commit with no hooks, spawn the
 //! installed entry with an empty PATH and no development checkout access,
@@ -14,14 +14,15 @@
 //! discovered from the installed `.prebind/prebind.lock`, respawn, and
 //! assert the explicit pin/digest failure surfaces instead of execution.
 
-use std::io::{Read, Write};
+use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
-use tiktools_plugin_api::HostCompat;
+use tiktools_plugin_api::{read_frame, write_frame, FrameError, HostCompat};
 use tiktools_plugin_installer::{
     CommitOptions, Consent, Installer, InstallerConfig, NoopHooks, NoopReporter, PackageOrigin,
     SignaturePolicy,
@@ -60,6 +61,7 @@ fn spawn_plugin(
     id: &str,
     version: &str,
     stderr_file: Option<&Path>,
+    extra_env: &[(&str, &str)],
 ) -> Driver {
     std::fs::create_dir_all(cwd).unwrap();
     std::fs::create_dir_all(data_dir).unwrap();
@@ -77,6 +79,7 @@ fn spawn_plugin(
         .env("TIKTOOLS_PLUGIN_VERSION", version)
         .env("TIKTOOLS_PLUGIN_DATA_DIR", data_dir)
         .env("TIKTOOLS_PLUGIN_DIRECTORY", install_dir)
+        .envs(extra_env.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(stderr);
@@ -113,7 +116,7 @@ fn spawn_plugin(
     }
 }
 
-fn call(driver: &mut Driver, id: &str, payload: serde_json::Value) -> serde_json::Value {
+fn send_call(driver: &mut Driver, id: &str, payload: serde_json::Value) {
     let request = serde_json::json!({
         "protocolVersion": 1,
         "id": id,
@@ -130,6 +133,9 @@ fn call(driver: &mut Driver, id: &str, payload: serde_json::Value) -> serde_json
         .write_all(&bytes)
         .unwrap();
     driver.child.0.stdin.as_mut().unwrap().flush().unwrap();
+}
+
+fn response(driver: &Driver, id: &str) -> serde_json::Value {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
@@ -146,6 +152,33 @@ fn call(driver: &mut Driver, id: &str, payload: serde_json::Value) -> serde_json
             }
         }
     }
+}
+
+fn call(driver: &mut Driver, id: &str, payload: serde_json::Value) -> serde_json::Value {
+    send_call(driver, id, payload);
+    response(driver, id)
+}
+
+/// Clean host-protocol shutdown: stdin EOF, then the process must exit
+/// successfully within a bounded window.
+fn exit_after_eof(driver: &mut Driver) {
+    drop(driver.child.0.stdin.take());
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let status = loop {
+        if let Some(status) = driver.child.0.try_wait().expect("try_wait") {
+            break status;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "plugin must exit within 30 s of stdin EOF"
+        );
+        std::thread::sleep(Duration::from_millis(200));
+    };
+    assert!(
+        status.success(),
+        "clean shutdown must exit successfully, got {status}"
+    );
+    println!("clean shutdown ok ({status})");
 }
 
 fn action_call(type_id: &str, config: serde_json::Value) -> serde_json::Value {
@@ -278,11 +311,18 @@ fn main() {
     let root = root.path();
     let empty_bin = root.join("empty-bin");
 
+    // Remote-control declares a real minimum host feature level; every
+    // other fixture accepts the synthetic 0.4.0 compatibility floor.
+    let host = if mode == "remote-control" {
+        semver::Version::new(4, 2, 3)
+    } else {
+        semver::Version::new(0, 4, 0)
+    };
     let installer = Installer::new(
         InstallerConfig {
             plugins_dir: root.join("plugins"),
             store_dir: root.join("store"),
-            host: HostCompat::new(semver::Version::new(0, 4, 0)),
+            host: HostCompat::new(host),
             retain_versions: 2,
             provider_endpoints: None,
         },
@@ -333,6 +373,7 @@ fn main() {
                 id,
                 version,
                 None,
+                &[],
             );
             let (status, message) = wait_ready_or_failed(&mut driver);
             assert_eq!(
@@ -384,6 +425,7 @@ fn main() {
                 id,
                 version,
                 None,
+                &[],
             );
             let (status, message) = wait_ready_or_failed(&mut driver);
             assert_eq!(
@@ -412,6 +454,7 @@ fn main() {
                 id,
                 version,
                 None,
+                &[],
             );
             std::thread::sleep(Duration::from_millis(500));
             assert!(
@@ -537,6 +580,7 @@ fn main() {
                 id,
                 version,
                 Some(&stderr_path),
+                &[],
             );
             let deadline = Instant::now() + Duration::from_secs(30);
             let status = loop {
@@ -583,6 +627,7 @@ fn main() {
                 id,
                 version,
                 None,
+                &[],
             );
             std::thread::sleep(Duration::from_millis(500));
             assert!(
@@ -637,23 +682,7 @@ fn main() {
             // Clean shutdown: the host protocol ends on stdin EOF, the thin
             // adapter forwards Shutdown into the provider session and the
             // worker joins — the process must exit successfully, bounded.
-            drop(driver.child.0.stdin.take());
-            let deadline = Instant::now() + Duration::from_secs(30);
-            let status = loop {
-                if let Some(status) = driver.child.0.try_wait().expect("try_wait") {
-                    break status;
-                }
-                assert!(
-                    Instant::now() < deadline,
-                    "sonicboom plugin must exit within 30 s of stdin EOF"
-                );
-                std::thread::sleep(Duration::from_millis(200));
-            };
-            assert!(
-                status.success(),
-                "clean shutdown must exit successfully, got {status}"
-            );
-            println!("sonicboom clean shutdown ok ({status})");
+            exit_after_eof(&mut driver);
             println!("SONICBOOM INSTALL SMOKE PASSED");
         }
         "event-gateway" => {
@@ -693,6 +722,7 @@ fn main() {
                 id,
                 version,
                 None,
+                &[],
             );
             std::thread::sleep(Duration::from_millis(500));
             assert!(
@@ -778,28 +808,377 @@ fn main() {
 
             // Clean shutdown: stdin EOF, bounded successful exit, then the
             // loopback listener must be gone.
-            drop(driver.child.0.stdin.take());
-            let deadline = Instant::now() + Duration::from_secs(30);
-            let status = loop {
-                if let Some(status) = driver.child.0.try_wait().expect("try_wait") {
-                    break status;
-                }
-                assert!(
-                    Instant::now() < deadline,
-                    "event-gateway plugin must exit within 30 s of stdin EOF"
-                );
-                std::thread::sleep(Duration::from_millis(200));
-            };
-            assert!(
-                status.success(),
-                "clean shutdown must exit successfully, got {status}"
-            );
+            exit_after_eof(&mut driver);
             assert!(
                 std::net::TcpStream::connect(("127.0.0.1", port)).is_err(),
                 "gateway listener must be closed after clean shutdown"
             );
-            println!("event-gateway clean shutdown ok, listener closed ({status})");
+            println!("event-gateway listener closed after clean shutdown");
             println!("EVENT-GATEWAY INSTALL SMOKE PASSED");
+        }
+        "sonora" => {
+            // Isolated settings: only socketPath, pointing at the stub. The
+            // real service exchange only exists on Unix here — Windows uses
+            // a named pipe end inside the actual Sonora application, which
+            // cannot be substituted by this harness, so the Windows leg
+            // below exercises the installed preload/session and typed error
+            // surface without claiming named-pipe service parity.
+            #[cfg(unix)]
+            let stub_lines = {
+                use std::io::BufRead as _;
+                let socket = root.join("sonora-stub.sock");
+                let settings_dir = data_dir.join(id);
+                std::fs::create_dir_all(&settings_dir).unwrap();
+                std::fs::write(
+                    settings_dir.join("settings.json"),
+                    serde_json::json!({"socketPath": socket.to_string_lossy()}).to_string(),
+                )
+                .unwrap();
+                let listener =
+                    std::os::unix::net::UnixListener::bind(&socket).expect("bind sonora stub");
+                listener.set_nonblocking(true).unwrap();
+                let (tx, rx) = mpsc::channel();
+                std::thread::spawn(move || {
+                    let deadline = Instant::now() + Duration::from_secs(30);
+                    let stream = loop {
+                        match listener.accept() {
+                            Ok((stream, _)) => break stream,
+                            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                                if Instant::now() >= deadline {
+                                    return;
+                                }
+                                std::thread::sleep(Duration::from_millis(50));
+                            }
+                            Err(_) => return,
+                        }
+                    };
+                    if stream
+                        .set_read_timeout(Some(Duration::from_secs(10)))
+                        .is_err()
+                    {
+                        return;
+                    }
+                    let mut line = String::new();
+                    let read = {
+                        let mut reader = BufReader::new((&stream).take(64 * 1024));
+                        reader.read_line(&mut line)
+                    };
+                    if read.is_err() {
+                        return;
+                    }
+                    if tx.send(line).is_err() {
+                        return;
+                    }
+                    let mut writer = &stream;
+                    if writer.write_all(b"{\"v\":2,\"body\":\"done\"}\n").is_err() {
+                        return;
+                    }
+                    if writer.flush().is_err() {
+                        return;
+                    }
+                });
+                rx
+            };
+
+            let mut driver = spawn_plugin(
+                &entry,
+                &install_dir,
+                &data_dir,
+                &cwd,
+                &empty_bin,
+                id,
+                version,
+                None,
+                &[],
+            );
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(
+                driver.child.0.try_wait().unwrap().is_none(),
+                "sonora consumer exited during startup — initialize/provider spawn failed"
+            );
+
+            #[cfg(unix)]
+            {
+                let response = call(
+                    &mut driver,
+                    "so-pause",
+                    action_call("sonora.pause", serde_json::json!({})),
+                );
+                assert_eq!(
+                    response.get("ok").and_then(|v| v.as_bool()),
+                    Some(true),
+                    "sonora.pause failed: {response}"
+                );
+                let line = stub_lines
+                    .recv_timeout(Duration::from_secs(30))
+                    .expect("timed out waiting for the stub exchange");
+                assert_eq!(
+                    line, "{\"v\":2,\"body\":{\"playback\":\"pause\"}}\n",
+                    "stub must receive the exact protocol v2 pause line"
+                );
+                println!(
+                    "sonora.pause ok through the unix stub with exact protocol v2 frame: {}",
+                    response
+                        .pointer("/result/summary")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("(no summary)")
+                );
+            }
+
+            // Typed errors round-trip through the installed preload/session
+            // before any service connection: search-play with an empty config
+            // fails validation in the provider with this exact diagnostic.
+            let response = call(
+                &mut driver,
+                "so-bad",
+                action_call("sonora.search-play", serde_json::json!({})),
+            );
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(false),
+                "malformed search-play must fail"
+            );
+            let error = response.get("error").and_then(|v| v.as_str()).unwrap_or("");
+            assert_eq!(
+                error, "invalid request: text must be a string",
+                "typed error must round-trip exactly"
+            );
+            println!("sonora typed error ok: {error}");
+
+            exit_after_eof(&mut driver);
+            println!("SONORA INSTALL SMOKE PASSED");
+        }
+        "remote-control" => {
+            // Mock reverse host channel over loopback TCP: the adapter speaks
+            // the SDK's TIKTOOLS_PLUGIN_HOST_CALL_* transport with the fake
+            // credentials below. Because the planner provider hard-fails when
+            // those names reach its own environment, a passing session here
+            // also proves the consumer stripped them from the provider child.
+            const TOKEN: &str = "smoke-reverse-token";
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind reverse host");
+            listener.set_nonblocking(true).unwrap();
+            let addr = listener.local_addr().unwrap().to_string();
+
+            enum ReverseEvent {
+                Frame(serde_json::Value),
+                ReadError(std::io::ErrorKind),
+                Closed,
+            }
+
+            let (tx, reverse) = mpsc::channel::<ReverseEvent>();
+            let writer: Arc<Mutex<Option<BufWriter<std::net::TcpStream>>>> =
+                Arc::new(Mutex::new(None));
+            let writer_clone = Arc::clone(&writer);
+            std::thread::spawn(move || {
+                let accept_deadline = Instant::now() + Duration::from_secs(30);
+                let stream = loop {
+                    match listener.accept() {
+                        Ok((stream, _)) => break stream,
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            if Instant::now() >= accept_deadline {
+                                return;
+                            }
+                            std::thread::sleep(Duration::from_millis(50));
+                        }
+                        Err(_) => return,
+                    }
+                };
+                // A short read timeout is the negative-leg probe: when the
+                // channel must stay silent, the read surfaces WouldBlock /
+                // TimedOut instead of a frame.
+                if stream
+                    .set_read_timeout(Some(Duration::from_secs(2)))
+                    .is_err()
+                {
+                    return;
+                }
+                let cloned = match stream.try_clone() {
+                    Ok(cloned) => cloned,
+                    Err(_) => return,
+                };
+                *writer_clone.lock().unwrap() = Some(BufWriter::new(cloned));
+                let mut reader = BufReader::new(stream);
+                loop {
+                    match read_frame(&mut reader) {
+                        Ok(frame) => {
+                            if tx.send(ReverseEvent::Frame(frame)).is_err() {
+                                return;
+                            }
+                        }
+                        Err(FrameError::Io(error))
+                            if error.kind() == std::io::ErrorKind::WouldBlock
+                                || error.kind() == std::io::ErrorKind::TimedOut =>
+                        {
+                            if tx.send(ReverseEvent::ReadError(error.kind())).is_err() {
+                                return;
+                            }
+                        }
+                        Err(_) => {
+                            let _ = tx.send(ReverseEvent::Closed);
+                            return;
+                        }
+                    }
+                }
+            });
+
+            fn next_reverse_frame(
+                reverse: &mpsc::Receiver<ReverseEvent>,
+                what: &str,
+            ) -> serde_json::Value {
+                let deadline = Instant::now() + Duration::from_secs(30);
+                loop {
+                    assert!(Instant::now() < deadline, "timed out waiting for {what}");
+                    match reverse.recv_timeout(Duration::from_millis(500)) {
+                        Ok(ReverseEvent::Frame(frame)) => return frame,
+                        Ok(ReverseEvent::Closed) => panic!("reverse channel closed before {what}"),
+                        // Idle-channel read timeouts are noise while waiting.
+                        Ok(ReverseEvent::ReadError(_)) => continue,
+                        Err(_) => continue,
+                    }
+                }
+            }
+
+            let mut driver = spawn_plugin(
+                &entry,
+                &install_dir,
+                &data_dir,
+                &cwd,
+                &empty_bin,
+                id,
+                version,
+                None,
+                &[
+                    ("TIKTOOLS_PLUGIN_HOST_CALL_ADDR", addr.as_str()),
+                    ("TIKTOOLS_PLUGIN_HOST_CALL_TOKEN", TOKEN),
+                ],
+            );
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(
+                driver.child.0.try_wait().unwrap().is_none(),
+                "remote-control consumer exited during startup — initialize/provider spawn failed"
+            );
+
+            // Valid action: team.create reaches the mock host with the exact
+            // method/params, after the handshake presents the token frame.
+            send_call(
+                &mut driver,
+                "rc-create",
+                action_call(
+                    "tiktools.remote-control.team.create",
+                    serde_json::json!({"name": "alpha"}),
+                ),
+            );
+            let handshake = next_reverse_frame(&reverse, "reverse handshake");
+            assert_eq!(
+                handshake,
+                serde_json::json!(TOKEN),
+                "reverse handshake token mismatch: {handshake}"
+            );
+            let host_call = next_reverse_frame(&reverse, "reverse host.call");
+            assert_eq!(
+                host_call.get("method").and_then(|v| v.as_str()),
+                Some("host.call"),
+                "expected a reverse host.call frame: {host_call}"
+            );
+            assert_eq!(
+                host_call
+                    .pointer("/payload/method")
+                    .and_then(|v| v.as_str()),
+                Some("remote.team.create"),
+                "host method mismatch: {host_call}"
+            );
+            assert_eq!(
+                host_call.pointer("/payload/params").cloned(),
+                Some(serde_json::json!({"name": "alpha"})),
+                "host params mismatch: {host_call}"
+            );
+            let reverse_id = host_call
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap()
+                .to_owned();
+            {
+                let mut guard = writer.lock().unwrap();
+                let reverse_writer = guard.as_mut().expect("reverse writer connected");
+                write_frame(
+                    reverse_writer,
+                    &serde_json::json!({
+                        "protocolVersion": 1,
+                        "id": reverse_id,
+                        "ok": true,
+                        "result": {"teamId": "t-1"},
+                    }),
+                )
+                .expect("write reverse response");
+                reverse_writer.flush().expect("flush reverse response");
+            }
+            let answered = response(&driver, "rc-create");
+            assert_eq!(
+                answered.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "team.create failed: {answered}"
+            );
+            let summary = answered
+                .pointer("/result/summary")
+                .and_then(|v| v.as_str())
+                .unwrap_or_else(|| panic!("missing summary: {answered}"));
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(summary).expect("summary parses"),
+                serde_json::json!({"teamId": "t-1"}),
+                "team.create answer mismatch: {answered}"
+            );
+            println!("team.create host call exact, answer round-trips");
+
+            // Disallowed operation: typed error, and provably no reverse frame
+            // — the mock stream read surfaces a bounded WouldBlock/TimedOut
+            // timeout kind while the channel stays silent.
+            let response = call(
+                &mut driver,
+                "rc-bad-op",
+                action_call(
+                    "tiktools.remote-control.command.run",
+                    serde_json::json!({"hostId": "h-1", "operation": "automation.delete"}),
+                ),
+            );
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(false),
+                "unauthorized operation must fail: {response}"
+            );
+            let error = response.get("error").and_then(|v| v.as_str()).unwrap_or("");
+            assert!(
+                error.contains("is not offered on this page"),
+                "unexpected error text: {error}"
+            );
+            let mut observed_timeout = false;
+            let window = Instant::now() + Duration::from_secs(4);
+            while Instant::now() < window {
+                match reverse.recv_timeout(Duration::from_millis(500)) {
+                    Ok(ReverseEvent::Frame(frame)) => {
+                        panic!("unauthorized operation emitted a reverse host call: {frame}")
+                    }
+                    Ok(ReverseEvent::ReadError(kind)) => {
+                        assert!(
+                            kind == std::io::ErrorKind::WouldBlock
+                                || kind == std::io::ErrorKind::TimedOut,
+                            "unexpected reverse read error kind: {kind:?}"
+                        );
+                        observed_timeout = true;
+                    }
+                    Ok(ReverseEvent::Closed) => {
+                        panic!("reverse channel closed during the negative leg")
+                    }
+                    Err(_) => continue,
+                }
+            }
+            assert!(
+                observed_timeout,
+                "reverse read must have timed out — no frame proof requires the read error kind"
+            );
+            println!("unauthorized operation blocked before any host call: {error}");
+
+            exit_after_eof(&mut driver);
+            println!("REMOTE-CONTROL INSTALL SMOKE PASSED");
         }
         other => panic!("unknown mode {other}"),
     }

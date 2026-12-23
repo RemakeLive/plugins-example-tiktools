@@ -15,6 +15,14 @@ members = [
     "crates/tiktools-audio-rodio",
     "scripts/release/ort-extract",
 ]
+# The vendored Prebind SDK snapshot is verified upstream source, not local
+# code: excluding it keeps its test targets (which reference fixtures the
+# snapshot does not carry) and its own lint state out of this workspace.
+exclude = [
+    "vendor/prebind-sdk/crates/prebind",
+    "vendor/prebind-sdk/crates/prebind-lite",
+    "vendor/prebind-sdk/crates/prebind-macros",
+]
 resolver = "2"
 
 [workspace.metadata.packaging]

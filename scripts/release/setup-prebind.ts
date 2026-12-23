@@ -1,5 +1,5 @@
 // Release-path Prebind toolchain bootstrap: verifies the tracked vendor SDK,
-// then builds the exact pinned experimental Prebind CLI and packer from source
+// then builds the exact pinned Prebind CLI and packer from source
 // in ephemeral runner temp, exports+verifies the pinned SDK and overlays ONLY
 // the verified crates into this checkout's vendor tree. Because the overlay
 // rewrites vendored files in the checkout, the script refuses to run outside
@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const pins = {
-  prebind: '8144a9d4c15f2133ff15b6dfd7a7a76996816a2f',
+  prebind: 'd0beb442c917ba8580531ebda71a35a377ff5a73',
   packer: '89c805252401229a5a31d057c62c52311db42b4b',
 };
 

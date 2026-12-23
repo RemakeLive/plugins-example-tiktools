@@ -225,23 +225,28 @@ jobs:
         if: needs.prepare.outputs.provider_names != ''
         id: provider-build
         working-directory: plugins-example-tiktools
-        shell: bash
+        # Git Bash puts its coreutils link.exe ahead of the MSVC linker.
+        shell: pwsh
         env:
           PROVIDER_NAMES: ${{ needs.prepare.outputs.provider_names }}
           CACHE_HIT: ${{ steps.provider-cache.outputs.cache-hit }}
         run: |
-          set -euo pipefail
-          read -ra selected <<< "$PROVIDER_NAMES"
-          fresh=0
-          if [ "$CACHE_HIT" = "true" ] && bun scripts/providers.ts verify "${selected[@]}"; then
-            echo "cached provider outputs verify exactly; skipping rebuild"
-          else
-            cargo fetch --locked --manifest-path providers/Cargo.toml
-            bun scripts/providers.ts build "${selected[@]}"
-            bun scripts/providers.ts verify "${selected[@]}"
-            fresh=1
-          fi
-          echo "fresh=$fresh" >> "$GITHUB_OUTPUT"
+          $selected = $env:PROVIDER_NAMES -split '\s+'
+          if ($env:CACHE_HIT -eq 'true') {
+            bun scripts/providers.ts verify @selected
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host 'Cached provider outputs verified; skipping rebuild'
+              'fresh=0' >> $env:GITHUB_OUTPUT
+              exit 0
+            }
+          }
+          cargo fetch --locked --manifest-path providers/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Provider dependency fetch failed' }
+          bun scripts/providers.ts build @selected
+          if ($LASTEXITCODE -ne 0) { throw 'Provider build failed' }
+          bun scripts/providers.ts verify @selected
+          if ($LASTEXITCODE -ne 0) { throw 'Provider verification failed' }
+          'fresh=1' >> $env:GITHUB_OUTPUT
 
       - name: Save provider build cache
         continue-on-error: true

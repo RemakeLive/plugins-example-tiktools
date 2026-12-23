@@ -19,6 +19,9 @@ use serde_json::{json, Map, Value};
 use tiktools_plugin_sdk::prelude::*;
 
 #[path = "../.prebind/modules.rs"]
+// Generated bindings expose the full typed client surface; this
+// consumer uses only a subset, and generated code is not edited.
+#[allow(dead_code)]
 mod prebind_modules;
 
 use std::sync::Mutex;
