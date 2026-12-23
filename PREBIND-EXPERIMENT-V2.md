@@ -170,7 +170,7 @@ on the machine running a packaged plugin.
 - `moderation`: same install path, real 405 MB model and WebGPU. The model
   remained separate plugin data; the archive carried the provider and
   `libwebgpu_dawn.so`. Classification took about 130 ms. Modifying the
-  installed shared library blocked startup with a companion digest mismatch.
+installed shared library blocked startup with a companion digest mismatch.
 - `tts`: same install path, pinned `tts-engine` bundle, and a single
   provider session behind the host adapter. The installed plugin returned a
   30-second audio preview (1,440,044-byte WAV, base64-encoded over 64 KiB
@@ -180,6 +180,11 @@ on the machine running a packaged plugin.
   and verified the pinned Supertonic models (383 MB). `tts.speak` generated
   a non-silent 44.1 kHz mono PCM WAV (1.98 s) on CPU. No poll was issued
   after speech was queued, so physical-device playback was not tested.
+- [Native Linux and Windows packaging matrix](https://github.com/RemakeLive/plugins-example-tiktools/actions/runs/51235933927):
+  both runners passed the install-and-run step for `textintel` and `tts`,
+  including textintel's tampered-executable rejection. The Windows TTS test
+  used the installed native companion bundle and model-free preview; it did
+  not run a speech model or test playback.
 - `scripts/package-prebind-plugin.ts` now packages the verified executable,
   lock, and declared bundle files; it does not ship build-time bindings.
   This path still requires experimental CLI and packer builds. Native
