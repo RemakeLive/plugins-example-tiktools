@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -17,7 +18,7 @@ SCRIPTS = Path(__file__).resolve().parent
 
 
 class Editor(Gtk.Window):
-    def __init__(self, root, port, document):
+    def __init__(self, root, port, document, session=None):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", document) or not 1 <= port <= 65535:
             raise ValueError("Invalid document ID or port")
         super().__init__(title="Event Gateway — " + document)
@@ -45,12 +46,104 @@ class Editor(Gtk.Window):
         self.versions = Gtk.ComboBoxText()
         row.pack_start(self.versions, True, True, 0)
         self.button(row, "Load revision", self.load_revision)
+        self.session = session
+        if session:
+            self.cloud_bar(layout)
         self.status = Gtk.Label(xalign=0, wrap=True, selectable=True)
         layout.pack_start(self.status, False, False, 0)
         self.connect("delete-event", lambda *_: not self.discard())
         self.buffer.set_modified(False)
         self.refresh()
         self.attempt(self.open_source)
+
+    def cloud_request(self, *args):
+        result = subprocess.run(
+            ["bun", SCRIPTS / "widget-cloud.ts", *args], input=self.session, text=True,
+            env={"PATH": os.environ["PATH"]}, cwd=SCRIPTS.parent, check=True,
+            timeout=45, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return json.loads(result.stdout)
+
+    def cloud_bar(self, layout):
+        row = Gtk.Box(spacing=8)
+        layout.pack_start(row, False, False, 0)
+        self.remote = Gtk.ComboBoxText()
+        self.remote.append("", "New Cloud document")
+        self.remote.set_active(0)
+        self.remote.connect("changed", lambda *_: self.history.remove_all())
+        self.history = Gtk.ComboBoxText()
+        self.button(row, "List Cloud", self.list_cloud)
+        row.pack_start(self.remote, True, True, 0)
+        self.button(row, "Back up published", self.backup)
+        self.button(row, "Delete Cloud copy", self.remove_cloud)
+        row = Gtk.Box(spacing=8)
+        layout.pack_start(row, False, False, 0)
+        self.button(row, "List revisions", self.list_cloud_revisions)
+        row.pack_start(self.history, True, True, 0)
+        self.button(row, "Review restore", self.review_cloud)
+
+    def list_cloud(self):
+        documents = self.cloud_request("list")
+        self.remote.remove_all()
+        self.remote.append("", "New Cloud document")
+        for item in documents:
+            self.remote.append(item["id"], str(item.get("name") or "Untitled")[:36] + " · " + item["id"])
+        self.remote.set_active(0)
+        self.status.set_text(f"Found {len(documents)} private Cloud documents.")
+
+    def selected_cloud(self):
+        remote = self.remote.get_active_id()
+        if not remote:
+            raise ValueError("Select a Cloud document")
+        return remote
+
+    def list_cloud_revisions(self):
+        self.history.remove_all()
+        for item in self.cloud_request("list", self.selected_cloud()):
+            revision = str(item["revision"])
+            self.history.append(revision, "Revision " + revision + (" (current)" if item.get("current") else ""))
+        self.history.set_active(0)
+
+    def backup(self):
+        if self.buffer.get_modified():
+            self.status.set_text("Save or reopen before backing up the published version.")
+            return
+        remote = self.remote.get_active_id()
+        args = [self.root, self.document]
+        if remote:
+            latest = self.history.get_active_id()
+            if not latest:
+                self.status.set_text("List revisions and select the expected current revision before backup.")
+                return
+            args.extend([remote, latest])
+        target = f"{remote} after revision {latest}" if remote else "a new private Cloud document"
+        if not self.confirm(f"Upload the published source of {self.document} to {target}?"):
+            return
+        result = self.cloud_request("backup", *args, "--confirm")
+        if not remote:
+            self.remote.append(result["id"], result["id"])
+            self.remote.set_active_id(result["id"])
+        self.history.remove_all()
+        self.status.set_text(f"Backed up {result['id']} revision {result['revision']}.")
+
+    def review_cloud(self):
+        remote = self.selected_cloud()
+        revision = self.history.get_active_id()
+        if not revision or not self.discard():
+            return
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "review.json"
+            self.cloud_request("download", remote, revision, path)
+            self.buffer.set_text(path.read_text(encoding="utf8"))
+        self.buffer.set_modified(True)
+        self.status.set_text("Review all scripts and IDs before saving to " + self.url)
+
+    def remove_cloud(self):
+        remote = self.selected_cloud()
+        if self.confirm(f"Delete private Cloud document {remote} and ALL its revisions? Local files stay intact."):
+            self.cloud_request("delete-all", remote, "--confirm")
+            self.remote.remove(self.remote.get_active())
+            self.remote.set_active(0)
+            self.status.set_text("Deleted Cloud copy " + remote)
 
     def button(self, row, label, action):
         button = Gtk.Button.new_with_label(label)
@@ -151,7 +244,16 @@ if __name__ == "__main__":
     parser.add_argument("root")
     parser.add_argument("port", type=int)
     parser.add_argument("document")
-    editor = Editor(**vars(parser.parse_args()))
+    parser.add_argument("--cloud-session", action="store_true", help="Read owner session from a private pipe")
+    args = parser.parse_args()
+    session = None
+    if args.cloud_session:
+        if sys.stdin.isatty():
+            parser.error("Supply the session through a private input pipe")
+        session = sys.stdin.read(16385).strip()
+        if not session or len(session) > 16384 or any(c.isspace() for c in session):
+            parser.error("Expected one owner session")
+    editor = Editor(args.root, args.port, args.document, session)
     editor.connect("destroy", Gtk.main_quit)
     editor.show_all()
     Gtk.main()

@@ -286,3 +286,29 @@ revisions against the local publication before copying or previewing. This is
 a point-in-time check. Recheck after switching listeners or profiles. Existing
 clients keep their admitted event scope. **Stop Gateway before changing a
 document's scope and restart it after saving** to retire those sessions.
+
+### Installed editor and Cloud review
+
+Version 1.1.0 stages the companion in `dist/owner`, alongside the served
+`dist/widgets` tree. Use the verified installation directory as your working
+directory. The editor needs the same Linux dependencies and compiler as above.
+Launch with `python3 -B dist/owner/scripts/widget_editor.py "$DATA_ROOT" "$PORT" "$DOC_ID"`.
+Use the plugin's writable data root for documents, outside the installation.
+
+To opt into Cloud, supply the session from a trusted owner session helper
+through stdin. Keep the session out of arguments, files and environment variables.
+
+```sh
+owner-session | python3 -B dist/owner/scripts/widget_editor.py "$DATA_ROOT" "$PORT" "$DOC_ID" --cloud-session
+```
+
+**List Cloud** loads private documents. Choose one, then **List revisions**.
+Choose the expected current revision for **Back up published** or choose
+**New Cloud document** to create a separate backup. Review the destination
+before confirming. A conflict requires refreshing the list.
+
+**Review restore** downloads the selected source into the editor. Check all
+scripts and event subjects. Only **Save and publish** with confirmation
+updates the original local ID and OBS URL. **Delete Cloud copy** asks for
+confirmation before removing all remote revisions and preserves local output.
+Closing the editor ends its use of the supplied session.

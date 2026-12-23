@@ -8,7 +8,7 @@ from widget_editor import Editor, Gdk, Gtk
 from gi.repository import GLib
 
 root, port = sys.argv[1:]
-editor = Editor(root, int(port), "test-native")
+editor = Editor(root, int(port), "test-native", session="fixture")
 editor.show_all()
 editor.confirm = lambda _: True
 doc = {"title": "Final", "behavior": {"type": "reveal", "rankingId": "season",
@@ -50,6 +50,47 @@ editor.load_revision()
 assert not manifest.exists()
 editor.save()
 assert json.loads(manifest.read_bytes())["sourceRevision"] == first
+remote = "12345678-1234-1234-1234-123456789abc"
+calls = []
+
+
+def cloud(action, *args):
+    calls.append(action)
+    if action == "list":
+        return [{"id": remote, "revision": 2, "current": True}]
+    if action == "download":
+        assert args[:2] == (remote, "2")
+        args[2].write_text(json.dumps(dict(doc, title="Cloud restore")), encoding="utf8")
+        return {}
+    if action == "backup":
+        assert args == (Path(root), "test-native", remote, "2", "--confirm")
+        return {"id": remote, "revision": 3}
+    assert action == "delete-all" and args == (remote, "--confirm")
+    return {"deleted": remote}
+
+
+editor.cloud_request = cloud
+editor.list_cloud()
+assert editor.remote.set_active_id(remote)
+editor.list_cloud_revisions()
+editor.confirm = lambda _: False
+editor.backup()
+editor.remove_cloud()
+assert calls == ["list", "list"]
+editor.review_cloud()
+assert editor.buffer.get_modified()
+editor.save()
+assert json.loads(manifest.read_bytes())["sourceRevision"] == first
+editor.confirm = lambda _: True
+editor.save()
+assert json.loads(manifest.read_bytes())["sourceRevision"] != first
+editor.open_source()
+assert "Cloud restore" in editor.buffer.get_text(*editor.buffer.get_bounds(), True)
+assert editor.url.endswith("#doc=test-native")
+editor.backup()
+editor.remove_cloud()
+assert calls[-2:] == ["backup", "delete-all"]
+assert manifest.is_file()
 browser = editor.preview()
 observed = []
 
