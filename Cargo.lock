@@ -1749,11 +1749,11 @@ dependencies = [
 name = "sonicboom-backend"
 version = "1.0.0"
 dependencies = [
- "reqwest",
+ "prebind-lite",
+ "serde",
  "serde_json",
+ "tiktools-plugin-api",
  "tiktools-plugin-sdk",
- "tokio",
- "unicode-segmentation",
 ]
 
 [[package]]

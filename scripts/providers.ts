@@ -50,8 +50,13 @@ const bundledProviders = new Set(["moderation-d1", "tts-engine"]);
 // must invalidate the tts-engine build identity.
 const extraInputs: Record<string, [string, string][]> = {
   "tts-engine": [
-    ["wire", "crates/tiktools-tts-wire.rs"],
+    ["wire", "crates/tiktools-provider-wire.rs"],
+    ["wire", "crates/tiktools-provider-exchange.rs"],
     ["dep", "crates/tiktools-audio-rodio"],
+  ],
+  "sonicboom-engine": [
+    ["wire", "crates/tiktools-provider-wire.rs"],
+    ["wire", "crates/tiktools-provider-exchange.rs"],
   ],
 };
 
@@ -260,7 +265,7 @@ if (command === "hash-inputs") {
   // Re-run cargo prebind add+install for every consumer plugin so the
   // gitignored .prebind/ staging regenerates on a clean checkout. install
   // only touches consumers whose provider is explicitly selected.
-  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"], ["plugins/audio-process", "audio-rodio", "audio"], ["plugins/vad", "vad-capture", "vad"], ["plugins/tts", "tts-engine", "tts"]];
+  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"], ["plugins/audio-process", "audio-rodio", "audio"], ["plugins/vad", "vad-capture", "vad"], ["plugins/tts", "tts-engine", "tts"], ["plugins/sonicboom/backend", "sonicboom-engine", "sonicboom"]];
   for (const [plugin, provider, api] of consumers) {
     if (!all.includes(provider)) continue;
     const { exe, pin, bundlePin } = validateProvider(provider);

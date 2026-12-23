@@ -27,11 +27,12 @@ mod asr;
 mod audioio;
 mod contract;
 mod engine;
+#[path = "../../../../crates/tiktools-provider-exchange.rs"]
 mod exchange;
 mod gpu;
 mod references;
 mod reverb;
-#[path = "../../../../crates/tiktools-tts-wire.rs"]
+#[path = "../../../../crates/tiktools-provider-wire.rs"]
 mod wire;
 
 use asr::AsrEngine;

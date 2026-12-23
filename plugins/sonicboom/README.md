@@ -1,5 +1,20 @@
 # SonicBoom plugin
 
+## Architecture
+
+The backend binary is a thin host adapter: the entire observer worker (speech
+policy, server transport, playback tracking, cancellation, idempotency and
+diagnostics) lives in the project-owned `sonicboom-engine` Prebind provider
+(`providers/crates/sonicboom-engine`), consumed over bounded chunked IPC
+through the generated pinned client. Plugin lifecycle calls, typed actions
+and domain events cross verbatim as bounded JSON wire messages; server
+credentials and job state never enter this thin process. Build and install
+the provider through `bun scripts/providers.ts build sonicboom-engine` and
+`bun scripts/providers.ts install sonicboom-engine` before building the
+backend; `cargo test --locked --manifest-path providers/Cargo.toml -p
+sonicboom-engine` runs the full observer suite, including the loopback
+server doubles, without external servers or credentials.
+
 ## Build and development
 
 From this plugin repository root:

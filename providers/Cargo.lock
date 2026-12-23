@@ -2364,6 +2364,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sonicboom-engine"
+version = "0.1.0"
+dependencies = [
+ "prebind",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tiktools-plugin-api",
+ "tiktools-plugin-sdk",
+ "tokio",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "spm_precompiled"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2981,7 +2995,19 @@ dependencies = [
  "mio",
  "pin-project-lite",
  "socket2",
+ "tokio-macros",
  "windows-link 0.101.0",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

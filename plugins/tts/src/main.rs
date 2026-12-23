@@ -30,7 +30,7 @@ use tiktools_plugin_sdk::prelude::*;
 
 #[path = "../.prebind/modules.rs"]
 mod prebind_modules;
-#[path = "../../../crates/tiktools-tts-wire.rs"]
+#[path = "../../../crates/tiktools-provider-wire.rs"]
 mod wire;
 
 use prebind_modules::tts::TtsClient;

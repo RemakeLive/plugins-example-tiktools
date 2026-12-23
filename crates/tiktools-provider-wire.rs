@@ -1,4 +1,4 @@
-//! Shared typed wire types for the TTS provider channel, included with
+//! Shared typed wire types for the provider channels, included with
 //! `#[path]` by the provider binary and (later) the thin consumer plugin so
 //! both sides serialize the exact same shapes. Not a workspace package.
 

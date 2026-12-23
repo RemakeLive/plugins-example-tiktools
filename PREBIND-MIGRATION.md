@@ -1,0 +1,33 @@
+# Plugin-owned Prebind migration
+
+The [production rollout issue](https://github.com/RemakeLive/plugins-example-tiktools/issues/24)
+tracks the standard package workflow. An installed plugin owns provider
+startup, shutdown, state, and pin verification. The host installs and
+launches an ordinary `.plugin`; it does not read the Prebind manifest,
+provider pins, or SDK.
+
+The [initial experiment](PREBIND-EXPERIMENT-V2.md) migrated textintel,
+moderation, audio-process, VAD, and TTS. This follow-up covers the four
+remaining Cargo plugin packages. The numbers below count distinct
+`name version` nodes in `cargo tree --locked --offline -e normal -p
+<package>` on Linux x86-64, including the root package. They are dependency
+counts, not build-time measurements.
+
+| Plugin | Baseline dependencies | Boundary to validate |
+| --- | ---: | --- |
+| SonicBoom | 104 | Keep HTTP, the admission queue, tracking, and cancellation within one plugin-owned session; preserve error classes and the existing network trust boundary. |
+| Event Gateway | 101 | Keep the existing loopback server and its settings, credentials, and connection lifecycle together; forward typed host events, not raw HTTP or WebSocket traffic. |
+| Sonora | 32 | Validate a thin adapter around the existing local socket/named-pipe control client. Do not assume a build-time improvement. |
+| Remote Control | 32 | Host-mediated operations remain in the plugin adapter using the original SDK channel. Evaluate only a pure request-planning boundary; never give the provider the host's authorization channel or tokens. |
+
+SonicBoom's adapter now resolves 34 dependencies. On Linux, its 70 provider
+tests and three existing observer integration tests passed. The integration
+tests used the real adapter/provider session and a loopback server stub.
+Installed archive coverage is still pending: the SonicBoom manifest places
+its executable under `backend/dist/`, so the package must place `.prebind/`
+there too, not at the archive root.
+
+For every migrated plugin, record build and test results and verify a
+relocated package on Linux and Windows. Compare the same feature set before
+and after; report provider builds separately from consumer builds. A
+working migration is not evidence of a performance improvement.

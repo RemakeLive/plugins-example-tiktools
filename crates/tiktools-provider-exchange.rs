@@ -1,4 +1,4 @@
-//! Bounded chunked request/response transport for the tts-engine provider.
+//! Bounded chunked request/response transport shared by the provider crates.
 //!
 //! One message in flight at a time in each direction: the caller declares
 //! the exact request length up front, pushes bounded chunks, dispatches the
