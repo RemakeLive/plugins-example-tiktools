@@ -4,18 +4,10 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[package.metadata.prebind]
+
 [package.metadata.prebind-sdk]
 profile = "micro"
-
-[package.metadata.prebind.vad]
-version = 1
-api = "Vad"
-contract = "/home/meme/GitHub/plugins-prebind-experiment/providers/crates/vad-capture/contract.json"
-contract_sha256 = "c0e043f36a600af84c1d2fc1aea068d6380c1d2d1b2879273040fb281abe3230"
-
-[package.metadata.prebind.vad.targets.x86_64-unknown-linux-gnu]
-path = "/home/meme/GitHub/plugins-prebind-experiment/providers/dist/vad-capture/vad-capture"
-sha256 = "f59e1ca2f93da52419114d086b55eedb435d65d1bd688392e494d744461ab82a"
 
 [dependencies]
 serde_json.workspace = true

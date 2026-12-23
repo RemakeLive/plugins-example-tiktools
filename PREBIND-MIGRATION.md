@@ -50,6 +50,12 @@ runtime files. Declarative and TypeScript plugins still use the generic
 packager. The workflow's `dry_run` option uploads temporary `.plugin`
 archives without creating a release. Prebind releases remain toolchain-only.
 
+`bun scripts/providers.ts install` generates bindings and writes
+machine-local pins into the consumer's `Cargo.toml`. Those edits are build
+inputs for that checkout, not source changes to commit. Provider CI runs
+`bun scripts/providers.ts check-source` before installation and rejects
+checked-in provider pins.
+
 Existing Linux host releases that use the older extractor cannot install these
 plugins as-is: Prebind requires private directories to verify and launch the
 provider. The shared [runtime change](https://github.com/RemakeLive/tiktools-plugin-runtime/pull/5)

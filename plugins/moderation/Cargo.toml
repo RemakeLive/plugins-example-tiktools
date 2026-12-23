@@ -7,16 +7,6 @@ description = "Neural chat moderation severity classifier (low/medium/high) comb
 
 [package.metadata.prebind]
 
-[package.metadata.prebind.moderation]
-version = 1
-api = "Moderation"
-contract = "/home/meme/GitHub/plugins-prebind-experiment/providers/crates/moderation-d1/contract.json"
-contract_sha256 = "8e9efd6ea62e1e1fbb0c22d4a7ac815817a2d0efe8fe6178775c1bab90737e99"
-
-[package.metadata.prebind.moderation.targets.x86_64-unknown-linux-gnu]
-path = "/home/meme/GitHub/plugins-prebind-experiment/providers/dist/moderation-d1/moderation-d1"
-sha256 = "571ac24fa196f5ff2e70df26aef2f4214089245d4374646fe92216510f7d07c2"
-
 [[bin]]
 name = "tiktools-moderation"
 path = "src/main.rs"

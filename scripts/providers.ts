@@ -1,5 +1,5 @@
 // Provider build/pin/verify lifecycle for project-owned Prebind providers.
-// Usage: bun scripts/providers.ts <build|pins|verify|hash-inputs|install> [provider...]
+// Usage: bun scripts/providers.ts <build|pins|verify|check-source|hash-inputs|install> [provider...]
 import {
   copyFileSync,
   existsSync,
@@ -187,7 +187,25 @@ function validateProvider(p: string): { exe: string; pin: string; bundlePin: str
   return { exe, pin, bundlePin };
 }
 
-if (command === "hash-inputs") {
+if (command === "check-source") {
+  // Source Cargo.toml files must never carry generated provider pins: they
+  // embed absolute machine-local paths and exact digests that install
+  // regenerates. Empty [package.metadata.prebind] is the committed shape.
+  for (const { plugin, crateDir, provider } of providerConsumers) {
+    if (!all.includes(provider)) continue;
+    const path = join(root, "plugins", plugin, crateDir ?? "", "Cargo.toml");
+    const manifest = Bun.TOML.parse(readFileSync(path, "utf8")) as {
+      package?: { metadata?: { prebind?: Record<string, unknown> } };
+    };
+    const pinned = manifest.package?.metadata?.prebind;
+    if (pinned && Object.keys(pinned).length > 0) {
+      throw Error(
+        `${plugin}: remove generated Prebind provider pins from the source Cargo.toml before committing`,
+      );
+    }
+  }
+  console.log("provider source manifests clean");
+} else if (command === "hash-inputs") {
   for (const p of all) {
     console.log(`${p} ${inputHash(p)}`);
   }
@@ -297,6 +315,6 @@ if (command === "hash-inputs") {
     console.log(`${api}: installed at pin ${pin}${bundlePin ? ` (bundle ${bundlePin})` : ""}`);
   }
 } else {
-  console.error("usage: bun scripts/providers.ts <build|pins|verify|hash-inputs|install> [provider...]");
+  console.error("usage: bun scripts/providers.ts <build|pins|verify|check-source|hash-inputs|install> [provider...]");
   process.exit(1);
 }
