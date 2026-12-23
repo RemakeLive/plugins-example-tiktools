@@ -184,6 +184,9 @@ on the machine running a packaged plugin.
   shapes and the same PCM format and frame count (87,527), with a nonzero
   signal. The sample bytes differed: the action's `seed` applies to Reverb,
   not Supertonic, so this is functional parity, not a bit-for-bit result.
+  On the final package, `tts.asr-prepare` verified and loaded the pinned
+  Fluid Speech model on CPU; `tts.asr-transcribe` returned the original
+  phrase, `Prebind integration test.`, from the generated 1.985 s WAV.
 - [Native Linux and Windows packaging matrix](https://github.com/RemakeLive/plugins-example-tiktools/actions/runs/51235933927):
   both runners passed the install-and-run step for `textintel` and `tts`,
   including textintel's tampered-executable rejection. The Windows TTS test
@@ -323,8 +326,8 @@ keeps a single session for the plugin instance. The TikTools adapter forwards
 the existing host actions and preserves typed errors. Synthesis keeps its
 file-based output; audio-preview replies use bounded chunks because the
 existing host action returns base64. The real packaged preview passed on
-Linux, as did real Supertonic synthesis on CPU. Reverb, ASR, and physical
-audio playback need separate checks.
+Linux, as did real Supertonic synthesis and Fluid Speech transcription on
+CPU. Reverb and physical audio playback need separate checks.
 
 **sonicboom**: playback control is coarse-grained and the heavy deps
 (reqwest/tokio) also serve non-playback logic, so extraction yield is
@@ -362,7 +365,7 @@ installer. These are two distinct packaging formats and test paths.
 
 ## Open items (not done in this pass)
 
-- Additional TTS coverage: Reverb, ASR, and physical-device playback.
+- Additional TTS coverage: Reverb and physical-device playback.
 - Cross-machine reproducibility of provider pins (same-machine measured:
   reproducible on Linux, not on Windows).
 - RSS of provider under sustained load; the mmap/VRAM accounting question.
