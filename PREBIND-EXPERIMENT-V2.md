@@ -170,7 +170,7 @@ on the machine running a packaged plugin.
 - `moderation`: same install path, real 405 MB model and WebGPU. The model
   remained separate plugin data; the archive carried the provider and
   `libwebgpu_dawn.so`. Classification took about 130 ms. Modifying the
-installed shared library blocked startup with a companion digest mismatch.
+  installed shared library blocked startup with a companion digest mismatch.
 - `tts`: same install path, pinned `tts-engine` bundle, and a single
   provider session behind the host adapter. The installed plugin returned a
   30-second audio preview (1,440,044-byte WAV, base64-encoded over 64 KiB
@@ -187,9 +187,9 @@ installed shared library blocked startup with a companion digest mismatch.
   not run a speech model or test playback.
 - `scripts/package-prebind-plugin.ts` now packages the verified executable,
   lock, and declared bundle files; it does not ship build-time bindings.
-  This path still requires experimental CLI and packer builds. Native
-  Windows installation and an upstream TikTools toolchain update are not
-  yet verified.
+  This path requires a bundle-aware SDK and the experimental TikTools
+  packer or an equivalent newer release; the upstream production toolchain
+  has not yet adopted the change.
 
 Sources: TikTools-app `scripts/build/build-plugin.ts` +
 `crates/tiktools-core/src/plugin_packages.rs`, and the pinned
