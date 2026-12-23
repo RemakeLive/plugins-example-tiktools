@@ -32,18 +32,58 @@ use prebind_modules::audio::AudioClient;
 /// like the previous in-process engine instance.
 static CLIENT: Mutex<Option<AudioClient>> = Mutex::new(None);
 
+// Match the host's 30-second action window so IPC does not cut playback short.
+const HOST_PLAYBACK_TIMEOUT: Duration = Duration::from_secs(30);
+
 fn with_client<R>(call: impl FnOnce(&mut AudioClient) -> prebind::Result<R>) -> PluginResult<R> {
-    let mut guard = CLIENT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = CLIENT
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     if guard.is_none() {
         *guard = Some(
-            prebind_modules::audio::connect_with_timeout(Duration::from_secs(20))
-                .map_err(|error| {
-                    PluginError::other(format!("could not start the audio provider: {error}"))
-                })?,
+            prebind_modules::audio::connect_with_timeout(HOST_PLAYBACK_TIMEOUT).map_err(
+                |error| PluginError::other(format!("could not start the audio provider: {error}")),
+            )?,
         );
     }
-    call(guard.as_mut().expect("session installed above"))
+    call_session(&mut guard, call)
         .map_err(|error| PluginError::other(format!("audio provider call failed: {error}")))
+}
+
+/// Runs one call on the shared session, dropping the session only when the
+/// transport itself is broken. The pinned Micro runtime answers provider
+/// method errors as `ErrorKind::Other` and keeps the transport open — those
+/// are ordinary call outcomes, not a dead provider — while transport and
+/// protocol errors carry any other kind and mean the channel can no longer
+/// be trusted. The failed action is never retried; the next caller simply
+/// opens a fresh session.
+fn call_session<T, R>(
+    session: &mut Option<T>,
+    call: impl FnOnce(&mut T) -> prebind::Result<R>,
+) -> prebind::Result<R> {
+    let result = call(session.as_mut().expect("session installed above"));
+    if result
+        .as_ref()
+        .is_err_and(|error| error.kind() != std::io::ErrorKind::Other)
+    {
+        *session = None;
+    }
+    result
+}
+
+fn file_reference(config: &Map<String, Value>) -> Option<Value> {
+    ["fileRef", "filePath", "file", "path"]
+        .into_iter()
+        .find_map(|key| config.get(key))
+        .and_then(|value| (value.is_string() || value.is_object()).then(|| value.clone()))
+}
+
+fn number(value: &Value) -> Option<f32> {
+    match value {
+        Value::Number(value) => value.as_f64().map(|value| value as f32),
+        Value::String(value) => value.parse().ok(),
+        _ => None,
+    }
 }
 
 /// What to do when a sound is already playing (mirrors the engine enum;
@@ -145,19 +185,44 @@ impl Plugin for AudioPlugin {
     }
 }
 
-fn file_reference(config: &Map<String, Value>) -> Option<Value> {
-    ["fileRef", "filePath", "file", "path"]
-        .into_iter()
-        .find_map(|key| config.get(key))
-        .and_then(|value| (value.is_string() || value.is_object()).then(|| value.clone()))
-}
+tiktools_process_plugin!(AudioPlugin);
 
-fn number(value: &Value) -> Option<f32> {
-    match value {
-        Value::Number(value) => value.as_f64().map(|value| value as f32),
-        Value::String(value) => value.parse().ok(),
-        _ => None,
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn call_session_keeps_provider_method_errors_on_the_same_session() {
+        let mut session = Some(123);
+        let result: prebind::Result<()> = call_session(&mut session, |_client| {
+            Err(std::io::Error::other("no device"))
+        });
+        let error = result.expect_err("the method error must be returned");
+        assert_eq!(error.kind(), std::io::ErrorKind::Other);
+        assert_eq!(error.to_string(), "no device");
+        assert!(
+            session.is_some(),
+            "provider method errors keep the session open"
+        );
+    }
+
+    #[test]
+    fn call_session_drops_transport_errors_after_a_single_call() {
+        for kind in [std::io::ErrorKind::TimedOut, std::io::ErrorKind::BrokenPipe] {
+            let mut session = Some(123);
+            let mut calls = 0;
+            let result: prebind::Result<()> = call_session(&mut session, |_client| {
+                calls += 1;
+                Err(std::io::Error::from(kind))
+            });
+            assert_eq!(
+                result
+                    .expect_err("the transport error must be returned")
+                    .kind(),
+                kind
+            );
+            assert!(session.is_none(), "transport errors close the session");
+            assert_eq!(calls, 1, "a failed action is never retried");
+        }
     }
 }
-
-tiktools_process_plugin!(AudioPlugin);

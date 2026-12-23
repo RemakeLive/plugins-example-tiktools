@@ -8,7 +8,7 @@ name: Project-owned providers
 # Toolchain trust order on every run:
 #   1. the vendored SDK is verified against the recorded rc.3 inventory
 #      (`bun scripts/vendor-sdk.ts verify`) — the tracked reference state;
-#   2. the experimental bundle-aware Prebind CLI is built from the exact
+#   2. the bundle-aware Prebind CLI is built from the exact
 #      pinned commit below, its SDK exported and verified against the pin
 #      the export itself reports, and ONLY the verified `crates` overlaid
 #      into the CI workspace vendor — the tracked vendor tree is never
@@ -51,8 +51,8 @@ env:
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
   # Prebind #2 supplies child environment exclusions for the remote planner.
   PREBIND_REV: d0beb442c917ba8580531ebda71a35a377ff5a73
-  PACKER_REV: 89c805252401229a5a31d057c62c52311db42b4b
-  RUNTIME_REV: 1a3bb112b0d2c4f959c4db83baaf233c9458bce1
+  PACKER_REV: 19944ef50aac0947af3326504ad97b6b9fcc3ced
+  RUNTIME_REV: 9b5eb30d95b4c503a0114a2f578b92932d694875
 
 jobs:
   build:
@@ -81,9 +81,9 @@ jobs:
         run: echo "ORT_CACHE_DIR=$RUNNER_TEMP/ort-cache" >> "$GITHUB_ENV"
       - name: Verify the vendored SDK against the blessed rc.3 pin
         # The tracked vendor reference state is always checked first; the
-        # experimental overlay below happens only inside this CI workspace.
+        # pinned overlay below happens only inside this CI workspace.
         run: bun scripts/vendor-sdk.ts verify
-      - name: Build the pinned experimental Prebind CLI
+      - name: Build the pinned Prebind CLI
         shell: bash
         run: |
           set -euo pipefail

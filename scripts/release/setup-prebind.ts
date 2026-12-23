@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 
 const pins = {
   prebind: 'd0beb442c917ba8580531ebda71a35a377ff5a73',
-  packer: '89c805252401229a5a31d057c62c52311db42b4b',
+  packer: '19944ef50aac0947af3326504ad97b6b9fcc3ced',
 };
 
 const repositories = {
