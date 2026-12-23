@@ -20,6 +20,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use base64::Engine as _;
 use tiktools_plugin_api::HostCompat;
 use tiktools_plugin_installer::{
     CommitOptions, Consent, Installer, InstallerConfig, NoopHooks, NoopReporter, PackageOrigin,
@@ -37,13 +38,6 @@ fn frame(value: &serde_json::Value) -> Vec<u8> {
 /// Kill+wait on drop so an assertion failure never leaves a plugin or
 /// provider process tree running behind the harness.
 struct ChildGuard(Child);
-
-impl ChildGuard {
-    fn kill(mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 
 impl Drop for ChildGuard {
     fn drop(&mut self) {
@@ -65,10 +59,15 @@ fn spawn_plugin(
     empty_bin: &Path,
     id: &str,
     version: &str,
+    stderr_file: Option<&Path>,
 ) -> Driver {
     std::fs::create_dir_all(cwd).unwrap();
     std::fs::create_dir_all(data_dir).unwrap();
     std::fs::create_dir_all(empty_bin).unwrap();
+    let stderr = match stderr_file {
+        Some(path) => Stdio::from(std::fs::File::create(path).expect("stderr capture file")),
+        None => Stdio::null(),
+    };
     let mut command = Command::new(entry);
     command
         .current_dir(cwd)
@@ -80,7 +79,7 @@ fn spawn_plugin(
         .env("TIKTOOLS_PLUGIN_DIRECTORY", install_dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(stderr);
     // Windows process creation needs the system directory variables; nothing
     // else is inherited, so no shell, checkout or toolchain path can leak in.
     for var in ["SystemRoot", "WINDIR", "TMP", "TEMP"] {
@@ -228,7 +227,7 @@ fn wait_ready_or_failed(driver: &mut Driver) -> (String, String) {
     (status, message)
 }
 
-fn mutate_one_provider_byte(install_dir: &Path) -> PathBuf {
+fn installed_provider_path(install_dir: &Path) -> PathBuf {
     let lock: serde_json::Value = serde_json::from_slice(
         &std::fs::read(install_dir.join(".prebind/prebind.lock")).expect("installed prebind.lock"),
     )
@@ -242,28 +241,31 @@ fn mutate_one_provider_byte(install_dir: &Path) -> PathBuf {
         provider.is_file(),
         "provider from lock missing: {provider:?}"
     );
-    let mut bytes = std::fs::read(&provider).unwrap();
-    assert!(bytes.len() > 2048, "provider unexpectedly small");
+    provider
+}
+
+fn mutate_one_byte(file: &Path) {
+    let mut bytes = std::fs::read(file).unwrap();
+    assert!(bytes.len() > 2048, "file unexpectedly small: {file:?}");
     bytes[1024] ^= 0x01;
     // The positive leg's provider process exits when its consumer dies, but
     // not instantaneously; while it lives the executable is text-busy on
-    // Linux. Retry the write on a bounded window instead of assuming the
-    // teardown timing.
+    // Linux and sharing-locked on Windows. Retry the write on a bounded
+    // window instead of assuming the teardown timing.
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
-        match std::fs::write(&provider, &bytes) {
+        match std::fs::write(file, &bytes) {
             Ok(()) => break,
             Err(error) => {
                 assert!(
                     Instant::now() < deadline,
-                    "could not mutate the provider binary: {error}"
+                    "could not mutate {file:?}: {error}"
                 );
                 std::thread::sleep(Duration::from_millis(200));
             }
         }
     }
-    println!("mutated one byte in {provider:?}");
-    provider
+    println!("mutated one byte in {file:?}");
 }
 
 fn main() {
@@ -330,6 +332,7 @@ fn main() {
                 &empty_bin,
                 id,
                 version,
+                None,
             );
             let (status, message) = wait_ready_or_failed(&mut driver);
             assert_eq!(
@@ -369,7 +372,7 @@ fn main() {
 
             // Negative leg: one mutated provider byte must be refused with an
             // explicit pin failure before any engine output is served.
-            mutate_one_provider_byte(&install_dir);
+            mutate_one_byte(&installed_provider_path(&install_dir));
             let neg_data = root.join("data-negative");
             let neg_cwd = root.join("empty-cwd-negative");
             let mut driver = spawn_plugin(
@@ -380,6 +383,7 @@ fn main() {
                 &empty_bin,
                 id,
                 version,
+                None,
             );
             let (status, message) = wait_ready_or_failed(&mut driver);
             assert_eq!(
@@ -407,6 +411,7 @@ fn main() {
                 &empty_bin,
                 id,
                 version,
+                None,
             );
             std::thread::sleep(Duration::from_millis(500));
             assert!(
@@ -477,16 +482,22 @@ fn main() {
                 declared, 1_440_044,
                 "preview must produce the exact 30 s mono 24 kHz WAV size, got {declared}"
             );
-            let b64_len = response
+            let b64 = response
                 .pointer("/result/result/wavBase64")
                 .and_then(|v| v.as_str())
-                .map(|s| s.len())
-                .unwrap_or(0);
-            assert!(
-                b64_len > 1024 * 1024,
-                "proof requires a >1 MiB reply payload, got {b64_len}"
+                .expect("base64 WAV");
+            assert!(b64.len() > 1024 * 1024);
+            let wav_bytes = base64::engine::general_purpose::STANDARD
+                .decode(b64)
+                .expect("decode preview WAV");
+            assert_eq!(wav_bytes.len(), declared as usize);
+            assert_eq!(&wav_bytes[..4], b"RIFF");
+            assert_eq!(&wav_bytes[8..12], b"WAVE");
+            assert_eq!(
+                u32::from_le_bytes(wav_bytes[24..28].try_into().unwrap()),
+                24_000
             );
-            println!("tts audio-preview ok: exact 1,440,044-byte WAV, {} base64 chars across the chunked transport", b64_len);
+            println!("tts audio-preview ok: decoded exact 1,440,044-byte RIFF/WAVE 24 kHz WAV, {} base64 chars across the chunked transport", b64.len());
             let response = call(
                 &mut driver,
                 "t-status",
@@ -498,6 +509,58 @@ fn main() {
                 "follow-up status failed: {response}"
             );
             println!("tts follow-up status ok — chunk sequencing intact");
+            drop(driver);
+
+            // Companion tamper leg: one mutated byte in the pinned ORT
+            // companion library must refuse the spawn with the exact
+            // companion digest cause on stderr and a non-success exit —
+            // never silently execute against altered native code.
+            #[cfg(windows)]
+            const COMPANION_NAME: &str = "webgpu_dawn.dll";
+            #[cfg(not(windows))]
+            const COMPANION_NAME: &str = "libwebgpu_dawn.so";
+            let companion = installed_provider_path(&install_dir).with_file_name(COMPANION_NAME);
+            assert!(
+                companion.is_file(),
+                "installed companion missing: {companion:?}"
+            );
+            mutate_one_byte(&companion);
+            let tamper_data = root.join("data-companion-tamper");
+            let tamper_cwd = root.join("empty-cwd-companion-tamper");
+            let stderr_path = root.join("companion-tamper-stderr.txt");
+            let mut driver = spawn_plugin(
+                &entry,
+                &install_dir,
+                &tamper_data,
+                &tamper_cwd,
+                &empty_bin,
+                id,
+                version,
+                Some(&stderr_path),
+            );
+            let deadline = Instant::now() + Duration::from_secs(30);
+            let status = loop {
+                if let Some(status) = driver.child.0.try_wait().expect("try_wait") {
+                    break status;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "companion-tampered plugin must exit within 30 s"
+                );
+                std::thread::sleep(Duration::from_millis(200));
+            };
+            assert!(
+                !status.success(),
+                "companion tamper must surface a non-success exit, got {status}"
+            );
+            let stderr = std::fs::read_to_string(&stderr_path).expect("stderr capture");
+            assert!(
+                stderr.contains("companion digest mismatch"),
+                "stderr must surface the exact companion digest cause: {stderr}"
+            );
+            println!(
+                "COMPANION TAMPER: non-success exit ({status}) with exact companion digest cause surfaced"
+            );
             println!("TTS INSTALL SMOKE PASSED");
         }
         other => panic!("unknown mode {other}"),
