@@ -333,10 +333,11 @@ overhead under half a percent of the operation cost, with the real model
 on the real GPU backend validating the wire end-to-end. Migration order
 confirmed: moderation, textintel, audio-process, VAD and TTS now use
 repository-owned providers. SonicBoom, event-gateway, and the light plugins
-stay in-process. Production adoption still needs a distributed bundle-aware
-SDK, a TikTools toolchain that uses the new packer, and native packaged
-acceptance tests. The earlier Windows run `51186225167` tested IPC, not
-installation of these `.plugin` archives.
+stay in-process. The experimental workflow is separate from the normal
+plugin release workflow. Shipping these migrations through that workflow
+requires switching it to the bundle-aware SDK and packer and adopting the
+compatible installer in a TikTools host release. The earlier Windows run
+`51186225167` tested IPC, not installation of these `.plugin` archives.
 
 The [rc.4 draft build](https://github.com/RemakeLive/prebind/actions/runs/51235996000)
 provides the bundle-aware toolchain. Both SDK archives passed checksum and
