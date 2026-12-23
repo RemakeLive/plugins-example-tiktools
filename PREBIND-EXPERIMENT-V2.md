@@ -4,8 +4,8 @@
 moderation, audio-process, vad and tts. The first four passed IPC tests on
 Linux and Windows in the original matrix. The packaging follow-up installed
 textintel, moderation and tts on Linux using the real TikTools installer.
-Moderation ran its 405 MB model on WebGPU; the TTS install smoke tested long
-audio previews and host actions, not speech model inference. Sonicboom
+Moderation ran its 405 MB model on WebGPU; the TTS install smoke exercised
+long audio previews and real Supertonic synthesis on CPU. Sonicboom
 remains in-process; extracting event-gateway does not offer a measured gain.
 
 ## Environment
@@ -175,8 +175,10 @@ on the machine running a packaged plugin.
   30-second audio preview (1,440,044-byte WAV, base64-encoded over 64 KiB
   chunks) without increasing Prebind's frame limit. `doctor`, polling, the
   original unsupported-action error, and a subsequent status request also
-  passed. The smoke did not download speech models or test model inference
-  or audio-device playback.
+  passed. A separate fresh Linux install ran `tts.prepare` and downloaded
+  and verified the pinned Supertonic models (383 MB). `tts.speak` generated
+  a non-silent 44.1 kHz mono PCM WAV (1.98 s) on CPU. No poll was issued
+  after speech was queued, so physical-device playback was not tested.
 - `scripts/package-prebind-plugin.ts` now packages the verified executable,
   lock, and declared bundle files; it does not ship build-time bindings.
   This path still requires experimental CLI and packer builds. Native
@@ -311,8 +313,8 @@ keeps a single session for the plugin instance. The TikTools adapter forwards
 the existing host actions and preserves typed errors. Synthesis keeps its
 file-based output; audio-preview replies use bounded chunks because the
 existing host action returns base64. The real packaged preview passed on
-Linux; real-model synthesis, ASR, and physical audio playback need separate
-checks.
+Linux, as did real Supertonic synthesis on CPU. Reverb, ASR, and physical
+audio playback need separate checks.
 
 **sonicboom**: playback control is coarse-grained and the heavy deps
 (reqwest/tokio) also serve non-playback logic, so extraction yield is
@@ -337,7 +339,7 @@ installation of these `.plugin` archives.
 
 ## Open items (not done in this pass)
 
-- Full TTS model and device coverage, including ASR and playback.
+- Additional TTS coverage: Reverb, ASR, and physical-device playback.
 - Cross-machine reproducibility of provider pins (same-machine measured:
   reproducible on Linux, not on Windows).
 - RSS of provider under sustained load; the mmap/VRAM accounting question.
