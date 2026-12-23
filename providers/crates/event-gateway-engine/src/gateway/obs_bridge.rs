@@ -239,9 +239,17 @@ pub(crate) fn normalize(envelope: &Value, instance: &str) -> Option<Value> {
         .and_then(Value::as_str)
         .unwrap_or(instance);
     let kind = event.get("type")?.as_str()?;
-    if !kind.starts_with("tiktok.") && !kind.starts_with("custom.") {
-        return None;
-    }
+    // The OBS v1 receiver only describes four TikTok payloads. Keep other
+    // providers out even when their LIVE data has the same shape.
+    let kind = match kind {
+        legacy if legacy.starts_with("tiktok.") || legacy.starts_with("custom.") => legacy,
+        _ if event.get("platform")?.as_str()? != "org.remakelive.tiktok" => return None,
+        "live.chat" => "tiktok.chat",
+        "live.gift" => "tiktok.gift",
+        "live.follow" => "tiktok.follow",
+        "live.like" => "tiktok.like",
+        _ => return None,
+    };
     if event
         .pointer("/metadata/originInstance")
         .and_then(Value::as_str)
@@ -338,6 +346,24 @@ mod tests {
             "2026-10-20T14:17:00.000Z"
         );
     }
+    #[test]
+    fn canonical_bridge_preserves_identity_and_rejects_unrelated_sources() {
+        let mut frame = json!({"topic":"live.event","data":{"event":{
+            "id":"host","type":"live.gift","timestamp":0,"creator":{"roomId":"42"},
+            "data":{"msgId":"9007199254740993"}
+        }}});
+        assert!(normalize(&frame, "local").is_none());
+        frame["data"]["event"]["platform"] = json!("org.remakelive.kick");
+        assert!(normalize(&frame, "local").is_none());
+        frame["data"]["event"]["platform"] = json!("org.remakelive.tiktok");
+        let result = normalize(&frame, "local").unwrap();
+        assert_eq!(result["type"], "tiktok.gift");
+        assert_eq!(result["id"], "42:9007199254740993");
+        assert_eq!(result["metadata"]["legacy"]["type"], "live.gift");
+        frame["data"]["event"]["type"] = json!("live.unknown");
+        assert!(normalize(&frame, "local").is_none());
+    }
+
     #[test]
     fn original_id() {
         let e = json!({"topic":"live.event","data":{"event":{"id":"new-id","type":"tiktok.gift","timestamp":0,"creator":{"roomId":"42"},"data":{"msgId":"9007199254740993"}}}});

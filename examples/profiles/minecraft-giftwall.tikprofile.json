@@ -49,8 +49,19 @@
         "event": {
           "name": "Gift wall: Rose",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Rose" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Rose"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 10000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -121,8 +132,19 @@
         "event": {
           "name": "Gift wall: GG",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "GG" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "GG"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 10000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -174,8 +196,19 @@
         "event": {
           "name": "Gift wall: Heart",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Heart" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Heart"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -227,8 +260,19 @@
         "event": {
           "name": "Gift wall: Fire",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Fire" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Fire"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -288,8 +332,19 @@
         "event": {
           "name": "Gift wall: Donut",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Donut" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Donut"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 10000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -341,8 +396,19 @@
         "event": {
           "name": "Gift wall: Star",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Star" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Star"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 15000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -394,8 +460,19 @@
         "event": {
           "name": "Gift wall: Sunglasses",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Sunglasses" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Sunglasses"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -469,8 +546,19 @@
         "event": {
           "name": "Gift wall: Money Gun",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Money Gun" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Money Gun"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -522,8 +610,19 @@
         "event": {
           "name": "Gift wall: Ice Cream",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Ice Cream" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Ice Cream"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -575,8 +674,19 @@
         "event": {
           "name": "Gift wall: Galaxy",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Galaxy" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Galaxy"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 15000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -628,8 +738,19 @@
         "event": {
           "name": "Gift wall: Rocket",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Rocket" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Rocket"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -681,8 +802,19 @@
         "event": {
           "name": "Gift wall: Lion",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Lion" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Lion"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 15000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -734,8 +866,19 @@
         "event": {
           "name": "Gift wall: Crown",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Crown" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Crown"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -787,8 +930,19 @@
         "event": {
           "name": "Gift wall: Gem",
           "enabled": true,
-          "trigger": "tiktok.gift",
-          "filters": [{ "path": "event.data.giftName", "operator": "eq", "value": "Gem" }],
+          "trigger": "live.gift",
+          "filters": [
+            {
+              "path": "event.data.giftName",
+              "operator": "eq",
+              "value": "Gem"
+            },
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 5000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -840,8 +994,14 @@
         "event": {
           "name": "Gift wall: follow",
           "enabled": true,
-          "trigger": "tiktok.follow",
-          "filters": [],
+          "trigger": "live.follow",
+          "filters": [
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 10000,
           "cooldownScope": "global",
           "runMode": "all"
@@ -893,8 +1053,14 @@
         "event": {
           "name": "Gift wall: share",
           "enabled": true,
-          "trigger": "tiktok.share",
-          "filters": [],
+          "trigger": "live.share",
+          "filters": [
+            {
+              "path": "event.platform",
+              "operator": "eq",
+              "value": "org.remakelive.tiktok"
+            }
+          ],
           "cooldownMs": 10000,
           "cooldownScope": "global",
           "runMode": "all"

@@ -32,3 +32,15 @@ if (stage) {
     await cp(join(output, kind), join(destination, kind), { recursive: true });
   }
 }
+
+// The desktop companion is private to the owner, outside the HTTP widget tree.
+if (stage) {
+  const owner = join(destination, '..', 'owner');
+  await rm(owner, { recursive: true, force: true });
+  for (const name of [
+    'scripts/widget_editor.py', 'scripts/widget-cloud.ts', 'scripts/widget-source.ts',
+    'scripts/widget-revisions.ts', 'src/widgets/runtime/manifest.ts', 'src/widgets/runtime/document.ts',
+  ]) {
+    await cp(join(root, name), join(owner, name));
+  }
+}

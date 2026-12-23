@@ -41,12 +41,17 @@
   "event": {
     "name": "Minecraft gift",
     "enabled": true,
-    "trigger": "tiktok.gift",
+    "trigger": "live.gift",
     "filters": [
       {
         "path": "event.data.giftName",
         "operator": "eq",
         "value": "{{ params.giftName }}"
+      },
+      {
+        "path": "event.platform",
+        "operator": "eq",
+        "value": "org.remakelive.tiktok"
       }
     ],
     "cooldownMs": 0,

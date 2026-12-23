@@ -8,6 +8,7 @@
 import { DEFAULT_CHAT_MESSAGE_LIMIT, DEFAULT_RECENT_IDS_CAPACITY } from './config.ts';
 import { RecentEventIds } from './alert-queue.ts';
 import { routeLiveEvent } from './event-router.ts';
+import { isEmoteChatEvent } from './event-parser.ts';
 import { displayNameFor, eventIdentity, handleFor } from './event-types.ts';
 import type { LiveEmote } from '../../shared/emotes/types.ts';
 
@@ -55,8 +56,8 @@ export class ChatController {
     const { event } = routed;
     if (event.data.isHistory) return 'history';
     if (!this.recentIds.add(eventIdentity(event))) return 'duplicate';
-    const emoteOnly = event.type === 'tiktok.emote_chat';
-    const text = event.type === 'tiktok.emote_chat' ? '' : event.data.comment;
+    const emoteOnly = isEmoteChatEvent(event);
+    const text = emoteOnly ? '' : event.data.comment;
     const emotes = (event.data.emotes ?? []).map((emote) => ({
       id: emote.id,
       ...(typeof emote.shortcode === 'string' ? { shortcode: emote.shortcode } : {}),

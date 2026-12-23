@@ -208,3 +208,129 @@ For Wayland replace `xclip -selection clipboard` with `wl-copy`.
 url=$(bun scripts/widget-revisions.ts "$DATA_ROOT" setup "$PORT" ranking "$RANKING_ID") &&
   printf '%s' "$url" | xclip -selection clipboard
 ```
+
+### Edit and regenerate a private source
+
+Run the owner tools from the plugin checkout with Bun and the trusted
+TikTools compiler (tested with tools-v0.1.4). Set `TIKTOOLS_TOOLCHAIN_BIN` to
+its absolute executable path. Stop all local writers and the gateway before
+changing documents. Use an existing private documents directory. For a
+legacy publication, make an asset backup first. Compiled assets alone cannot
+recover editable source.
+
+Create a private JSON file outside the served directory, for example:
+
+```json
+{
+  "title": "Final",
+  "behavior": { "type": "reveal", "rankingId": "season", "competitionId": "final" },
+  "template": "<template><strong>{{ winner }}</strong></template>"
+}
+```
+
+```sh
+bun scripts/widget-source.ts "$DATA_ROOT" save "$DOC_ID" final.json --confirm
+bun scripts/widget-source.ts "$DATA_ROOT" open "$DOC_ID" working-copy.json
+# Edit the new working copy in your local editor, then save at the original ID.
+bun scripts/widget-source.ts "$DATA_ROOT" save "$DOC_ID" working-copy.json --confirm
+bun scripts/widget-source.ts "$DATA_ROOT" list "$DOC_ID"
+bun scripts/widget-source.ts "$DATA_ROOT" repair "$DOC_ID" "$SOURCE_REVISION" --confirm
+```
+
+Save and repair compile before switching the publication. They replace the
+selected local ID. Keep the same gateway port and OBS URL. Restart the gateway
+and refresh the source to verify the result. Source revisions are kept under
+`private-widget-sources` alongside the private asset backup directory. Keep
+both private directories with your profile when moving it.
+
+### Private Cloud revisions
+
+The separate owner command uses the official Cloud v3 API. It accepts an
+authorized owner Bearer session only through standard input. Use an existing
+private session pipe in place of `owner-session` below. Never paste a session
+into a command, store one in a document or give it to a widget. If a session
+is unavailable, the local tools above work offline.
+
+```sh
+owner-session | bun scripts/widget-cloud.ts list
+owner-session | bun scripts/widget-cloud.ts backup "$DATA_ROOT" "$DOC_ID" --confirm
+owner-session | bun scripts/widget-cloud.ts list "$CLOUD_ID"
+owner-session | bun scripts/widget-cloud.ts backup "$DATA_ROOT" "$DOC_ID" "$CLOUD_ID" "$CURRENT_REVISION" --confirm
+owner-session | bun scripts/widget-cloud.ts download "$CLOUD_ID" "$REVISION" review.json
+```
+
+Download writes a new private file without running it. Review the template,
+including scripts and subject IDs, then use the local save command on
+`review.json` with the **original local ID** to restore. A revision conflict
+requires reviewing the current Cloud version before retrying. To remove an
+entire private Cloud document **and all its revisions**, run
+`owner-session | bun scripts/widget-cloud.ts delete-all "$CLOUD_ID" --confirm`.
+This leaves local sources and OBS output intact.
+
+For retention without deleting the document, review its revision list and
+run `owner-session | bun scripts/widget-cloud.ts prune "$CLOUD_ID" 3 --confirm`
+to retain the newest three revisions. The server protects current, pending
+and published revisions. The allowed retention count is 1–100.
+
+### Linux desktop source editor
+
+From a trusted plugin checkout, with Bun, Python 3, PyGObject, GTK 3,
+WebKitGTK 4.1 and the trusted compiler path configured as above, run
+
+```sh
+python3 scripts/widget_editor.py "$DATA_ROOT" "$PORT" "$DOC_ID"
+```
+
+Use the local Event Gateway port and the existing document ID. Edit the
+private JSON source, review executable template content, then choose **Save
+and publish**. Each save archives the source privately. **Load revision**
+opens a snapshot for review without publishing it. Save it to regenerate
+missing assets or a missing manifest at the same URL. If no editable source
+exists, paste a trusted source export or use the asset backup commands above.
+Keep a backup before replacing an older compiled-only document. Use a single
+writer per document.
+
+**Copy OBS URL** checks the local assets before copying. **Preview published**
+opens a disposable WebKit view of the published document with sample data.
+It requires a running local gateway. Only open trusted documents. The preview
+has no host IPC or Cloud session. Cloud operations remain in the owner CLI.
+
+Run `node scripts/test-widget-editor.mjs` with Xvfb and the same compiler
+configuration for an isolated gateway, GTK clipboard and WebKit smoke test.
+
+The desktop checks the selected listener's manifest, JavaScript and CSS
+revisions against the local publication before copying or previewing. This is
+a point-in-time check. Recheck after switching listeners or profiles. Existing
+clients keep their admitted event scope. **Stop Gateway before changing a
+document's scope and restart it after saving** to retire those sessions.
+
+### Installed editor and Cloud review
+
+Version 1.1.0 stages the companion in `dist/owner`, alongside the served
+`dist/widgets` tree. Use the verified installation directory as your working
+directory. The editor needs the same Linux dependencies and compiler as above.
+Launch with `python3 -B dist/owner/scripts/widget_editor.py "$DATA_ROOT" "$PORT" "$DOC_ID"`.
+Use the plugin's writable data root for documents, outside the installation.
+
+To opt into Cloud, supply the session from a trusted owner session helper
+through stdin. Keep the session out of arguments, files and environment variables.
+
+```sh
+owner-session | python3 -B dist/owner/scripts/widget_editor.py "$DATA_ROOT" "$PORT" "$DOC_ID" --cloud-session
+```
+
+**List Cloud** loads private documents. Choose one, then **List revisions**.
+Choose the expected current revision for **Back up published** or choose
+**New Cloud document** to create a separate backup. Review the destination
+before confirming. A conflict requires refreshing the list.
+
+**Review restore** downloads the selected source into the editor. Check all
+scripts and event subjects. Only **Save and publish** with confirmation
+updates the original local ID and OBS URL. **Delete Cloud copy** asks for
+confirmation before removing all remote revisions and preserves local output.
+Closing the editor ends its use of the supplied session.
+
+Cloud operations run one at a time. If the service may have committed a
+backup or deletion without acknowledging it, the editor blocks further
+mutations until you refresh **List Cloud**. Inspect the remote revisions
+before retrying, especially when creating a new document.
