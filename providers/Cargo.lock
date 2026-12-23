@@ -2414,6 +2414,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sonora-engine"
+version = "0.1.0"
+dependencies = [
+ "prebind",
+ "serde",
+ "serde_json",
+ "tiktools-plugin-api",
+ "tiktools-plugin-sdk",
+]
+
+[[package]]
 name = "spm_precompiled"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

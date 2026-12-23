@@ -2016,7 +2016,10 @@ dependencies = [
 name = "tiktools-sonora-plugin"
 version = "1.0.0"
 dependencies = [
+ "prebind-lite",
+ "serde",
  "serde_json",
+ "tiktools-plugin-api",
  "tiktools-plugin-sdk",
 ]
 

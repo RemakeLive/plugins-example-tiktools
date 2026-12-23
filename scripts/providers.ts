@@ -62,6 +62,10 @@ const extraInputs: Record<string, [string, string][]> = {
     ["wire", "crates/tiktools-provider-wire.rs"],
     ["wire", "crates/tiktools-provider-exchange.rs"],
   ],
+  "sonora-engine": [
+    ["wire", "crates/tiktools-provider-wire.rs"],
+    ["wire", "crates/tiktools-provider-exchange.rs"],
+  ],
 };
 
 function hashTreeInto(hash: ReturnType<typeof createHash>, dir: string, prefix: string) {
@@ -269,7 +273,7 @@ if (command === "hash-inputs") {
   // Re-run cargo prebind add+install for every consumer plugin so the
   // gitignored .prebind/ staging regenerates on a clean checkout. install
   // only touches consumers whose provider is explicitly selected.
-  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"], ["plugins/audio-process", "audio-rodio", "audio"], ["plugins/vad", "vad-capture", "vad"], ["plugins/tts", "tts-engine", "tts"], ["plugins/sonicboom/backend", "sonicboom-engine", "sonicboom"], ["plugins/event-gateway", "event-gateway-engine", "event_gateway"]];
+  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"], ["plugins/audio-process", "audio-rodio", "audio"], ["plugins/vad", "vad-capture", "vad"], ["plugins/tts", "tts-engine", "tts"], ["plugins/sonicboom/backend", "sonicboom-engine", "sonicboom"], ["plugins/event-gateway", "event-gateway-engine", "event_gateway"], ["plugins/sonora", "sonora-engine", "sonora"]];
   for (const [plugin, provider, api] of consumers) {
     if (!all.includes(provider)) continue;
     const { exe, pin, bundlePin } = validateProvider(provider);

@@ -30,6 +30,11 @@ provider tests passed. The installed archive answered a loopback health
 request, accepted a host event, and stopped listening when the plugin
 shut down. This smoke does not verify every WebSocket or OBS workflow.
 
+Sonora's adapter resolves 34 dependencies, up from 32. On Linux, 29
+provider tests passed. A real installed package sent the exact protocol v2
+pause request to a local Unix-socket stub and returned the expected host
+reply. This verifies the boundary, not a build speedup or physical playback.
+
 For every migrated plugin, record build and test results and verify a
 relocated package on Linux and Windows. Compare the same feature set before
 and after; report provider builds separately from consumer builds. A
