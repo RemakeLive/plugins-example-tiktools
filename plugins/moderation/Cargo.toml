@@ -5,6 +5,8 @@ edition = "2021"
 publish = false
 description = "Neural chat moderation severity classifier (low/medium/high) combining textintel preprocessing with the d1-omni decision model"
 
+[package.metadata.prebind]
+
 [[bin]]
 name = "tiktools-moderation"
 path = "src/main.rs"
@@ -13,17 +15,16 @@ path = "src/main.rs"
 name = "tiktools_moderation_plugin"
 path = "src/lib.rs"
 
+[package.metadata.prebind-sdk]
+profile = "micro"
+
 [dependencies]
+prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
 anyhow = "1"
-ndarray = "0.17"
-ort = { version = "=2.0.0-rc.15", features = ["ndarray", "webgpu"] }
 reqwest = { workspace = true, features = ["blocking"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2 = "0.10"
 thiserror = "2"
-tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
-# Same pinned upstream revision as the textintel plugin; bump deliberately.
-textintel = { git = "https://github.com/nglmercer/textintel", rev = "85ddfe474db93ecba30ce24a0f3b6c0769552f22", default-features = false, features = ["production-local-lite"] }
 tiktools-plugin-sdk.workspace = true
 tiktools-plugin-api.workspace = true

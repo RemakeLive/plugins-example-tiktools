@@ -550,7 +550,8 @@ async fn saved_documents_switch_together_without_changing_static_widget_paths() 
     fs::write(legacy.join(manifest), &body).unwrap();
     fs::write(legacy.join(&long_name), "original").unwrap();
     fs::write(legacy.join("default-gift.css"), ".original {}").unwrap();
-    let (js, css) = artifact_revisions(&config, &legacy.join(manifest), &body)
+    let canonical_manifest = legacy.join(manifest).canonicalize().unwrap();
+    let (js, css) = artifact_revisions(&config, &canonical_manifest, &body)
         .await
         .unwrap();
     let pinned = widget_asset_segments(&format!(
@@ -603,8 +604,10 @@ async fn saved_documents_switch_together_without_changing_static_widget_paths() 
 
 #[test]
 fn gateway_stays_process_only_without_document_grants() {
-    let manifest: serde_json::Value =
-        serde_json::from_str(include_str!("../../plugin.json")).unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../plugins/event-gateway/plugin.json"
+    ))
+    .unwrap();
     assert_eq!(manifest["runtime"], "process");
     assert_eq!(manifest["capabilities"], json!(["events.subscribe"]));
     for key in ["ui", "pages", "permissions"] {

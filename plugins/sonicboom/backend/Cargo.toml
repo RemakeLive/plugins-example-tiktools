@@ -3,15 +3,26 @@ name = "sonicboom-backend"
 version = "1.0.0"
 edition = "2021"
 publish = false
-description = "SonicBoom TTS plugin backend: chat observer, speech policy, and server playback"
+description = "SonicBoom TTS plugin backend: thin host adapter over the pinned sonicboom-engine provider"
+
+[package.metadata.prebind]
+
+[package.metadata.prebind-sdk]
+profile = "micro"
 
 [[bin]]
 name = "sonicboom-backend"
 path = "src/main.rs"
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 tiktools-plugin-sdk.workspace = true
-reqwest.workspace = true
-tokio.workspace = true
-unicode-segmentation.workspace = true
+# The observer worker, speech policy, server transport and playback tracking
+# moved into the project-owned Prebind provider
+# (providers/crates/sonicboom-engine); this plugin consumes it as a thin
+# pinned client and never compiles the engine.
+prebind = { path = "../../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
+
+[dev-dependencies]
+tiktools-plugin-api.workspace = true

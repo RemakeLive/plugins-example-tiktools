@@ -4,6 +4,20 @@ version = "1.0.0"
 edition = "2021"
 publish = false
 
+[package.metadata.prebind]
+
+[package.metadata.prebind-sdk]
+profile = "micro"
+
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 tiktools-plugin-sdk.workspace = true
+# The control-socket client (protocol 2 envelope, template rendering,
+# command-prefix stripping, socket resolution) moved into the project-owned
+# Prebind provider (providers/crates/sonora-engine); this plugin consumes it
+# as a thin pinned client and never compiles it.
+prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
+
+[dev-dependencies]
+tiktools-plugin-api.workspace = true

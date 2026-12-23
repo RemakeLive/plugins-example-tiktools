@@ -16,14 +16,13 @@ concurrency:
 env:
   BUN_VERSION: 1.4.4
   RUSTUP_TOOLCHAIN: 1.100.1
+  CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
 
 jobs:
   rust:
     name: rust plugins
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      CARGO_TARGET_DIR: target/forge-ci
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,7 +50,40 @@ jobs:
             target/forge-ci
           key: forge-v0.2.3-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('Cargo.lock') }}
 
+      # Migrated consumers compile against generated Prebind bindings, so the
+      # pinned SDK and the selected providers must be installed before clippy.
+      - name: Set up the pinned Prebind SDK
+        run: bun scripts/release/setup-prebind.ts --sdk-only
+
+      - name: Hash provider inputs
+        id: provider-inputs
+        shell: bash
+        run: bun scripts/providers.ts hash-inputs > .provider-ci-inputs.txt
+
+      - name: Cache provider builds
+        id: provider-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            providers/target
+            providers/dist
+          key: providers-ci-v1-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('.provider-ci-inputs.txt','providers/Cargo.lock','scripts/providers.ts','scripts/lib/prebind-assets.ts','scripts/release/setup-prebind.ts') }}
+
+      - name: Build and install providers
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.provider-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          if [ "$CACHE_HIT" != true ] || ! bun scripts/providers.ts verify; then
+            cargo fetch --locked --manifest-path providers/Cargo.toml
+            bun scripts/providers.ts build
+          fi
+          bun scripts/providers.ts install
+
       - name: Clippy
+        env:
+          CARGO_TARGET_DIR: target/forge-ci
         run: forge clippy --no-store --workspace --all-targets --locked -- -D warnings
 
       # Headless runners have no Vulkan driver: the tts gpu test registers the
@@ -60,6 +92,7 @@ jobs:
       # machines.
       - name: Test
         env:
+          CARGO_TARGET_DIR: target/forge-ci
           TIKTOOLS_TTS_EP: cpu
         run: forge test --no-store --workspace --locked
 

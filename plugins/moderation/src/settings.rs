@@ -50,6 +50,24 @@ impl Default for ModerationSettings {
 }
 
 impl ModerationSettings {
+    // Serializes back to the same keys `from_value` parses, so a settings
+    // document round-trips through the provider wire unchanged.
+    pub fn to_value(&self) -> Value {
+        let action = |action: SeverityAction| match action {
+            SeverityAction::None => "none",
+            SeverityAction::Tts => "tts",
+            SeverityAction::FeedTts => "feed-tts",
+        };
+        serde_json::json!({
+            "enabled": self.enabled,
+            "maxInputChars": self.max_input_chars,
+            "useTextintel": self.use_textintel,
+            "decodeConfidence": self.decode_confidence,
+            "highSeverityAction": action(self.high_severity_action),
+            "mediumSeverityAction": action(self.medium_severity_action),
+        })
+    }
+
     pub fn from_value(value: &Value) -> Self {
         let defaults = Self::default();
         let get = |key: &str| value.get(key);

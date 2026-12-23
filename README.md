@@ -145,6 +145,81 @@ Run host commands such as `bun scripts/task.ts prepare-plugins` in TikTools;
 this repository has its own `package.json` commands and no `scripts/task.ts`.
 Plugin-specific instructions live in each package's README.
 
+## Prebind providers (experimental)
+
+The `providers/` tree builds the project-owned Prebind providers the
+process plugins pin (`bun scripts/providers.ts <build|pins|verify|install>
+[provider...]`). Providers with companion shared libraries (currently
+`moderation-d1` and `tts-engine`, which ship the WebGPU runtime) are
+staged as verified bundles: `build` writes the canonical `provider.bundle`
+manifest plus `bundle-sha256.txt` into `providers/dist/<name>/`, and
+`install` passes `--bundle-sha256` to `cargo prebind add` so
+`cargo prebind install` stages and pin-verifies the executable, the
+manifest and every declared companion itself.
+
+`bun scripts/package-prebind-plugin.ts --plugin-dir DIR --entry EXE
+--target PLUGIN_TARGET --rust-target RUST_TARGET --output FILE --packer
+PATH` packs one installed plugin into a `.plugin` archive, digest-checking
+every shipped provider byte against `.prebind/prebind.lock` and the
+canonical companion manifest before invoking the packer.
+
+Both flows require the bundle-aware Prebind CLI/SDK and a TikTools packer
+that supports `--runtime-executable`. Prebind `v0.1.0-rc.4` has prebuilt
+toolchains for Linux and Windows in a draft release. The tracked SDK here
+is still rc.3, which cannot install bundles.
+
+### Using the experimental pinned toolchain without touching the vendor tree
+
+Verify the tracked rc.3 baseline first (`bun scripts/vendor-sdk.ts verify`).
+Use a disposable checkout for the experimental overlay; do not commit it.
+If you have access to the rc.4 draft, download the target archive, merged
+`prebind-release.json`, and `SHA256SUMS.txt`. Check the archive and metadata
+against the checksums, then run the extracted `sdk/bin/cargo-prebind` (with
+`.exe` on Windows):
+
+```bash
+sdk/bin/cargo-prebind sdk verify sdk "$pin"
+```
+
+Here `$pin` is `targets[<Rust target>].sdk_index_sha256` from the release
+metadata. Put the verified CLI on `PATH` and overlay only `sdk/crates` into
+`vendor/prebind-sdk/crates` in the disposable checkout. If the draft is not
+accessible, build the same source revision as the providers workflow:
+
+```bash
+# 1. Check out the exact pinned Prebind commit and build the CLI.
+git init /tmp/prebind-src && cd /tmp/prebind-src
+git remote add origin https://github.com/RemakeLive/prebind
+git fetch --depth 1 origin 809d7f7189293d11424e914d5232e9c0ca28c612
+git checkout FETCH_HEAD
+cargo build --release --locked -p prebind-builder
+cp target/release/prebind-builder ~/.cargo/bin/cargo-prebind   # plus .exe on Windows
+
+# 2. Export the SDK, verify it against the pin the export itself reports,
+#    and overlay ONLY the verified crates into this checkout's vendor.
+cd /tmp/prebind-src && cargo prebind sdk export /tmp/prebind-sdk-out
+pin=<index_sha256 printed by the export>
+cargo prebind sdk verify /tmp/prebind-sdk-out "$pin"
+for crate in /tmp/prebind-sdk-out/crates/*/; do
+  name=$(basename "$crate")
+  rm -rf "<this-checkout>/vendor/prebind-sdk/crates/$name"
+  cp -r "$crate" "<this-checkout>/vendor/prebind-sdk/crates/$name"
+done
+```
+
+The packer comes from the exact pinned toolchain commit
+`89c805252401229a5a31d057c62c52311db42b4b` (`cargo build --release --locked
+-p tiktools-plugin-devkit` in a `https://github.com/RemakeLive/tiktools-toolchain`
+checkout), and `scripts/prebind-install-smoke.rs` compiles inside the exact
+pinned runtime commit `1a3bb112b0d2c4f959c4db83baaf233c9458bce1` as
+`crates/tiktools-plugin-installer/examples/prebind_install_smoke.rs` — it
+carries no manifest of its own and uses only the installer crate's existing
+dependencies.
+
+Provider builds are online by default because the first ORT build must
+download its prebuilt runtime binaries; set `PREBIND_PROVIDER_OFFLINE=1`
+only for deliberate fully-cached rebuild verification.
+
 ## Releases
 
 The **Release plugins** workflow (`.github/workflows/release.yml`) is manual:

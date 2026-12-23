@@ -1,0 +1,15 @@
+[package]
+name = "audio-rodio"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Project-owned Prebind provider carrying rodio/cpal playback for the audio-process plugin"
+
+[[bin]]
+name = "audio-rodio"
+path = "src/main.rs"
+
+[dependencies]
+prebind = { path = "../../../vendor/prebind-sdk/crates/prebind", features = ["mux"] }
+rodio = { version = "0.23.0", features = ["tracing"] }
+serde_json = "1"

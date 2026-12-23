@@ -30,7 +30,6 @@ import {
   collectOrtFeatureSets,
   hostRustTarget,
   parseOrtDistTable,
-  includesGateway,
   pluginArgs,
   releaseCreateArgs,
   renderChecksums,
@@ -42,6 +41,8 @@ import {
   type OrtDistribution,
   type ReleaseFile,
 } from './lib.ts';
+import { providerConsumers } from '../lib/provider-consumers.ts';
+import { splitProviderPlugins } from './provider-selection.ts';
 
 function env(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
@@ -87,6 +88,22 @@ function requiredPathEnv(name: string): string {
 
 function pluginsRepository(): string {
   return resolve(env('TIKTOOLS_PLUGINS_REPO', '.'));
+}
+
+// The plugin-checkout selection catalog: every plugin directory carrying a
+// manifest, paired with its migrated provider consumer when it has one. Args
+// default to the release input so every command resolves the same split.
+function releaseSelection(args?: string[]) {
+  const repo = pluginsRepository();
+  const argv = args ?? env('PLUGIN_ARGS', '--all').split(/\s+/).filter(Boolean);
+  const catalog = readdirSync(join(repo, 'plugins'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(repo, 'plugins', entry.name, 'plugin.json')))
+    .map((entry) => {
+      const id: unknown = JSON.parse(readFileSync(join(repo, 'plugins', entry.name, 'plugin.json'), 'utf8')).id;
+      if (typeof id !== 'string') throw new Error('Invalid manifest id for ' + entry.name);
+      return { directory: entry.name, id, provider: providerConsumers.find((consumer) => consumer.plugin === entry.name) };
+    });
+  return splitProviderPlugins(argv, catalog);
 }
 
 function collectCargoTomls(root: string): string[] {
@@ -283,7 +300,11 @@ const commands: Record<string, () => void | Promise<void>> = {
 
     const cargoToml = readFileSync(resolve('Cargo.toml'), 'utf8');
     setOutput('tiktools_ref', resolveTikToolsRef(cargoToml, env('TIKTOOLS_REF', '')));
-    setOutput('plugin_args', pluginArgs(env('PLUGINS', '')).join(' '));
+    const validated = pluginArgs(env('PLUGINS', ''));
+    setOutput('plugin_args', validated.join(' '));
+    // Validated once here and re-resolved in build-plugins: unknown names
+    // fail the release before any runner spends time on toolchains.
+    setOutput('provider_names', releaseSelection(validated).providers.map((consumer) => consumer.provider).join(' '));
   },
 
   'install-linux-deps'() {
@@ -313,13 +334,19 @@ const commands: Record<string, () => void | Promise<void>> = {
 
   'build-plugins'() {
     const out = resolve(env('OUT_DIR', '../out'));
-    const args = env('PLUGIN_ARGS', '--all').split(/\s+/).filter(Boolean);
-    // Re-validate: the value crosses a workflow boundary before reaching here.
-    pluginArgs(args.filter((arg) => arg !== '--plugin' && arg !== '--all').join(','));
-    if (includesGateway(args)) {
-      run('bun', ['scripts/build-widgets.ts', '--stage'], pluginsRepository());
+    const { providers, legacy } = releaseSelection();
+    const repository = pluginsRepository();
+    if (providers.some((consumer) => consumer.plugin === 'event-gateway')) {
+      run('bun', ['scripts/build-widgets.ts', '--stage'], repository);
     }
-    run('bun', ['scripts/task.ts', 'plugins', ...args, '--out', out]);
+    if (providers.length > 0) {
+      const names = providers.map((consumer) => consumer.provider);
+      run('bun', ['scripts/providers.ts', 'install', ...names], repository);
+      run('bun', ['scripts/release/package-providers.ts', out, requiredPathEnv('PACKER_EXE'), ...names], repository);
+    }
+    if (legacy.length > 0) {
+      run('bun', ['scripts/task.ts', 'plugins', ...legacy, '--out', out]);
+    }
     const built = archives(out);
     if (built.length === 0) throw new Error(`No .plugin archives were produced in ${out}`);
     console.log(`Built ${built.length} archive(s):\n${built.map((name) => `  ${name}`).join('\n')}`);

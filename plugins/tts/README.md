@@ -18,10 +18,11 @@ controls and the doctor report. Everything it does is also available through
 CLI actions, so agents can script the same flows end-to-end.
 
 The first `prepare` action downloads the verified Supertonic model into the
-plugin data directory. `speak` synthesizes a WAV there and returns an
-`audio-play` host intent. The package also provides `audio.play` itself, so a
-single installation can play speech locally without installing a separate audio
-provider; if another provider is installed, TikTools may route playback to it.
+plugin data directory. `speak` writes the synthesized WAV there, and the
+provider plays it through its embedded audio engine when the host polls, so a
+single installation can play speech locally without installing a separate
+audio provider. `tts.audio-stop` stops active players; it does not cancel
+pending inference.
 
 ## CLI flow
 
@@ -182,3 +183,20 @@ Text normalization and sentence segmentation use the `textintel` library, while
 the plugin keeps the final TTS-specific punctuation/tag handling. Voice-cloning
 is embedded locally; remote/shared servers and the advanced HTTP integration
 intentionally remain outside this package. Reverb reference input is WAV-only.
+
+## Prebind provider architecture (experimental)
+
+The speech engine no longer compiles into this plugin. It runs inside the
+pinned `tts-engine` provider binary (built from `providers/crates/tts-engine`
+in this repository), consumed over bounded chunked IPC through the generated
+Prebind Micro client: one JSON request in, one JSON reply out, framed in
+64 KiB slices with a 16 MiB ceiling per message. Typed plugin errors
+round-trip exactly; a transport failure never retries an uncertain action.
+
+This transport carries no cryptography beyond the pinned executable/manifest
+digests verified at install and spawn time — both sides are local pinned
+processes, so there is no network trust boundary. Synthesized WAV output
+files and model bytes never cross the transport; only `tts.audio-preview`
+replies may carry large base64-encoded audio chunks within the caps above.
+Installing and running the plugin requires the provider binary staged by
+`bun scripts/providers.ts install tts-engine`.

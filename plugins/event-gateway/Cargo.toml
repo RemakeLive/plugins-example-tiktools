@@ -5,20 +5,24 @@ edition = "2021"
 publish = false
 description = "Optional TikTools process plugin exposing DomainEvent over loopback HTTP/WebSocket"
 
+[package.metadata.prebind]
+
+[package.metadata.prebind-sdk]
+profile = "micro"
+
 [[bin]]
 name = "event-gateway"
 path = "src/main.rs"
 
 [dependencies]
-getrandom = "0.4.3"
-http = "1.5.0"
-futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-sha2 = "0.10"
-regex = "1.13.1"
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
 tiktools-plugin-sdk.workspace = true
-tokio = { version = "1.54.1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
-tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
-url = "2.5.8"
+# The loopback gateway — HTTP/WebSocket transport, token credentials,
+# subscriptions, OBS bridging and protocol contracts — moved into the
+# project-owned Prebind provider (providers/crates/event-gateway-engine);
+# this plugin consumes it as a thin pinned client and never compiles it.
+prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
 
+[dev-dependencies]
+tiktools-plugin-api.workspace = true

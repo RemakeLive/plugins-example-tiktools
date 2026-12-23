@@ -4,7 +4,15 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[package.metadata.prebind]
+
+[package.metadata.prebind-sdk]
+profile = "micro"
+
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 tiktools-plugin-sdk.workspace = true
-tiktools-audio-rodio = { path = "../../crates/tiktools-audio-rodio" }
+# The rodio/cpal engine moved into the project-owned audio-rodio provider;
+# this plugin consumes playback over IPC and no longer compiles audio backends.
+prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }

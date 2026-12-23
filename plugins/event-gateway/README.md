@@ -1,5 +1,22 @@
 # TikTools Event Gateway process plugin
 
+## Architecture
+
+The plugin binary is a thin host adapter: the entire loopback gateway (HTTP
+and WebSocket transport, bind restriction, token credentials, subscriptions,
+OBS bridging and protocol contracts) lives in the project-owned
+`event-gateway-engine` Prebind provider (`providers/crates/event-gateway-engine`),
+consumed over bounded chunked IPC through the generated pinned client. Plugin
+lifecycle calls, typed actions and domain events cross verbatim as bounded
+JSON wire messages; tokens and socket state never enter this thin process,
+and the server still starts only when the host Initialize call arrives.
+Build and install the provider through `bun scripts/providers.ts build
+event-gateway-engine` and `bun scripts/providers.ts install
+event-gateway-engine` before building the plugin; `cargo test --locked
+--manifest-path providers/Cargo.toml -p event-gateway-engine` runs the full
+gateway suite without external servers or credentials.
+
+
 This optional example plugin subscribes to the generic `DomainEvent` stream
 through `events.subscribe` and exposes it locally:
 

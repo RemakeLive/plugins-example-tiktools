@@ -1,0 +1,314 @@
+name: Project-owned providers
+
+# Builds the heavy-dependency providers only when their inputs change,
+# verifies pins and runs the consumer plugin tests through IPC. Providers
+# are never released: plugins consume exact pins recorded in their
+# manifests, staged as short-lived artifacts keyed by input hash.
+#
+# Toolchain trust order on every run:
+#   1. the vendored SDK is verified against the recorded rc.3 inventory
+#      (`bun scripts/vendor-sdk.ts verify`) — the tracked reference state;
+#   2. the bundle-aware Prebind CLI is built from the exact
+#      pinned commit below, its SDK exported and verified against the pin
+#      the export itself reports, and ONLY the verified `crates` overlaid
+#      into the CI workspace vendor — the tracked vendor tree is never
+#      edited;
+#   3. the packer is built from the exact pinned toolchain commit, and the
+#      install smoke compiles inside the exact pinned runtime checkout.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - experiment/prebind-providers-v2
+    paths:
+      - 'providers/**'
+      - 'vendor/prebind-sdk/**'
+      - 'scripts/providers.ts'
+      - 'scripts/vendor-sdk.ts'
+      - 'scripts/lib/**'
+      - 'scripts/package-prebind-plugin.ts'
+      - 'scripts/prebind-install-smoke.rs'
+      - 'scripts/release/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/tiktools-provider-*.rs'
+      - 'crates/tiktools-remote-plan.rs'
+      - 'crates/tiktools-audio-rodio/**'
+      - 'plugins/**'
+      - '.github/workflows/providers.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: providers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUSTUP_TOOLCHAIN: 1.100.1
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  # Prebind #2 supplies child environment exclusions for the remote planner.
+  PREBIND_REV: d0beb442c917ba8580531ebda71a35a377ff5a73
+  PACKER_REV: 19944ef50aac0947af3326504ad97b6b9fcc3ced
+  RUNTIME_REV: 9b5eb30d95b4c503a0114a2f578b92932d694875
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: Verify clean provider manifests
+        run: bun scripts/providers.ts check-source
+      - name: Use a short Cargo home on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        # Match the toolchain release job: Vize fixture paths exceed MAX_PATH.
+        run: |
+          "CARGO_HOME=D:\c" >> $env:GITHUB_ENV
+          "D:\c\bin" >> $env:GITHUB_PATH
+      - name: Install Rust
+        run: rustup toolchain install "${{ env.RUSTUP_TOOLCHAIN }}" --profile minimal
+      - name: Set the ORT download cache path
+        shell: bash
+        run: echo "ORT_CACHE_DIR=$RUNNER_TEMP/ort-cache" >> "$GITHUB_ENV"
+      - name: Verify the vendored SDK against the blessed rc.3 pin
+        # The tracked vendor reference state is always checked first; the
+        # pinned overlay below happens only inside this CI workspace.
+        run: bun scripts/vendor-sdk.ts verify
+      - name: Build the pinned Prebind CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/prebind-src
+          cd /tmp/prebind-src
+          git init -q .
+          git remote add origin https://github.com/RemakeLive/prebind
+          git fetch -q --depth 1 origin "$PREBIND_REV"
+          git checkout -q FETCH_HEAD
+          cargo build --release --locked -p prebind-builder
+          exe=target/release/prebind-builder
+          out="$HOME/.cargo/bin/cargo-prebind"
+          if [ -n "${CARGO_HOME:-}" ]; then out="$CARGO_HOME/bin/cargo-prebind"; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then exe="$exe.exe"; out="$out.exe"; fi
+          mkdir -p "$(dirname "$out")"
+          cp "$exe" "$out"
+          check=$(cargo prebind 2>&1 || true)
+          echo "$check" | grep -q "PREBIND-E100"
+          pwd > /tmp/prebind-src-path
+      - name: Export and verify the pinned SDK, overlay crates only
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=$(cat /tmp/prebind-src-path)
+          rm -rf /tmp/prebind-sdk-out
+          (cd "$src" && cargo prebind sdk export /tmp/prebind-sdk-out) | tee sdk-export.txt
+          pin=$(sed -n 's/^index_sha256=\([0-9a-f]\{64\}\).*$/\1/p' sdk-export.txt)
+          [ -n "$pin" ] || { echo "export did not report an index pin"; exit 1; }
+          echo "exported sdk pin: $pin"
+          cargo prebind sdk verify /tmp/prebind-sdk-out "$pin"
+          # Overlay ONLY the verified crates into the CI workspace vendor;
+          # the tracked vendor tree remains the blessed rc.3 state.
+          for crate in /tmp/prebind-sdk-out/crates/*/; do
+            name=$(basename "$crate")
+            rm -rf "vendor/prebind-sdk/crates/$name"
+            cp -r "$crate" "vendor/prebind-sdk/crates/$name"
+          done
+          echo "overlaid sdk crates: $(ls vendor/prebind-sdk/crates | tr '\n' ' ')"
+      - name: Build the pinned packer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/packer-src && cd /tmp/packer-src
+          git init -q .
+          git remote add origin https://github.com/RemakeLive/tiktools-toolchain
+          git fetch -q --depth 1 origin "$PACKER_REV"
+          git checkout -q FETCH_HEAD
+          cargo build --release --locked -p tiktools-plugin-devkit
+          exe=/tmp/packer-src/target/release/tiktools-plugin
+          if [ "$RUNNER_OS" = "Windows" ]; then exe="$(cygpath -am "$exe.exe")"; fi
+          echo "PACKER_EXE=$exe" >> "$GITHUB_ENV"
+          "$exe" --help >/dev/null 2>&1 || true
+          test -x "$exe" || test -f "$exe"
+      - name: Input hashes
+        id: inputs
+        run: bun scripts/providers.ts hash-inputs | tee hashes.txt
+      - name: Cache provider builds
+        id: cache-providers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            providers/target
+            providers/dist
+            ${{ env.CARGO_HOME || '~/.cargo' }}/registry
+            ${{ env.CARGO_HOME || '~/.cargo' }}/git
+          key: providers-${{ runner.os }}-${{ env.PREBIND_REV }}-${{ hashFiles('providers/Cargo.lock', 'scripts/providers.ts', 'scripts/lib/prebind-assets.ts') }}-${{ hashFiles('hashes.txt') }}
+          restore-keys: |
+            providers-${{ runner.os }}-${{ env.PREBIND_REV }}-${{ hashFiles('providers/Cargo.lock', 'scripts/providers.ts', 'scripts/lib/prebind-assets.ts') }}-
+            providers-${{ runner.os }}-${{ env.PREBIND_REV }}-
+      - name: Cache ORT downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.ORT_CACHE_DIR }}
+          key: ort-cache-${{ runner.os }}-v1
+      - name: Verify cached provider outputs
+        # An exact cache hit skips the expensive rebuild ONLY when the
+        # restored pins actually validate; anything less rebuilds.
+        if: steps.cache-providers.outputs.cache-hit == 'true'
+        id: cached-verify
+        continue-on-error: true
+        run: bun scripts/providers.ts verify
+      - name: Install ALSA
+        if: runner.os == 'Linux' && steps.cached-verify.outcome != 'success'
+        run: bun scripts/release/cli.ts install-linux-deps
+      - name: Fetch provider dependencies
+        if: steps.cached-verify.outcome != 'success'
+        run: cargo fetch --locked --manifest-path providers/Cargo.toml
+      - name: Build providers
+        # Online by default: a cold ORT cache must download the prebuilt
+        # runtime binaries; PREBIND_PROVIDER_OFFLINE=1 is only for deliberate
+        # fully-cached rebuild verification, never for CI cold paths.
+        if: steps.cached-verify.outcome != 'success'
+        shell: bash
+        run: bun scripts/providers.ts build
+      - name: Record pins
+        shell: bash
+        run: bun scripts/providers.ts pins | tee providers-dist-pins.txt
+      - name: Install providers into consumer plugins
+        shell: bash
+        run: bun scripts/providers.ts install
+      - name: Verify pins
+        shell: bash
+        run: bun scripts/providers.ts verify
+      - name: Run consumer plugin tests through IPC
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --release -p tiktools-textintel-plugin
+          cargo test --release -p tiktools-moderation-plugin
+          cargo test --release -p tiktools-vad-plugin
+          cargo test --release -p tiktools-audio-process-plugin
+          cargo test --release --locked -p sonicboom-backend
+          # Headless Linux runners have no Vulkan driver: the tts gpu test
+          # registers the WebGPU EP, and Dawn's teardown segfaults the test
+          # binary on exit. TIKTOOLS_TTS_EP=cpu is the provider's escape
+          # hatch for driverless machines. Windows keeps the real GPU
+          # registration check, so the override is scoped to Linux only.
+          if [ "$RUNNER_OS" = Linux ]; then export TIKTOOLS_TTS_EP=cpu; fi
+          (cd providers && cargo test --release --locked)
+      - name: Build packaged consumer binaries
+        # Compile-time packaged mode pins the staged lock and disables every
+        # development fallback, exactly what the packed archives rely on.
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PREBIND_PACKAGED=1
+          cargo build --release --locked \
+            -p tiktools-tts-plugin -p tiktools-textintel-plugin -p sonicboom-backend \
+            -p tiktools-event-gateway -p tiktools-sonora-plugin -p tiktools-remote-control-plugin
+      - name: Pack consumer plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ptarget=win32-x64-msvc
+            rtriple=x86_64-pc-windows-msvc
+            suffix=.exe
+          else
+            ptarget=linux-x64-gnu
+            rtriple=x86_64-unknown-linux-gnu
+            suffix=
+          fi
+          mkdir -p packed
+          # A tiny deterministic asset isolates the installed widget routing
+          # check from frontend builds; the release flow stages the real UI.
+          mkdir -p plugins/event-gateway/dist/widgets/overlay
+          printf '%s\n' '<!doctype html><title>Packaged Gateway widget</title>' \
+            > plugins/event-gateway/dist/widgets/overlay/index.html
+          tiver=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("plugins/textintel/plugin.json","utf8")).version)')
+          ttsver=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("plugins/tts/plugin.json","utf8")).version)')
+          echo "textintel-$tiver-$ptarget.plugin" > packed/textintel-name.txt
+          echo "tts-$ttsver-$ptarget.plugin" > packed/tts-name.txt
+          sbver=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("plugins/sonicboom/plugin.json","utf8")).version)')
+          echo "sonicboom-$sbver-$ptarget.plugin" > packed/sonicboom-name.txt
+          bun scripts/package-prebind-plugin.ts \
+            --plugin-dir plugins/textintel \
+            --entry "target/release/tiktools-textintel$suffix" \
+            --target "$ptarget" --rust-target "$rtriple" \
+            --output "packed/textintel-$tiver-$ptarget.plugin" \
+            --packer "$PACKER_EXE"
+          bun scripts/package-prebind-plugin.ts \
+            --plugin-dir plugins/tts \
+            --entry "target/release/tiktools-tts-plugin$suffix" \
+            --target "$ptarget" --rust-target "$rtriple" \
+            --output "packed/tts-$ttsver-$ptarget.plugin" \
+            --packer "$PACKER_EXE"
+          bun scripts/package-prebind-plugin.ts \
+            --plugin-dir plugins/sonicboom \
+            --prebind-dir plugins/sonicboom/backend/.prebind \
+            --entry "target/release/sonicboom-backend$suffix" \
+            --target "$ptarget" --rust-target "$rtriple" \
+            --output "packed/sonicboom-$sbver-$ptarget.plugin" \
+            --packer "$PACKER_EXE"
+          for spec in event-gateway:event-gateway sonora:tiktools-sonora-plugin remote-control:tiktools-remote-control-plugin; do
+            plugin="${spec%%:*}"
+            binary="${spec#*:}"
+            version=$(bun -e 'console.log((await Bun.file(process.argv[1]).json()).version)' "plugins/$plugin/plugin.json")
+            echo "$plugin-$version-$ptarget.plugin" > "packed/$plugin-name.txt"
+            bun scripts/package-prebind-plugin.ts \
+              --plugin-dir "plugins/$plugin" \
+              --entry "target/release/$binary$suffix" \
+              --target "$ptarget" --rust-target "$rtriple" \
+              --output "packed/$plugin-$version-$ptarget.plugin" \
+              --packer "$PACKER_EXE"
+          done
+          ls -la packed
+      - name: Compile the install smoke inside the pinned runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/runtime-src && cd /tmp/runtime-src
+          git init -q .
+          git remote add origin https://github.com/RemakeLive/tiktools-plugin-runtime
+          git fetch -q --depth 1 origin "$RUNTIME_REV"
+          git checkout -q FETCH_HEAD
+          mkdir -p crates/tiktools-plugin-installer/examples
+          cp "$GITHUB_WORKSPACE/scripts/prebind-install-smoke.rs" \
+            crates/tiktools-plugin-installer/examples/prebind_install_smoke.rs
+          cargo build --release --locked -p tiktools-plugin-installer --example prebind_install_smoke
+      - name: Run install smokes against the packed archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            smoke=/tmp/runtime-src/target/release/examples/prebind_install_smoke.exe
+          else
+            smoke=/tmp/runtime-src/target/release/examples/prebind_install_smoke
+          fi
+          "$smoke" "packed/$(cat packed/textintel-name.txt)" textintel
+          "$smoke" "packed/$(cat packed/tts-name.txt)" tts
+          "$smoke" "packed/$(cat packed/sonicboom-name.txt)" sonicboom
+          "$smoke" "packed/$(cat packed/event-gateway-name.txt)" event-gateway
+          "$smoke" "packed/$(cat packed/sonora-name.txt)" sonora
+          "$smoke" "packed/$(cat packed/remote-control-name.txt)" remote-control
+      - name: Keep the verified plugin archives for manual host testing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prebind-plugin-smokes-${{ runner.os }}
+          path: packed/*.plugin
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: providers-dist-${{ runner.os }}
+          path: |
+            providers/dist/**
+            providers-dist-pins.txt
+          retention-days: 3

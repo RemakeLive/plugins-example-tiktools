@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "protocol": 2,
+  "package_version": "1.0.0",
+  "name": "event_gateway",
+  "version": 1,
+  "api": "EventGateway",
+  "docs": [
+    " Wire contract for the Event Gateway provider: the exact input to",
+    " `cargo prebind export`, containing only the exports module. Plugin",
+    " lifecycle calls and typed actions cross as bounded chunked JSON messages",
+    " assembled by the session exchange; no tokens or socket state cross",
+    " this surface."
+  ],
+  "types": [],
+  "methods": [
+    {
+      "name": "begin",
+      "docs": [
+        " Starts receiving one wire message of exactly `len` bytes."
+      ],
+      "params": [
+        {
+          "name": "len",
+          "docs": [],
+          "shape": {
+            "kind": "primitive",
+            "shape": "u64"
+          }
+        }
+      ],
+      "output": {
+        "kind": "primitive",
+        "shape": "unit"
+      }
+    },
+    {
+      "name": "push",
+      "docs": [
+        " Appends one bounded chunk to the in-flight message."
+      ],
+      "params": [
+        {
+          "name": "chunk",
+          "docs": [],
+          "shape": {
+            "kind": "primitive",
+            "shape": "bytes"
+          }
+        }
+      ],
+      "output": {
+        "kind": "primitive",
+        "shape": "unit"
+      }
+    },
+    {
+      "name": "execute",
+      "docs": [
+        " Dispatches the complete assembled message to the plugin exactly once",
+        " and stages the bounded reply. Returns the reply length in bytes."
+      ],
+      "params": [],
+      "output": {
+        "kind": "primitive",
+        "shape": "u64"
+      }
+    },
+    {
+      "name": "pull",
+      "docs": [
+        " Returns the next bounded chunk of the staged reply."
+      ],
+      "params": [],
+      "output": {
+        "kind": "primitive",
+        "shape": "bytes"
+      }
+    },
+    {
+      "name": "reset",
+      "docs": [
+        " Drops any in-flight message or unread reply without dispatching."
+      ],
+      "params": [],
+      "output": {
+        "kind": "primitive",
+        "shape": "unit"
+      }
+    }
+  ]
+}
