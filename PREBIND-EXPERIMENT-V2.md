@@ -1,12 +1,12 @@
 # Prebind provider experiment v2 — project-owned providers
 
-**Status: four plugins migrated and validated end-to-end through IPC
-(textintel, moderation, audio-process, vad); moderation additionally validated
-with the real 405 MB model on WebGPU. CI green on Linux AND Windows
-(providers build, pins verify, consumer tests pass through IPC on both).
-tts and sonicboom are assessed with evidence but not migrated (time-boxed);
-event-gateway is assessed as not-worth-it. Every unmeasured or incomplete
-item is labeled as such.**
+**Status: five plugins migrated to repository-owned providers**: textintel,
+moderation, audio-process, vad and tts. The first four passed IPC tests on
+Linux and Windows in the original matrix. The packaging follow-up installed
+textintel, moderation and tts on Linux using the real TikTools installer.
+Moderation ran its 405 MB model on WebGPU; the TTS install smoke tested long
+audio previews and host actions, not speech model inference. Sonicboom
+remains in-process; extracting event-gateway does not offer a measured gain.
 
 ## Environment
 
@@ -170,6 +170,13 @@ on the machine running a packaged plugin.
   remained separate plugin data; the archive carried the provider and
   `libwebgpu_dawn.so`. Classification took about 130 ms. Modifying the
   installed shared library blocked startup with a companion digest mismatch.
+- `tts`: same install path, pinned `tts-engine` bundle, and a single
+  provider session behind the host adapter. The installed plugin returned a
+  30-second audio preview (1,440,044-byte WAV, base64-encoded over 64 KiB
+  chunks) without increasing Prebind's frame limit. `doctor`, polling, the
+  original unsupported-action error, and a subsequent status request also
+  passed. The smoke did not download speech models or test model inference
+  or audio-device playback.
 - `scripts/package-prebind-plugin.ts` now packages the verified executable,
   lock, and declared bundle files; it does not ship build-time bindings.
   This path still requires experimental CLI and packer builds. Native
@@ -265,16 +272,13 @@ rebuilds do not self-verify on Windows.
 ## Prebind core gaps ordered by impact (updated)
 
 1. ~~Exact dependency pins~~ — fixed in rc.3.
-2. **Companion shared libraries have no first-class packaging story** —
-   the artifact staging copies exactly one file; ort-class providers need
-   the pre-staging workaround implemented here. A documented mechanism
-   (artifact directories instead of single files) would remove the
-   chicken-and-egg install dance. Highest-value core improvement found
-   this pass.
-3. **1 MiB frame cap with no chunked large-output idiom** — irrelevant for
-   the control planes migrated so far; the binding constraint for tts-class
-   audio output. Note vad/audio avoid it by never sending media over IPC —
-   the correct design wherever possible.
+2. **Companion shared libraries** — verified bundles now address this
+   for local Lite/Micro installs and packages. Standard registry, catalog
+   and persistent development sessions still do not support bundles.
+3. **1 MiB per frame** — unchanged. TTS chunks large preview replies in
+   64 KiB slices, bounded by the host protocol's 16 MiB message limit.
+   Synthesized files stay on disk; VAD and playback use small control
+   messages.
 4. **Pull-only channels** — vad polls; acceptable for its 100 ms-scale
    event loop, adds idle wakeups.
 5. **Per-thread generated sessions** — the shared-client pattern is
@@ -294,29 +298,25 @@ rebuilds do not self-verify on Windows.
    itself no longer needs those capabilities, a genuine isolation
    improvement. A pin is not a sandbox: providers run with full user
    permissions; the win is capability concentration, not confinement.
-- Companion libraries are not covered by the provider pin — the pin hashes
-   the executable only. `libwebgpu_dawn.so` rides along unverified beyond
-   the artifact directory's owner-only permissions. A gap worth closing in
-   the packaging story (the dist tree does record them in companions.json,
-   but nothing hashes them into the pin).
+- For bundled providers the bundle pin covers the manifest, which pins both
+  the executable and every declared companion. Undeclared or altered files
+  are rejected before spawn. This does not pin OS-supplied system libraries
+  or separately downloaded model assets.
 - No loopback networking anywhere in the migrated design.
 
-## tts and sonicboom — assessed, not migrated (time-boxed)
+## TTS, SonicBoom and Event Gateway
 
-**tts**: the same extraction shape as moderation applies (ort session,
-model files by path, GPU EP selection in the provider). Two real design
-constraints documented for whoever picks it up: synthesized audio output
-exceeds the 1 MiB frame cap for long messages and must either stream in
-≤ 64 KiB pull-chunks or — better, mirroring the vad lesson — never cross
-IPC at all (the provider writes audio to a file/device and the control
-plane stays small; the playback side already exists via tiktools-audio-rodio,
-which tts also uses). The ASR/symphonia decode chain is provider-internal
-and unconstrained. Estimated effort: the largest of the set; the moderation
-companion-library groundwork is done.
+**TTS**: the provider owns the original synthesis, ASR, and audio code and
+keeps a single session for the plugin instance. The TikTools adapter forwards
+the existing host actions and preserves typed errors. Synthesis keeps its
+file-based output; audio-preview replies use bounded chunks because the
+existing host action returns base64. The real packaged preview passed on
+Linux; real-model synthesis, ASR, and physical audio playback need separate
+checks.
 
 **sonicboom**: playback control is coarse-grained and the heavy deps
 (reqwest/tokio) also serve non-playback logic, so extraction yield is
-partial. Not worth it ahead of tts.
+partial. No migration is claimed.
 
 **event-gateway**: verdict unchanged — architecturally inverted, not worth
 it. The plugin IS the inbound server.
@@ -328,22 +328,16 @@ argument is now measured, not projected: the moderation iteration cost
 drops 112 s → 1 s per no-change rebuild and 209 s → ~67 s cold, at an IPC
 overhead under half a percent of the operation cost, with the real model
 on the real GPU backend validating the wire end-to-end. Migration order
-confirmed: moderation (done) → textintel (done) → audio-process (done) →
-vad (done) → tts → sonicboom; event-gateway and the light plugins stay
-in-process. Blocking conditions before production adoption:
-
-1. rc.3 or later published (the composability fix is load-bearing) —
-   draft exists and is validated.
-2. The packager executable-bit gap for runtime files fixed in
-   tiktools-plugin-runtime/TikTools-app (small, well-scoped).
-3. Companion-library pinning/story decided (either prebind artifact
-   directories or packager-side hashing).
-4. tts migrated or explicitly deferred. ~~Windows matrix green~~ — done:
-   run 51186225167 is green on ubuntu-24.04 and windows-latest.
+confirmed: moderation, textintel, audio-process, VAD and TTS now use
+repository-owned providers. SonicBoom, event-gateway, and the light plugins
+stay in-process. Production adoption still needs a distributed bundle-aware
+SDK, a TikTools toolchain that uses the new packer, and native packaged
+acceptance tests. The earlier Windows run `51186225167` tested IPC, not
+installation of these `.plugin` archives.
 
 ## Open items (not done in this pass)
 
-- tts migration (design constraints documented above).
+- Full TTS model and device coverage, including ASR and playback.
 - Cross-machine reproducibility of provider pins (same-machine measured:
   reproducible on Linux, not on Windows).
 - RSS of provider under sustained load; the mmap/VRAM accounting question.

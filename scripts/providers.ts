@@ -39,19 +39,44 @@ const providersDir = join(root, "providers");
 // never silently ship every DLL found in the shared Cargo target directory;
 // for them a missing companion manifest is a hard validation error, never a
 // silent "no-DLL build".
-const bundledProviders = new Set(["moderation-d1"]);
+const bundledProviders = new Set(["moderation-d1", "tts-engine"]);
 
-function hashTree(dir: string): string {
-  const hash = createHash("sha256");
-  const walk = (d: string) => {
-    for (const entry of readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+// Domain-prefixed input hashing: every hashed entry carries its full
+// domain-qualified path (`crate:<name>/...`, `wire:crates/...`,
+// `dep:crates/...`) so identical bytes in different roles can never collide
+// into the same cache identity. Extra inputs are explicit per provider —
+// tiktools-audio-rodio is shared with the sibling audio-rodio provider, and
+// the wire source is shared with the thin consumer — so a change in either
+// must invalidate the tts-engine build identity.
+const extraInputs: Record<string, [string, string][]> = {
+  "tts-engine": [
+    ["wire", "crates/tiktools-tts-wire.rs"],
+    ["dep", "crates/tiktools-audio-rodio"],
+  ],
+};
+
+function hashTreeInto(hash: ReturnType<typeof createHash>, dir: string, prefix: string) {
+  const walk = (d: string, rel: string) => {
+    for (const entry of readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       if (entry.name === "target") continue;
       const p = join(d, entry.name);
-      if (entry.isDirectory()) walk(p);
-      else if (entry.isFile()) { hash.update(entry.name); hash.update(readFileSync(p)); }
+      const qualified = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) walk(p, qualified);
+      else if (entry.isFile()) { hash.update(qualified); hash.update(readFileSync(p)); }
     }
   };
-  walk(dir);
+  walk(dir, prefix);
+}
+
+function inputHash(p: string): string {
+  const hash = createHash("sha256");
+  hashTreeInto(hash, join(providersDir, "crates", p), `crate:${p}`);
+  for (const [domain, rel] of extraInputs[p] ?? []) {
+    const abs = join(root, rel);
+    if (!existsSync(abs)) throw Error(`${p}: missing hash input ${rel}`);
+    if (statSync(abs).isDirectory()) hashTreeInto(hash, abs, `${domain}:${rel}`);
+    else { hash.update(`${domain}:${rel}`); hash.update(readFileSync(abs)); }
+  }
   return hash.digest("hex");
 }
 function providers(): string[] {
@@ -145,12 +170,17 @@ function validateProvider(p: string): { exe: string; pin: string; bundlePin: str
 
 if (command === "hash-inputs") {
   for (const p of all) {
-    console.log(`${p} ${hashTree(join(providersDir, "crates", p))}`);
+    console.log(`${p} ${inputHash(p)}`);
   }
 } else if (command === "build") {
   for (const p of all) {
-    console.log(`building ${p} (input hash ${hashTree(join(providersDir, "crates", p))})`);
-    run(["cargo", "build", "--release", "--locked", "--offline", "-p", p], providersDir);
+    console.log(`building ${p} (input hash ${inputHash(p)})`);
+    // Builds are online by default: the first ORT build must download its
+    // prebuilt runtime binaries, and locking that behind a flag produced
+    // confusing first-run failures. Set PREBIND_PROVIDER_OFFLINE=1 only
+    // for deliberate fully-cached rebuild verification.
+    const offline = process.env.PREBIND_PROVIDER_OFFLINE === "1" ? ["--offline"] : [];
+    run(["cargo", "build", "--release", "--locked", ...offline, "-p", p], providersDir);
   }
   // Stage binaries + pins into providers/dist/<name>/.
   for (const p of all) {
@@ -230,7 +260,7 @@ if (command === "hash-inputs") {
   // Re-run cargo prebind add+install for every consumer plugin so the
   // gitignored .prebind/ staging regenerates on a clean checkout. install
   // only touches consumers whose provider is explicitly selected.
-  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"], ["plugins/audio-process", "audio-rodio", "audio"], ["plugins/vad", "vad-capture", "vad"]];
+  const consumers: [string, string, string][] = [["plugins/textintel", "textintel-engine", "textintel"], ["plugins/moderation", "moderation-d1", "moderation"], ["plugins/audio-process", "audio-rodio", "audio"], ["plugins/vad", "vad-capture", "vad"], ["plugins/tts", "tts-engine", "tts"]];
   for (const [plugin, provider, api] of consumers) {
     if (!all.includes(provider)) continue;
     const { exe, pin, bundlePin } = validateProvider(provider);

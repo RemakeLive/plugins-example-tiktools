@@ -15,8 +15,9 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
-import { dirname } from "node:path";
 import { createHash } from "node:crypto";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, relative } from "node:path";
 
 export const BUNDLE_FILE = "provider.bundle";
 export const MAX_MANIFEST_BYTES = 16 * 1024;
@@ -188,19 +189,57 @@ export function renderBundleManifest(
 export const COMPANION_PATTERN = /^(libwebgpu.*\.so.*|webgpu_dawn\.dll|onnxruntime.*\.(dll|so.*)|libonnxruntime.*\.so.*)$/;
 
 /**
+ * The cache root ORT stages its prebuilt download binaries under. An
+ * explicit `ORT_CACHE_DIR` wins; otherwise the compiler's own default:
+ * `$XDG_CACHE_HOME/ort.pyke.io` (falling back to `~/.cache` when the
+ * variable is absent or relative) on Linux and
+ * `%LOCALAPPDATA%\ort.pyke.io` on Windows.
+ */
+export function ortCacheDir(): string {
+  if (process.env.ORT_CACHE_DIR) return process.env.ORT_CACHE_DIR;
+  if (process.platform === "win32") {
+    return join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "ort.pyke.io");
+  }
+  const xdg = process.env.XDG_CACHE_HOME ?? "";
+  const base = isAbsolute(xdg) ? xdg : join(homedir(), ".cache");
+  return join(base, "ort.pyke.io");
+}
+
+function insideOrtCache(resolved: string): boolean {
+  let cacheReal: string;
+  try {
+    cacheReal = realpathSync(ortCacheDir());
+  } catch {
+    // A missing cache directory cannot contain anything: not allowed.
+    return false;
+  }
+  const rel = relative(cacheReal, resolved);
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+}
+
+/**
  * Copies one native build output into dist as a regular file. ORT outputs
- * may be symlinks (`libfoo.so` -> `libfoo.so.1`): a link resolving to a
- * regular shared library inside the same release directory is materialized
- * as the target bytes under the link's own name (the soname the loader
- * looks up); anything else is rejected.
+ * are typically symlinks, either versioned soname chains inside the build
+ * directory (`libfoo.so` -> `libfoo.so.1`) or links into the ORT download
+ * cache, which is how upstream ort-sys stages prebuilt binaries. A symlink
+ * is materialized as the target bytes under the link's own name (the soname
+ * the loader looks up) only when its realpath is exactly inside the real
+ * build directory or beneath the real ORT cache root; anything else —
+ * dangling links, non-file targets, unrelated provenance — is rejected.
+ * The invariant is that dist never contains a symlink and every copied byte
+ * stream is pinned in the bundle manifest and re-verified before packaging
+ * and at spawn time, so provenance cannot silently authorize different
+ * content. Regular files and materialized targets must both be regular
+ * files within the shared companion size cap before any byte is copied.
  */
 export function copyCompanionMaterialized(source: string, destination: string): void {
+  const buildDir = realpathSync(dirname(source));
   const stat = lstatSync(source);
   let regular = source;
   if (stat.isSymbolicLink()) {
     const resolved = realpathSync(source);
-    if (dirname(resolved) !== dirname(source)) {
-      throw new Error(`companion symlink escapes the release directory: ${source}`);
+    if (dirname(resolved) !== buildDir && !insideOrtCache(resolved)) {
+      throw new Error(`companion symlink has neither build-tree nor ORT-cache provenance: ${source}`);
     }
     if (!statSync(resolved).isFile()) {
       throw new Error(`companion symlink does not resolve to a regular file: ${source}`);
@@ -208,6 +247,10 @@ export function copyCompanionMaterialized(source: string, destination: string): 
     regular = resolved;
   } else if (!stat.isFile()) {
     throw new Error(`companion is not a regular file: ${source}`);
+  }
+  const size = statSync(regular).size;
+  if (size > MAX_COMPANION_BYTES) {
+    throw new Error(`companion exceeds the ${MAX_COMPANION_BYTES}-byte cap: ${source}`);
   }
   copyFileSync(regular, destination);
 }

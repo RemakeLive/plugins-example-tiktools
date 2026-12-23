@@ -168,6 +168,47 @@ and the runtime-file-executable packer: neither is part of the published
 rc.3 toolchain yet, and the vendored SDK here still tracks the published
 release. Do not run them against rc.3 artifacts.
 
+### Using the experimental pinned toolchain without touching the vendor tree
+
+The tracked `vendor/prebind-sdk` remains the blessed published rc.3 state —
+verify it first (`bun scripts/vendor-sdk.ts verify`) and never edit it for
+the experiment. The experimental SDK is overlaid per checkout exactly the
+way the providers workflow does it:
+
+```bash
+# 1. Check out the exact pinned Prebind commit and build the CLI.
+git init /tmp/prebind-src && cd /tmp/prebind-src
+git remote add origin https://github.com/RemakeLive/prebind
+git fetch --depth 1 origin 809d7f7189293d11424e914d5232e9c0ca28c612
+git checkout FETCH_HEAD
+cargo build --release --locked -p prebind-builder
+cp target/release/prebind-builder ~/.cargo/bin/cargo-prebind   # plus .exe on Windows
+
+# 2. Export the SDK, verify it against the pin the export itself reports,
+#    and overlay ONLY the verified crates into this checkout's vendor.
+cd /tmp/prebind-src && cargo prebind sdk export /tmp/prebind-sdk-out
+pin=<index_sha256 printed by the export>
+cargo prebind sdk verify /tmp/prebind-sdk-out "$pin"
+for crate in /tmp/prebind-sdk-out/crates/*/; do
+  name=$(basename "$crate")
+  rm -rf "<this-checkout>/vendor/prebind-sdk/crates/$name"
+  cp -r "$crate" "<this-checkout>/vendor/prebind-sdk/crates/$name"
+done
+```
+
+The packer comes from the exact pinned toolchain commit
+`89c805252401229a5a31d057c62c52311db42b4b` (`cargo build --release --locked
+-p tiktools-plugin-devkit` in a `https://github.com/RemakeLive/tiktools-toolchain`
+checkout), and `scripts/prebind-install-smoke.rs` compiles inside the exact
+pinned runtime commit `1a3bb112b0d2c4f959c4db83baaf233c9458bce1` as
+`crates/tiktools-plugin-installer/examples/prebind_install_smoke.rs` — it
+carries no manifest of its own and uses only the installer crate's existing
+dependencies.
+
+Provider builds are online by default because the first ORT build must
+download its prebuilt runtime binaries; set `PREBIND_PROVIDER_OFFLINE=1`
+only for deliberate fully-cached rebuild verification.
+
 ## Releases
 
 The **Release plugins** workflow (`.github/workflows/release.yml`) is manual:

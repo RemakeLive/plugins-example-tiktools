@@ -1,0 +1,505 @@
+//! End-to-end install smoke for packed Prebind consumer plugins, compiled
+//! inside the pinned runtime checkout as
+//! `crates/tiktools-plugin-installer/examples/prebind_install_smoke.rs`
+//! (no manifest of its own; it uses exactly the installer crate's existing
+//! dependencies). The framed process protocol is written by hand here —
+//! four-byte little-endian length + JSON body — because the installer crate
+//! exposes no frame helpers; the shapes mirror the host exactly.
+//!
+//! Usage: prebind_install_smoke <archive-path> <textintel|tts>
+//!
+//! Positive leg: real Installer prepare/commit with no hooks, spawn the
+//! installed entry with an empty PATH and no development checkout access,
+//! prove real engine output. Negative leg: mutate one provider byte
+//! discovered from the installed `.prebind/prebind.lock`, respawn, and
+//! assert the explicit pin/digest failure surfaces instead of execution.
+
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use tiktools_plugin_api::HostCompat;
+use tiktools_plugin_installer::{
+    CommitOptions, Consent, Installer, InstallerConfig, NoopHooks, NoopReporter, PackageOrigin,
+    SignaturePolicy,
+};
+use tiktools_plugin_package::TrustStore;
+
+fn frame(value: &serde_json::Value) -> Vec<u8> {
+    let body = serde_json::to_vec(value).unwrap();
+    let mut out = (body.len() as u32).to_le_bytes().to_vec();
+    out.extend_from_slice(&body);
+    out
+}
+
+/// Kill+wait on drop so an assertion failure never leaves a plugin or
+/// provider process tree running behind the harness.
+struct ChildGuard(Child);
+
+impl ChildGuard {
+    fn kill(mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+struct Driver {
+    child: ChildGuard,
+    responses: mpsc::Receiver<serde_json::Value>,
+}
+
+fn spawn_plugin(
+    entry: &Path,
+    install_dir: &Path,
+    data_dir: &Path,
+    cwd: &Path,
+    empty_bin: &Path,
+    id: &str,
+    version: &str,
+) -> Driver {
+    std::fs::create_dir_all(cwd).unwrap();
+    std::fs::create_dir_all(data_dir).unwrap();
+    std::fs::create_dir_all(empty_bin).unwrap();
+    let mut command = Command::new(entry);
+    command
+        .current_dir(cwd)
+        .env_clear()
+        .env("PATH", empty_bin)
+        .env("TIKTOOLS_PLUGIN_ID", id)
+        .env("TIKTOOLS_PLUGIN_VERSION", version)
+        .env("TIKTOOLS_PLUGIN_DATA_DIR", data_dir)
+        .env("TIKTOOLS_PLUGIN_DIRECTORY", install_dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    // Windows process creation needs the system directory variables; nothing
+    // else is inherited, so no shell, checkout or toolchain path can leak in.
+    for var in ["SystemRoot", "WINDIR", "TMP", "TEMP"] {
+        if let Ok(value) = std::env::var(var) {
+            command.env(var, value);
+        }
+    }
+    let mut child = command.spawn().expect("spawn installed plugin");
+    let mut stdout = child.stdout.take().unwrap();
+    let (tx, responses) = mpsc::channel();
+    std::thread::spawn(move || loop {
+        let mut len = [0_u8; 4];
+        if stdout.read_exact(&mut len).is_err() {
+            return;
+        }
+        let len = u32::from_le_bytes(len) as usize;
+        if len > 16 * 1024 * 1024 {
+            return;
+        }
+        let mut body = vec![0_u8; len];
+        if stdout.read_exact(&mut body).is_err() {
+            return;
+        }
+        if tx.send(serde_json::from_slice(&body).unwrap()).is_err() {
+            return;
+        }
+    });
+    Driver {
+        child: ChildGuard(child),
+        responses,
+    }
+}
+
+fn call(driver: &mut Driver, id: &str, payload: serde_json::Value) -> serde_json::Value {
+    let request = serde_json::json!({
+        "protocolVersion": 1,
+        "id": id,
+        "method": "call",
+        "payload": payload,
+    });
+    let bytes = frame(&request);
+    driver
+        .child
+        .0
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(&bytes)
+        .unwrap();
+    driver.child.0.stdin.as_mut().unwrap().flush().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        assert!(
+            remaining > Duration::ZERO,
+            "timed out waiting for response to {id}"
+        );
+        if let Ok(response) = driver
+            .responses
+            .recv_timeout(remaining.min(Duration::from_secs(1)))
+        {
+            if response.get("id").and_then(|v| v.as_str()) == Some(id) {
+                return response;
+            }
+        }
+    }
+}
+
+fn action_call(type_id: &str, config: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({"type": "action", "action": {"typeId": type_id, "config": config}, "event": null})
+}
+
+/// Writes a valid 30 s mono 24 kHz PCM16 sine WAV: 1,440,044 bytes, exactly
+/// what the audio-preview assertion expects back.
+fn write_sine_wav(path: &Path) {
+    let rate = 24_000_u32;
+    let samples = rate as usize * 30;
+    let mut bytes = Vec::with_capacity(44 + samples * 2);
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + samples as u32 * 2).to_le_bytes());
+    bytes.extend_from_slice(b"WAVE");
+    bytes.extend_from_slice(b"fmt ");
+    bytes.extend_from_slice(&16_u32.to_le_bytes());
+    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&rate.to_le_bytes());
+    bytes.extend_from_slice(&(rate * 2).to_le_bytes());
+    bytes.extend_from_slice(&2_u16.to_le_bytes());
+    bytes.extend_from_slice(&16_u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&(samples as u32 * 2).to_le_bytes());
+    for i in 0..samples {
+        let t = i as f64 / f64::from(rate);
+        let v = (f64::sin(2.0 * std::f64::consts::PI * 220.0 * t) * 0.3 * 32767.0) as i16;
+        bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    std::fs::write(path, bytes).unwrap();
+}
+
+fn wait_ready_or_failed(driver: &mut Driver) -> (String, String) {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut status = String::new();
+    let mut message = String::new();
+    let mut round = 0_u32;
+    while Instant::now() < deadline {
+        round += 1;
+        let response = call(
+            driver,
+            &format!("poll-{round}"),
+            serde_json::json!({"type": "poll"}),
+        );
+        assert_eq!(
+            response.get("ok").and_then(|v| v.as_bool()),
+            Some(true),
+            "poll failed: {response}"
+        );
+        let events = response
+            .pointer("/result/events")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        for event in events {
+            if event.get("eventType").and_then(|v| v.as_str()) == Some("plugin.progress")
+                || event.get("type").and_then(|v| v.as_str()) == Some("plugin.progress")
+            {
+                let data = event.get("data").cloned().unwrap_or_default();
+                status = data
+                    .get("status")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_owned();
+                message = data
+                    .get("message")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_owned();
+                println!("progress: status={status} message={message}");
+            }
+        }
+        if status == "ready" || status == "failed" {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    (status, message)
+}
+
+fn mutate_one_provider_byte(install_dir: &Path) -> PathBuf {
+    let lock: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(install_dir.join(".prebind/prebind.lock")).expect("installed prebind.lock"),
+    )
+    .expect("lock parses");
+    let rel = lock
+        .pointer("/index/entries/0/path")
+        .and_then(|v| v.as_str())
+        .expect("lock carries entries[0].path");
+    let provider = install_dir.join(".prebind").join(rel);
+    assert!(
+        provider.is_file(),
+        "provider from lock missing: {provider:?}"
+    );
+    let mut bytes = std::fs::read(&provider).unwrap();
+    assert!(bytes.len() > 2048, "provider unexpectedly small");
+    bytes[1024] ^= 0x01;
+    // The positive leg's provider process exits when its consumer dies, but
+    // not instantaneously; while it lives the executable is text-busy on
+    // Linux. Retry the write on a bounded window instead of assuming the
+    // teardown timing.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        match std::fs::write(&provider, &bytes) {
+            Ok(()) => break,
+            Err(error) => {
+                assert!(
+                    Instant::now() < deadline,
+                    "could not mutate the provider binary: {error}"
+                );
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        }
+    }
+    println!("mutated one byte in {provider:?}");
+    provider
+}
+
+fn main() {
+    let archive = PathBuf::from(std::env::args().nth(1).expect("archive path"));
+    let mode = std::env::args()
+        .nth(2)
+        .unwrap_or_else(|| "textintel".to_owned());
+    assert!(archive.is_file(), "archive missing: {archive:?}");
+    let root = tempfile::tempdir().expect("tempdir");
+    let root = root.path();
+    let empty_bin = root.join("empty-bin");
+
+    let installer = Installer::new(
+        InstallerConfig {
+            plugins_dir: root.join("plugins"),
+            store_dir: root.join("store"),
+            host: HostCompat::new(semver::Version::new(0, 4, 0)),
+            retain_versions: 2,
+            provider_endpoints: None,
+        },
+        std::sync::Arc::new(std::sync::RwLock::new(TrustStore::new())),
+    );
+    let prepared = installer
+        .prepare(
+            &archive,
+            PackageOrigin::File,
+            SignaturePolicy::AllowWithConsent,
+        )
+        .expect("prepare");
+    let entry_rel = prepared.manifest.entry.clone();
+    let outcome = installer
+        .commit(
+            &prepared,
+            &CommitOptions {
+                consent: Consent::Implicit {
+                    replace_existing: false,
+                },
+                policy: None,
+            },
+            &NoopHooks,
+            &NoopReporter,
+        )
+        .expect("commit");
+    let install_dir = PathBuf::from(&outcome.directory);
+    let entry = install_dir.join(&entry_rel);
+    assert!(
+        entry.is_file(),
+        "installed entry missing: {entry:?} (from manifest entry {entry_rel})"
+    );
+    println!("installed {} at {install_dir:?}", prepared.manifest.id);
+
+    let id = prepared.manifest.id.as_str();
+    let version = prepared.manifest.version.as_str();
+    let data_dir = root.join("data");
+    let cwd = root.join("empty-cwd");
+
+    match mode.as_str() {
+        "textintel" => {
+            let mut driver = spawn_plugin(
+                &entry,
+                &install_dir,
+                &data_dir,
+                &cwd,
+                &empty_bin,
+                id,
+                version,
+            );
+            let (status, message) = wait_ready_or_failed(&mut driver);
+            assert_eq!(
+                status, "ready",
+                "textintel warmup must reach ready, got `{status}`: {message}"
+            );
+            let enrich = serde_json::json!({
+                "type": "enrich",
+                "request": {
+                    "processorId": "textintel.analyze",
+                    "event": {
+                        "type": "tiktok.chat",
+                        "data": {"comment": "Hola como estas amigo"},
+                        "user": {"uniqueId": "viewer1", "nickname": "Viewer One"},
+                    },
+                },
+            });
+            let response = call(&mut driver, "enrich-1", enrich);
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "enrich failed: {response}"
+            );
+            let annotations = response
+                .pointer("/result/annotations")
+                .cloned()
+                .unwrap_or_default();
+            assert!(
+                !annotations
+                    .as_object()
+                    .map(|o| o.is_empty())
+                    .unwrap_or(true),
+                "annotations must be nonempty engine output: {annotations}"
+            );
+            println!("textintel enrich annotations present (attention evidence verified)");
+            drop(driver);
+
+            // Negative leg: one mutated provider byte must be refused with an
+            // explicit pin failure before any engine output is served.
+            mutate_one_provider_byte(&install_dir);
+            let neg_data = root.join("data-negative");
+            let neg_cwd = root.join("empty-cwd-negative");
+            let mut driver = spawn_plugin(
+                &entry,
+                &install_dir,
+                &neg_data,
+                &neg_cwd,
+                &empty_bin,
+                id,
+                version,
+            );
+            let (status, message) = wait_ready_or_failed(&mut driver);
+            assert_eq!(
+                status, "failed",
+                "tampered provider must surface an explicit warmup failure, got `{status}`"
+            );
+            let lower = message.to_ascii_lowercase();
+            assert!(
+                lower.contains("pin")
+                    || lower.contains("sha256")
+                    || lower.contains("digest")
+                    || lower.contains("mismatch")
+                    || lower.contains("verify"),
+                "failure must name the pin/digest cause: {message}"
+            );
+            println!("NEGATIVE: explicit pin mismatch failure: {message}");
+            println!("TEXTINTEL INSTALL SMOKE PASSED");
+        }
+        "tts" => {
+            let mut driver = spawn_plugin(
+                &entry,
+                &install_dir,
+                &data_dir,
+                &cwd,
+                &empty_bin,
+                id,
+                version,
+            );
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(
+                driver.child.0.try_wait().unwrap().is_none(),
+                "tts consumer exited during startup — initialize/provider spawn failed"
+            );
+            let response = call(
+                &mut driver,
+                "t-doctor",
+                action_call("tts.doctor", serde_json::json!({})),
+            );
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "doctor failed: {response}"
+            );
+            println!("tts doctor ok");
+            let response = call(&mut driver, "t-poll", serde_json::json!({"type": "poll"}));
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "poll failed: {response}"
+            );
+            println!("tts poll ok");
+            let response = call(
+                &mut driver,
+                "t-bad",
+                action_call("tts.no-such-action", serde_json::json!({})),
+            );
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(false),
+                "invalid action must fail"
+            );
+            let error = response.get("error").and_then(|v| v.as_str()).unwrap_or("");
+            assert!(
+                error.contains("tts.no-such-action"),
+                "typed error must round-trip: {error}"
+            );
+            println!("tts typed error ok: {error}");
+
+            // Real chunked-transport proof: the base64 preview reply exceeds
+            // 1 MiB and must reassemble byte-exactly. No synthesis or model
+            // downloads happen in this fixture — audio decode/encode only.
+            let wav = root.join("input-30s.wav");
+            write_sine_wav(&wav);
+            let response = call(
+                &mut driver,
+                "t-preview",
+                action_call(
+                    "tts.audio-preview",
+                    serde_json::json!({
+                        "path": wav.to_string_lossy(),
+                        "durationSeconds": 30,
+                    }),
+                ),
+            );
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "audio-preview failed: {response}"
+            );
+            let declared = response
+                .pointer("/result/result/bytes")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            assert_eq!(
+                declared, 1_440_044,
+                "preview must produce the exact 30 s mono 24 kHz WAV size, got {declared}"
+            );
+            let b64_len = response
+                .pointer("/result/result/wavBase64")
+                .and_then(|v| v.as_str())
+                .map(|s| s.len())
+                .unwrap_or(0);
+            assert!(
+                b64_len > 1024 * 1024,
+                "proof requires a >1 MiB reply payload, got {b64_len}"
+            );
+            println!("tts audio-preview ok: exact 1,440,044-byte WAV, {} base64 chars across the chunked transport", b64_len);
+            let response = call(
+                &mut driver,
+                "t-status",
+                action_call("tts.status", serde_json::json!({})),
+            );
+            assert_eq!(
+                response.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "follow-up status failed: {response}"
+            );
+            println!("tts follow-up status ok — chunk sequencing intact");
+            println!("TTS INSTALL SMOKE PASSED");
+        }
+        other => panic!("unknown mode {other}"),
+    }
+}
