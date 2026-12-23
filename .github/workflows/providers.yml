@@ -20,6 +20,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - experiment/prebind-providers-v2
     paths:
       - 'providers/**'
@@ -29,6 +30,9 @@ on:
       - 'scripts/lib/**'
       - 'scripts/package-prebind-plugin.ts'
       - 'scripts/prebind-install-smoke.rs'
+      - 'scripts/release/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - 'crates/tiktools-provider-*.rs'
       - 'crates/tiktools-remote-plan.rs'
       - 'crates/tiktools-audio-rodio/**'
@@ -45,10 +49,8 @@ concurrency:
 env:
   RUSTUP_TOOLCHAIN: 1.100.1
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-  # Exact experimental pins — no published toolchain carries bundle support
-  # yet, so nothing here assumes a released artifact.
   # Prebind #2 supplies child environment exclusions for the remote planner.
-  PREBIND_REV: 8144a9d4c15f2133ff15b6dfd7a7a76996816a2f
+  PREBIND_REV: d0beb442c917ba8580531ebda71a35a377ff5a73
   PACKER_REV: 89c805252401229a5a31d057c62c52311db42b4b
   RUNTIME_REV: 1a3bb112b0d2c4f959c4db83baaf233c9458bce1
 
