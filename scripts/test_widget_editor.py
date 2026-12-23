@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import subprocess
 import shutil
+import time
 from widget_editor import Editor, Gdk, Gtk
 from gi.repository import GLib
 
@@ -69,15 +70,24 @@ def cloud(action, *args):
     return {"deleted": remote}
 
 
+def finish(action):
+    action()
+    deadline = time.monotonic() + 4
+    while editor.busy and time.monotonic() < deadline:
+        GLib.MainContext.default().iteration(False)
+        time.sleep(0.01)
+    assert not editor.busy and editor.get_child().get_sensitive()
+
+
 editor.cloud_request = cloud
-editor.list_cloud()
+finish(editor.list_cloud)
 assert editor.remote.set_active_id(remote)
-editor.list_cloud_revisions()
+finish(editor.list_cloud_revisions)
 editor.confirm = lambda _: False
-editor.backup()
-editor.remove_cloud()
+finish(editor.backup)
+finish(editor.remove_cloud)
 assert calls == ["list", "list"]
-editor.review_cloud()
+finish(editor.review_cloud)
 assert editor.buffer.get_modified()
 editor.save()
 assert json.loads(manifest.read_bytes())["sourceRevision"] == first
@@ -87,10 +97,31 @@ assert json.loads(manifest.read_bytes())["sourceRevision"] != first
 editor.open_source()
 assert "Cloud restore" in editor.buffer.get_text(*editor.buffer.get_bounds(), True)
 assert editor.url.endswith("#doc=test-native")
-editor.backup()
-editor.remove_cloud()
+finish(editor.backup)
+finish(editor.remove_cloud)
 assert calls[-2:] == ["backup", "delete-all"]
 assert manifest.is_file()
+
+
+def failed(*args):
+    calls.append(args[0])
+    raise subprocess.CalledProcessError(1, "helper")
+
+
+editor.cloud_request = failed
+editor.backup()
+assert editor.busy
+assert not editor.get_child().get_sensitive()
+finish(editor.list_cloud)
+assert editor.reconcile and "unknown" in editor.status.get_text()
+finish(editor.backup)
+assert calls[-2:] == ["delete-all", "backup"]
+finish(editor.list_cloud)
+assert "Cloud list failed" in editor.status.get_text()
+assert editor.reconcile
+editor.cloud_request = cloud
+finish(editor.list_cloud)
+assert not editor.reconcile
 browser = editor.preview()
 observed = []
 

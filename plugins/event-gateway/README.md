@@ -312,3 +312,8 @@ scripts and event subjects. Only **Save and publish** with confirmation
 updates the original local ID and OBS URL. **Delete Cloud copy** asks for
 confirmation before removing all remote revisions and preserves local output.
 Closing the editor ends its use of the supplied session.
+
+Cloud operations run one at a time. If the service may have committed a
+backup or deletion without acknowledging it, the editor blocks further
+mutations until you refresh **List Cloud**. Inspect the remote revisions
+before retrying, especially when creating a new document.

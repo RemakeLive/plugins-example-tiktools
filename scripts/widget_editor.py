@@ -6,13 +6,14 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import threading
 import sys
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("WebKit2", "4.1")
-from gi.repository import Gdk, Gtk, WebKit2
+from gi.repository import Gdk, GLib, Gtk, WebKit2
 
 SCRIPTS = Path(__file__).resolve().parent
 
@@ -46,12 +47,14 @@ class Editor(Gtk.Window):
         self.versions = Gtk.ComboBoxText()
         row.pack_start(self.versions, True, True, 0)
         self.button(row, "Load revision", self.load_revision)
+        self.busy = False
+        self.reconcile = False
         self.session = session
         if session:
             self.cloud_bar(layout)
         self.status = Gtk.Label(xalign=0, wrap=True, selectable=True)
         layout.pack_start(self.status, False, False, 0)
-        self.connect("delete-event", lambda *_: not self.discard())
+        self.connect("delete-event", lambda *_: self.busy or not self.discard())
         self.buffer.set_modified(False)
         self.refresh()
         self.attempt(self.open_source)
@@ -81,27 +84,78 @@ class Editor(Gtk.Window):
         row.pack_start(self.history, True, True, 0)
         self.button(row, "Review restore", self.review_cloud)
 
+    def run_cloud(self, action, work, apply):
+        if self.busy:
+            return
+        mutation = action in ("backup", "delete")
+        if self.reconcile and mutation:
+            self.status.set_text("Unknown Cloud outcome. List Cloud and check revisions before retrying.")
+            return
+        self.busy = True
+        self.get_child().set_sensitive(False)
+        self.status.set_text(f"Cloud {action} in progress…")
+
+        def complete(result):
+            try:
+                if result is None:
+                    raise ValueError("No acknowledgement")
+                apply(result)
+            except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.SubprocessError):
+                if mutation:
+                    self.reconcile = True
+                    self.history.remove_all()
+                    self.status.set_text(f"Cloud {action} outcome unknown. List Cloud and check revisions before retrying.")
+                else:
+                    self.status.set_text(f"Cloud {action} failed. Check the owner session and network, then refresh.")
+            finally:
+                self.busy = False
+                self.get_child().set_sensitive(True)
+            return GLib.SOURCE_REMOVE
+
+        def worker():
+            result = None
+            try:
+                result = work()
+            except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+                # Do not surface owner credentials or helper output in GTK.
+                pass
+            finally:
+                GLib.idle_add(complete, result)
+
+        threading.Thread(target=worker, daemon=True).start()
+
     def list_cloud(self):
-        documents = self.cloud_request("list")
-        self.remote.remove_all()
-        self.remote.append("", "New Cloud document")
-        for item in documents:
-            self.remote.append(item["id"], str(item.get("name") or "Untitled")[:36] + " · " + item["id"])
-        self.remote.set_active(0)
-        self.status.set_text(f"Found {len(documents)} private Cloud documents.")
+        def display(documents):
+            self.remote.remove_all()
+            self.remote.append("", "New Cloud document")
+            for item in documents:
+                self.remote.append(item["id"], str(item.get("name") or "Untitled")[:36] + " · " + item["id"])
+            self.remote.set_active(0)
+            self.reconcile = False
+            self.status.set_text(f"Found {len(documents)} private Cloud documents.")
+
+        self.run_cloud("list", lambda: self.cloud_request("list"), display)
 
     def selected_cloud(self):
         remote = self.remote.get_active_id()
         if not remote:
-            raise ValueError("Select a Cloud document")
+            self.status.set_text("List Cloud and select a document first.")
         return remote
 
     def list_cloud_revisions(self):
+        remote = self.selected_cloud()
+        if not remote:
+            return
         self.history.remove_all()
-        for item in self.cloud_request("list", self.selected_cloud()):
-            revision = str(item["revision"])
-            self.history.append(revision, "Revision " + revision + (" (current)" if item.get("current") else ""))
-        self.history.set_active(0)
+
+        def display(items):
+            for item in items:
+                revision = str(item["revision"])
+                self.history.append(revision, "Revision " + revision + (" (current)" if item.get("current") else ""))
+            self.history.set_active(0)
+            self.status.set_text(f"Found {len(items)} Cloud revisions.")
+
+        self.run_cloud("history", lambda: self.cloud_request("list", remote), display)
 
     def backup(self):
         if self.buffer.get_modified():
@@ -109,41 +163,56 @@ class Editor(Gtk.Window):
             return
         remote = self.remote.get_active_id()
         args = [self.root, self.document]
+        target = "a new private Cloud document"
         if remote:
             latest = self.history.get_active_id()
             if not latest:
                 self.status.set_text("List revisions and select the expected current revision before backup.")
                 return
             args.extend([remote, latest])
-        target = f"{remote} after revision {latest}" if remote else "a new private Cloud document"
+            target = f"{remote} after revision {latest}"
         if not self.confirm(f"Upload the published source of {self.document} to {target}?"):
             return
-        result = self.cloud_request("backup", *args, "--confirm")
-        if not remote:
-            self.remote.append(result["id"], result["id"])
-            self.remote.set_active_id(result["id"])
-        self.history.remove_all()
-        self.status.set_text(f"Backed up {result['id']} revision {result['revision']}.")
+
+        def saved(result):
+            if not remote:
+                self.remote.append(result["id"], result["id"])
+                self.remote.set_active_id(result["id"])
+            self.history.remove_all()
+            self.status.set_text(f"Backed up {result['id']} revision {result['revision']}.")
+
+        self.run_cloud("backup", lambda: self.cloud_request("backup", *args, "--confirm"), saved)
 
     def review_cloud(self):
         remote = self.selected_cloud()
         revision = self.history.get_active_id()
-        if not revision or not self.discard():
+        if not remote or not revision or not self.discard():
             return
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "review.json"
-            self.cloud_request("download", remote, revision, path)
-            self.buffer.set_text(path.read_text(encoding="utf8"))
-        self.buffer.set_modified(True)
-        self.status.set_text("Review all scripts and IDs before saving to " + self.url)
+
+        def download():
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "review.json"
+                self.cloud_request("download", remote, revision, path)
+                return path.read_text(encoding="utf8")
+
+        def review(source):
+            self.buffer.set_text(source)
+            self.buffer.set_modified(True)
+            self.status.set_text("Review all scripts and IDs before saving to " + self.url)
+
+        self.run_cloud("download", download, review)
 
     def remove_cloud(self):
         remote = self.selected_cloud()
-        if self.confirm(f"Delete private Cloud document {remote} and ALL its revisions? Local files stay intact."):
-            self.cloud_request("delete-all", remote, "--confirm")
+        if not remote or not self.confirm(f"Delete {remote} and ALL its Cloud revisions? Local files stay intact."):
+            return
+
+        def removed(_):
             self.remote.remove(self.remote.get_active())
             self.remote.set_active(0)
             self.status.set_text("Deleted Cloud copy " + remote)
+
+        self.run_cloud("delete", lambda: self.cloud_request("delete-all", remote, "--confirm"), removed)
 
     def button(self, row, label, action):
         button = Gtk.Button.new_with_label(label)
