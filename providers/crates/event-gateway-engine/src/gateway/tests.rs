@@ -603,8 +603,10 @@ async fn saved_documents_switch_together_without_changing_static_widget_paths() 
 
 #[test]
 fn gateway_stays_process_only_without_document_grants() {
-    let manifest: serde_json::Value =
-        serde_json::from_str(include_str!("../../plugin.json")).unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../plugins/event-gateway/plugin.json"
+    ))
+    .unwrap();
     assert_eq!(manifest["runtime"], "process");
     assert_eq!(manifest["capabilities"], json!(["events.subscribe"]));
     for key in ["ui", "pages", "permissions"] {

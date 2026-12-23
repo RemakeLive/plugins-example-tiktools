@@ -21,11 +21,14 @@ counts, not build-time measurements.
 | Remote Control | 32 | Host-mediated operations remain in the plugin adapter using the original SDK channel. Evaluate only a pure request-planning boundary; never give the provider the host's authorization channel or tokens. |
 
 SonicBoom's adapter now resolves 34 dependencies. On Linux, its 70 provider
-tests and three existing observer integration tests passed. The integration
-tests used the real adapter/provider session and a loopback server stub.
-Installed archive coverage is still pending: the SonicBoom manifest places
-its executable under `backend/dist/`, so the package must place `.prebind/`
-there too, not at the archive root.
+tests and three existing observer integration tests passed. Its installed
+archive handled events and diagnostics and shut down cleanly with `.prebind/`
+beside the executable under `backend/dist/`.
+
+Event Gateway's adapter also resolves 34 dependencies. On Linux, 47
+provider tests passed. The installed archive answered a loopback health
+request, accepted a host event, and stopped listening when the plugin
+shut down. This smoke does not verify every WebSocket or OBS workflow.
 
 For every migrated plugin, record build and test results and verify a
 relocated package on Linux and Windows. Compare the same feature set before
