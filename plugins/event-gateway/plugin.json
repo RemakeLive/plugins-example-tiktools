@@ -2,11 +2,16 @@
   "schemaVersion": 2,
   "id": "tiktools.event-gateway",
   "name": "Event Gateway",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "tiktools",
   "license": "MIT",
-  "engines": { "tiktools": ">=0.3.3, <5.0.0" },
-  "categories": ["integrations", "overlays"],
+  "engines": {
+    "tiktools": ">=0.3.3, <5.0.0"
+  },
+  "categories": [
+    "integrations",
+    "overlays"
+  ],
   "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
   "description": "Expose TikTools domain events to local WebSocket and NDJSON widgets.",
   "longDescription": "Starts a loopback-only event gateway at `127.0.0.1:17452`. Open `/widgets` on the configured port for OBS source setup and recovery. The gateway owns browser origin validation, CORS, authentication, WebSocket clients, and the HTTP NDJSON fallback.",
@@ -113,6 +118,175 @@
           "readonly": true
         }
       }
+    }
+  },
+  "actionTypes": [
+    {
+      "id": "event-gateway.overlay-alert",
+      "version": 1,
+      "title": {
+        "default": "Overlays: Show alert",
+        "i18key": "event-gateway.overlay-alert.title"
+      },
+      "description": {
+        "default": "Publish an alert to overlay widgets connected to the Event Gateway, optionally targeting one document.",
+        "i18key": "event-gateway.overlay-alert.description"
+      },
+      "tag": "event-gateway",
+      "icon": "network",
+      "category": "Overlays",
+      "requiredCapabilities": [
+        "events.subscribe"
+      ],
+      "fields": [
+        {
+          "key": "text",
+          "label": {
+            "default": "Alert text",
+            "i18key": "event-gateway.overlay-alert.text.label"
+          },
+          "kind": "text",
+          "value": "",
+          "template": true,
+          "placeholder": "Thanks for the gift!",
+          "hint": {
+            "default": "Shown inside the overlay. Event placeholders such as {{ event.user.uniqueId }} are supported.",
+            "i18key": "event-gateway.overlay-alert.text.hint"
+          }
+        },
+        {
+          "key": "document",
+          "label": {
+            "default": "Target document",
+            "i18key": "event-gateway.overlay-alert.document.label"
+          },
+          "kind": "text",
+          "value": "",
+          "placeholder": "alerts",
+          "hint": {
+            "default": "Optional widget document id. Empty shows the alert in every overlay document subscribed to alerts.",
+            "i18key": "event-gateway.overlay-alert.document.hint"
+          }
+        },
+        {
+          "key": "durationMs",
+          "label": {
+            "default": "Duration (ms)",
+            "i18key": "event-gateway.overlay-alert.durationMs.label"
+          },
+          "kind": "text",
+          "value": "5000",
+          "placeholder": "5000",
+          "hint": {
+            "default": "How long the alert stays visible, up to 60000 milliseconds.",
+            "i18key": "event-gateway.overlay-alert.durationMs.hint"
+          }
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "templateVersion": 1,
+      "id": "gift-alert",
+      "title": {
+        "default": "Gift alert on overlays",
+        "i18key": "event-gateway.templates.gift-alert.title"
+      },
+      "description": {
+        "default": "Show an overlay alert naming the viewer and the gift every time a gift arrives.",
+        "i18key": "event-gateway.templates.gift-alert.description"
+      },
+      "icon": "network",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": {
+              "default": "Target document",
+              "i18key": "event-gateway.templates.gift-alert.param.document.title"
+            },
+            "default": ""
+          }
+        }
+      },
+      "event": {
+        "name": "Gift received",
+        "trigger": "live.gift",
+        "cooldownMs": 0
+      },
+      "actions": [
+        {
+          "name": "Show gift alert",
+          "typeId": "event-gateway.overlay-alert",
+          "config": {
+            "text": "{{ event.user.uniqueId }} sent {{ event.data.giftName }}",
+            "document": "{{ params.document }}",
+            "durationMs": "5000"
+          }
+        }
+      ]
+    },
+    {
+      "templateVersion": 1,
+      "id": "follow-alert",
+      "title": {
+        "default": "Follow alert on overlays",
+        "i18key": "event-gateway.templates.follow-alert.title"
+      },
+      "description": {
+        "default": "Show an overlay alert naming the viewer every time someone follows.",
+        "i18key": "event-gateway.templates.follow-alert.description"
+      },
+      "icon": "network",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": {
+              "default": "Target document",
+              "i18key": "event-gateway.templates.follow-alert.param.document.title"
+            },
+            "default": ""
+          }
+        }
+      },
+      "event": {
+        "name": "Viewer followed",
+        "trigger": "live.follow",
+        "cooldownMs": 0
+      },
+      "actions": [
+        {
+          "name": "Show follow alert",
+          "typeId": "event-gateway.overlay-alert",
+          "config": {
+            "text": "{{ event.user.uniqueId }} followed!",
+            "document": "{{ params.document }}",
+            "durationMs": "5000"
+          }
+        }
+      ]
+    }
+  ],
+  "translations": {
+    "en": {
+      "event-gateway.overlay-alert.title": "Overlays: Show alert",
+      "event-gateway.overlay-alert.description": "Publish an alert to overlay widgets connected to the Event Gateway, optionally targeting one document.",
+      "event-gateway.overlay-alert.text.label": "Alert text",
+      "event-gateway.overlay-alert.text.hint": "Shown inside the overlay. Event placeholders such as {{ event.user.uniqueId }} are supported.",
+      "event-gateway.overlay-alert.document.label": "Target document",
+      "event-gateway.overlay-alert.document.hint": "Optional widget document id. Empty shows the alert in every overlay document subscribed to alerts.",
+      "event-gateway.overlay-alert.durationMs.label": "Duration (ms)",
+      "event-gateway.overlay-alert.durationMs.hint": "How long the alert stays visible, up to 60000 milliseconds.",
+      "event-gateway.templates.gift-alert.title": "Gift alert on overlays",
+      "event-gateway.templates.gift-alert.description": "Show an overlay alert naming the viewer and the gift every time a gift arrives.",
+      "event-gateway.templates.gift-alert.param.document.title": "Target document",
+      "event-gateway.templates.follow-alert.title": "Follow alert on overlays",
+      "event-gateway.templates.follow-alert.description": "Show an overlay alert naming the viewer every time someone follows.",
+      "event-gateway.templates.follow-alert.param.document.title": "Target document"
     }
   }
 }

@@ -1,3 +1,4 @@
+mod actions;
 mod auth;
 mod config;
 mod http;
@@ -17,7 +18,7 @@ use std::sync::mpsc as std_mpsc;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
-use tiktools_plugin_sdk::{DomainEventEnvelope, Plugin, PluginContext, PluginError, PluginResult};
+use tiktools_plugin_sdk::{ActionCall, ActionResult, DomainEventEnvelope, Plugin, PluginContext, PluginError, PluginResult};
 
 #[derive(Default)]
 pub struct EventGatewayPlugin {
@@ -81,6 +82,14 @@ impl Plugin for EventGatewayPlugin {
             state.publish(event);
         }
         Ok(())
+    }
+
+    fn action(&mut self, _context: &PluginContext, call: ActionCall) -> PluginResult<ActionResult> {
+        let state = self
+            .state
+            .as_ref()
+            .ok_or_else(|| PluginError::other("event-gateway is not initialized".to_owned()))?;
+        actions::dispatch_overlay_action(state, &call)
     }
 
     fn shutdown(&mut self, _context: &PluginContext) -> PluginResult<()> {
