@@ -60,7 +60,7 @@ Create an ordinary automation event rule, filter on evidence, and attach the
 built-in `core.decision` action. Example intent:
 
 ```text
-trigger: tiktok.chat
+trigger: live.chat
 filter:  event.intel.comment.spam.score >= 0.8
 action:  core.decision {
   action: suppress,

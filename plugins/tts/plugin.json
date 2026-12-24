@@ -1320,12 +1320,17 @@
       ],
       "event": {
         "name": "Local chat TTS command",
-        "trigger": "tiktok.chat",
+        "trigger": "live.chat",
         "filters": [
           {
             "path": "event.data.comment",
             "operator": "starts-with",
             "value": "{{ params.command }}"
+          },
+          {
+            "path": "event.platform",
+            "operator": "eq",
+            "value": "org.remakelive.tiktok"
           }
         ]
       }
