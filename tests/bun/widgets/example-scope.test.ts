@@ -4,6 +4,7 @@ test('TikTok example templates keep their source restriction under canonical LIV
   const files = [
     ...new Bun.Glob('examples/{templates,profiles}/*.json').scanSync('.'),
     'plugins/sonicboom/plugin.json',
+    'plugins/tts/plugin.json',
     'examples/sonicboom-server-declarative/plugin.json',
   ];
   const triggers = new Set<string>();
