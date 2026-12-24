@@ -57,7 +57,7 @@ let binaryBuilt = false;
 
 function ensureGatewayBinary(): string {
   if (binaryBuilt) return GATEWAY_DEBUG_BINARY;
-  runOrThrow('cargo', ['build', '--manifest-path', GATEWAY_MANIFEST, '--target-dir', GATEWAY_TARGET_DIR], REPOSITORY_ROOT);
+  runOrThrow('cargo', ['build', '--locked', '--manifest-path', GATEWAY_MANIFEST, '--target-dir', GATEWAY_TARGET_DIR], REPOSITORY_ROOT);
   binaryBuilt = true;
   return GATEWAY_DEBUG_BINARY;
 }
@@ -134,6 +134,7 @@ export async function startGateway(): Promise<RunningGateway> {
     env: {
       ...process.env,
       TIKTOOLS_PLUGIN_DATA_DIR: dataDir,
+      TIKTOOLS_PLUGIN_DIRECTORY: layout,
       TIKTOOLS_PLUGIN_ID: GATEWAY_PLUGIN_ID,
     },
   });

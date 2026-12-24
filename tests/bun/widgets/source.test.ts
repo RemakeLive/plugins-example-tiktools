@@ -40,7 +40,8 @@ test('cloud lists pages, refuses unconfirmed deletion and downloads without publ
   }
 });
 
-test.skipIf(!process.env.TIKTOOLS_TOOLCHAIN_BIN)('source revisions regenerate missing assets at the original ID', async () => {
+const missingOptionalCompiler = !process.env.TIKTOOLS_TOOLCHAIN_BIN && !process.env.CI;
+test.skipIf(missingOptionalCompiler)('source revisions regenerate missing assets at the original ID', async () => {
   const root = await mkdtemp(join(tmpdir(), 'owner-widget-'));
   try {
     const docs = join(root, 'tiktools.event-gateway', 'documents');
@@ -86,4 +87,43 @@ test('pruning requires confirmation and sends the requested retention count only
   await expect(cloud(request, 'prune', [remote, '3'])).rejects.toThrow('confirmation');
   await expect(cloud(request, 'prune', [remote, '101', '--confirm'])).rejects.toThrow('100');
   expect(await cloud(request, 'prune', [remote, '3', '--confirm'])).toEqual({ id: remote, deletedRevisions: 2 });
+});
+
+test('CI verifies the pinned widget compiler before running unit tests', async () => {
+  const workflow = await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const typescript = workflow.split('\n  typescript:\n')[1];
+  const install = typescript.indexOf('Install the pinned widget compiler');
+  const unit = typescript.indexOf('- name: Unit tests');
+  expect(install).toBeGreaterThan(-1);
+  expect(unit).toBeGreaterThan(-1);
+  expect(install < unit).toBe(true);
+  expect(typescript).toContain('tools-v0.1.4/tiktools-toolchain-linux-x64');
+  expect(typescript).toContain('7809ad82c2a9ebc3be8528c66e4d2737081d4fac869bfd22c8d8f333bd846d58');
+  expect(typescript).toContain('TIKTOOLS_TOOLCHAIN_BIN');
+});
+
+test('CI exercises native editor and browser widgets against the real locked gateway', async () => {
+  const workflow = await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const harness = await readFile(new URL('../../../src/widgets/tests-gateway/gateway-harness.ts', import.meta.url), 'utf8');
+  const rust = workflow.split('\n  rust:\n')[1].split('\n  typescript:\n')[0];
+  const providers = rust.indexOf('- name: Build and install providers');
+  const compiler = rust.indexOf('Install the pinned widget compiler for the native editor');
+  const dependencies = rust.indexOf('- name: Install native widget editor dependencies');
+  const editor = rust.indexOf('- name: Test the native widget editor against the real gateway');
+  const chromium = rust.indexOf('- name: Install Chromium for gateway browser tests');
+  const browser = rust.indexOf('- name: Test widgets through the real gateway in Chromium');
+  const standalone = rust.indexOf('- name: Test standalone widget documents in Chromium');
+  expect(providers).toBeGreaterThan(-1);
+  expect(compiler).toBeGreaterThan(-1);
+  expect(dependencies).toBeGreaterThan(-1);
+  expect(editor).toBeGreaterThan(-1);
+  expect(chromium).toBeGreaterThan(-1);
+  expect(browser).toBeGreaterThan(-1);
+  expect(standalone).toBeGreaterThan(-1);
+  expect(providers < compiler && compiler < editor).toBe(true);
+  expect(dependencies < editor && editor < chromium && chromium < browser && browser < standalone).toBe(true);
+  expect(rust).toContain('gir1.2-webkit2-4.1');
+  expect(rust).toContain('~/.cache/ms-playwright');
+  expect(harness).toContain("'build', '--locked'");
+  expect(harness).toContain('TIKTOOLS_PLUGIN_DIRECTORY');
 });

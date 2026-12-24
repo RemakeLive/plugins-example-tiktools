@@ -8,7 +8,9 @@ try {
   await mkdir(join(gateway.dataDir, 'tiktools.event-gateway', 'documents'), { recursive: true });
   const home = join(gateway.dataDir, 'home');
   await mkdir(home);
-  const test = spawnSync('xvfb-run', ['-a', 'python3', '-B', join(import.meta.dirname, 'test_widget_editor.py'),
+  // Debian's PyGObject bindings install only into the system interpreter,
+  // which is not necessarily first on PATH on development machines.
+  const test = spawnSync('xvfb-run', ['-a', '/usr/bin/python3', '-B', join(import.meta.dirname, 'test_widget_editor.py'),
     gateway.dataDir, String(gateway.port)], {
     stdio: 'inherit', timeout: 60000,
     env: { HOME: home, PATH: process.env.PATH, GDK_BACKEND: 'x11', WEBKIT_DISABLE_DMABUF_RENDERER: '1',
