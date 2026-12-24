@@ -102,7 +102,7 @@ test('CI verifies the pinned widget compiler before running unit tests', async (
   expect(typescript).toContain('TIKTOOLS_TOOLCHAIN_BIN');
 });
 
-test('CI exercises the native owner editor against the real locked gateway', async () => {
+test('CI exercises native editor and browser widgets against the real locked gateway', async () => {
   const workflow = await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
   const harness = await readFile(new URL('../../../src/widgets/tests-gateway/gateway-harness.ts', import.meta.url), 'utf8');
   const rust = workflow.split('\n  rust:\n')[1].split('\n  typescript:\n')[0];
@@ -110,13 +110,18 @@ test('CI exercises the native owner editor against the real locked gateway', asy
   const compiler = rust.indexOf('Install the pinned widget compiler for the native editor');
   const dependencies = rust.indexOf('- name: Install native widget editor dependencies');
   const editor = rust.indexOf('- name: Test the native widget editor against the real gateway');
+  const chromium = rust.indexOf('- name: Install Chromium for gateway browser tests');
+  const browser = rust.indexOf('- name: Test widgets through the real gateway in Chromium');
   expect(providers).toBeGreaterThan(-1);
   expect(compiler).toBeGreaterThan(-1);
   expect(dependencies).toBeGreaterThan(-1);
   expect(editor).toBeGreaterThan(-1);
+  expect(chromium).toBeGreaterThan(-1);
+  expect(browser).toBeGreaterThan(-1);
   expect(providers < compiler && compiler < editor).toBe(true);
-  expect(dependencies < editor).toBe(true);
+  expect(dependencies < editor && editor < chromium && chromium < browser).toBe(true);
   expect(rust).toContain('gir1.2-webkit2-4.1');
+  expect(rust).toContain('~/.cache/ms-playwright');
   expect(harness).toContain("'build', '--locked'");
   expect(harness).toContain('TIKTOOLS_PLUGIN_DIRECTORY');
 });
