@@ -40,8 +40,7 @@
         "default": "Extract deterministic comment and viewer-name evidence for host decision rules."
       },
       "eventTypes": [
-        "live.chat",
-        "tiktok.chat"
+        "live.chat"
       ],
       "stage": "evidence",
       "timeoutMs": 250,
@@ -70,8 +69,7 @@
         "default": "Proposes TTS suppression only when a comment repeats in the recent chat window or the comment itself is a repetitive flooding pattern."
       },
       "eventTypes": [
-        "live.chat",
-        "tiktok.chat"
+        "live.chat"
       ],
       "stage": "decision",
       "timeoutMs": 250,
