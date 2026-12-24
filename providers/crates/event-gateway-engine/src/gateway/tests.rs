@@ -452,7 +452,9 @@ fn widget_endpoints_restrict_credentials_and_topics() {
             "competition.result".to_owned(),
             "live.likes-ranking".to_owned(),
             "live.likes-ranking-full".to_owned(),
-            "live.disconnected".to_owned()
+            "live.disconnected".to_owned(),
+            "overlay.alert".to_owned(),
+            "overlay.alert.*".to_owned()
         ]
     );
     assert!(widget_topics_allowed(&["live.event".to_owned()]));
@@ -613,4 +615,81 @@ fn gateway_stays_process_only_without_document_grants() {
     for key in ["ui", "pages", "permissions"] {
         assert!(manifest.get(key).is_none());
     }
+}
+
+fn alert_call(config: serde_json::Value) -> tiktools_plugin_sdk::ActionCall {
+    tiktools_plugin_sdk::ActionCall {
+        action: json!({
+            "typeId": super::actions::OVERLAY_ALERT_ACTION,
+            "config": config,
+        }),
+        event: json!({}),
+    }
+}
+
+fn alert_state() -> std::sync::Arc<super::state::GatewayState> {
+    super::state::GatewayState::new(GatewayConfig::default())
+}
+
+#[test]
+fn overlay_alert_publishes_on_the_base_topic_without_a_document() {
+    let state = alert_state();
+    let mut receiver = state.events.subscribe();
+    super::actions::dispatch_overlay_action(&state, &alert_call(json!({"text": "thanks for the gift"})))
+        .expect("valid alert");
+    let envelope = receiver.try_recv().expect("alert published");
+    assert_eq!(envelope.topic, "overlay.alert");
+    assert_eq!(envelope.data["text"], "thanks for the gift");
+    assert_eq!(envelope.data["durationMs"], 5000);
+}
+
+#[test]
+fn overlay_alert_namespaces_the_topic_per_document() {
+    let state = alert_state();
+    let mut receiver = state.events.subscribe();
+    super::actions::dispatch_overlay_action(
+        &state,
+        &alert_call(json!({"text": "hi", "document": "alerts", "durationMs": 9000})),
+    )
+    .expect("valid alert");
+    let envelope = receiver.try_recv().expect("alert published");
+    assert_eq!(envelope.topic, "overlay.alert.alerts");
+    assert_eq!(envelope.data["durationMs"], 9000);
+}
+
+#[test]
+fn overlay_alert_rejects_empty_text_and_wildcard_documents() {
+    let state = alert_state();
+    for config in [
+        json!({"text": "  "}),
+        json!({}),
+        json!({"text": "hi", "document": "*"}),
+        json!({"text": "hi", "document": "alerts.*"}),
+        json!({"text": "hi", "durationMs": 0}),
+        json!({"text": "hi", "durationMs": 999999}),
+    ] {
+        assert!(
+            super::actions::dispatch_overlay_action(&state, &alert_call(config)).is_err(),
+            "config must be rejected"
+        );
+    }
+}
+
+#[test]
+fn overlay_action_dispatch_rejects_unknown_action_types() {
+    let state = alert_state();
+    let call = tiktools_plugin_sdk::ActionCall {
+        action: json!({"typeId": "event-gateway.no-such-action", "config": {}}),
+        event: json!({}),
+    };
+    assert!(super::actions::dispatch_overlay_action(&state, &call).is_err());
+}
+
+#[test]
+fn overlay_alert_topic_is_widget_subscribable() {
+    assert!(super::auth::widget_topics_allowed(&["overlay.alert".to_owned()]));
+    assert!(super::auth::widget_topics_allowed(&["overlay.alert.*".to_owned()]));
+    assert!(matches_topics(&["overlay.alert.*".to_owned()], "overlay.alert.alerts"));
+    assert!(matches_topics(&["overlay.alert".to_owned()], "overlay.alert"));
+    assert!(!matches_topics(&["overlay.alert".to_owned()], "overlay.alert.other"));
 }

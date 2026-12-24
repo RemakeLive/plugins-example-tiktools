@@ -19,6 +19,8 @@ pub(crate) const WIDGET_TOPICS: &[&str] = &[
     "live.likes-ranking",
     "live.likes-ranking-full",
     "live.disconnected",
+    "overlay.alert",
+    "overlay.alert.*",
 ];
 
 /// True only when the request origin is the gateway's own loopback origin
