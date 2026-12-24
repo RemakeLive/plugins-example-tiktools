@@ -1,5 +1,5 @@
 target/
-node_modules/
+node_modules
 .dev-plugins/
 plugins/sonicboom/backend/dist/
 test-results/
