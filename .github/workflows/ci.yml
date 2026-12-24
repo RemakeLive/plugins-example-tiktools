@@ -111,6 +111,20 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Install the pinned widget compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          compiler="$RUNNER_TEMP/tiktools-toolchain-linux-x64"
+          curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL \
+            https://github.com/RemakeLive/tiktools-toolchain/releases/download/tools-v0.1.4/tiktools-toolchain-linux-x64 \
+            -o "$compiler"
+          printf '%s  %s\n' \
+            7809ad82c2a9ebc3be8528c66e4d2737081d4fac869bfd22c8d8f333bd846d58 \
+            "$compiler" | sha256sum -c -
+          chmod +x "$compiler"
+          echo "TIKTOOLS_TOOLCHAIN_BIN=$compiler" >> "$GITHUB_ENV"
+
       - name: Typecheck
         run: bun run typecheck
 

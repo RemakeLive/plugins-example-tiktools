@@ -40,7 +40,8 @@ test('cloud lists pages, refuses unconfirmed deletion and downloads without publ
   }
 });
 
-test.skipIf(!process.env.TIKTOOLS_TOOLCHAIN_BIN)('source revisions regenerate missing assets at the original ID', async () => {
+const missingOptionalCompiler = !process.env.TIKTOOLS_TOOLCHAIN_BIN && !process.env.CI;
+test.skipIf(missingOptionalCompiler)('source revisions regenerate missing assets at the original ID', async () => {
   const root = await mkdtemp(join(tmpdir(), 'owner-widget-'));
   try {
     const docs = join(root, 'tiktools.event-gateway', 'documents');
@@ -86,4 +87,17 @@ test('pruning requires confirmation and sends the requested retention count only
   await expect(cloud(request, 'prune', [remote, '3'])).rejects.toThrow('confirmation');
   await expect(cloud(request, 'prune', [remote, '101', '--confirm'])).rejects.toThrow('100');
   expect(await cloud(request, 'prune', [remote, '3', '--confirm'])).toEqual({ id: remote, deletedRevisions: 2 });
+});
+
+test('CI verifies the pinned widget compiler before running unit tests', async () => {
+  const workflow = await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const typescript = workflow.split('\n  typescript:\n')[1];
+  const install = typescript.indexOf('Install the pinned widget compiler');
+  const unit = typescript.indexOf('- name: Unit tests');
+  expect(install).toBeGreaterThan(-1);
+  expect(unit).toBeGreaterThan(-1);
+  expect(install < unit).toBe(true);
+  expect(typescript).toContain('tools-v0.1.4/tiktools-toolchain-linux-x64');
+  expect(typescript).toContain('7809ad82c2a9ebc3be8528c66e4d2737081d4fac869bfd22c8d8f333bd846d58');
+  expect(typescript).toContain('TIKTOOLS_TOOLCHAIN_BIN');
 });
