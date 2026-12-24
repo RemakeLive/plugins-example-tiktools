@@ -112,14 +112,16 @@ test('CI exercises native editor and browser widgets against the real locked gat
   const editor = rust.indexOf('- name: Test the native widget editor against the real gateway');
   const chromium = rust.indexOf('- name: Install Chromium for gateway browser tests');
   const browser = rust.indexOf('- name: Test widgets through the real gateway in Chromium');
+  const standalone = rust.indexOf('- name: Test standalone widget documents in Chromium');
   expect(providers).toBeGreaterThan(-1);
   expect(compiler).toBeGreaterThan(-1);
   expect(dependencies).toBeGreaterThan(-1);
   expect(editor).toBeGreaterThan(-1);
   expect(chromium).toBeGreaterThan(-1);
   expect(browser).toBeGreaterThan(-1);
+  expect(standalone).toBeGreaterThan(-1);
   expect(providers < compiler && compiler < editor).toBe(true);
-  expect(dependencies < editor && editor < chromium && chromium < browser).toBe(true);
+  expect(dependencies < editor && editor < chromium && chromium < browser && browser < standalone).toBe(true);
   expect(rust).toContain('gir1.2-webkit2-4.1');
   expect(rust).toContain('~/.cache/ms-playwright');
   expect(harness).toContain("'build', '--locked'");

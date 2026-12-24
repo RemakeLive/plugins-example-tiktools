@@ -136,6 +136,13 @@ jobs:
       - name: Test widgets through the real gateway in Chromium
         run: bunx playwright test --config src/widgets/playwright.gateway.config.ts
 
+      - name: Test standalone widget documents in Chromium
+        env:
+          VITE_TIKTOOLS_WIDGET_TEST_HOOK: '1'
+        run: |
+          bun run widgets
+          bunx playwright test --config src/widgets/playwright.config.ts
+
   typescript:
     name: typescript plugins
     runs-on: ubuntu-24.04
