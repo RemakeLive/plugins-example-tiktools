@@ -59,8 +59,7 @@
         "default": "Classify each chat comment into low, medium or high moderation severity with the local decision model."
       },
       "eventTypes": [
-        "live.chat",
-        "tiktok.chat"
+        "live.chat"
       ],
       "stage": "evidence",
       "timeoutMs": 2000,
@@ -81,8 +80,7 @@
         "default": "Proposes feed and TTS suppression for severe moderation verdicts, configurable per severity level."
       },
       "eventTypes": [
-        "live.chat",
-        "tiktok.chat"
+        "live.chat"
       ],
       "stage": "decision",
       "timeoutMs": 1500,
