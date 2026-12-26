@@ -6,7 +6,7 @@
 //! four-byte little-endian length + JSON body — because the installer crate
 //! exposes no frame helpers; the shapes mirror the host exactly.
 //!
-//! Usage: prebind_install_smoke <archive-path> <textintel|tts|sonicboom|sonora|remote-control>
+//! Usage: prebind_install_smoke <archive-path> <plugin-directory-name>
 //!
 //! Positive leg: real Installer prepare/commit with no hooks, spawn the
 //! installed entry with an empty PATH and no development checkout access,
@@ -363,6 +363,78 @@ fn main() {
     let cwd = root.join("empty-cwd");
 
     match mode.as_str() {
+        "moderation" | "vad" | "audio-process" => {
+            let expected_id = if mode == "audio-process" {
+                "audio.play.process"
+            } else {
+                mode.as_str()
+            };
+            assert_eq!(id, expected_id, "wrong plugin archive");
+            let provider = installed_provider_path(&install_dir);
+            let probe = || {
+                let mut driver = spawn_plugin(
+                    &entry,
+                    &install_dir,
+                    &data_dir,
+                    &cwd,
+                    &empty_bin,
+                    id,
+                    version,
+                    None,
+                    &[],
+                );
+                let payload = match mode.as_str() {
+                    "moderation" => action_call("moderation.status", serde_json::json!({})),
+                    "vad" => action_call("vad.status", serde_json::json!({})),
+                    // The engine opens the output before trying the file. Neither
+                    // outcome should require an actual recording or play anything.
+                    _ => action_call(
+                        "audio.play.process",
+                        serde_json::json!({"filePath": cwd.join("absent.wav")}),
+                    ),
+                };
+                let response = call(&mut driver, "installed-probe", payload);
+                exit_after_eof(&mut driver);
+                response
+            };
+            let answer = probe();
+            if mode == "audio-process" {
+                assert_eq!(answer["ok"], false, "{answer}");
+                let error = answer["error"].as_str().unwrap_or_default();
+                assert!(
+                    error.contains("audio provider call failed")
+                        && error.contains("could not open")
+                        && (error.contains("absent.wav") || error.contains("audio output")),
+                    "expected an engine-level file or output error: {answer}"
+                );
+            } else {
+                assert_eq!(answer["ok"], true, "{answer}");
+                let expected = if mode == "vad" {
+                    "VAD is stopped"
+                } else {
+                    // No model download or inference belongs in the install test.
+                    "Moderation model: missing"
+                };
+                assert_eq!(answer["result"]["summary"], expected, "{answer}");
+            }
+            // Moderation intentionally starts no engine until a model exists.
+            if mode != "moderation" {
+                mutate_one_byte(&provider);
+                let answer = probe();
+                assert_eq!(answer["ok"], false, "{answer}");
+                let error = answer["error"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                assert!(
+                    ["pin", "digest", "mismatch", "sha256", "verify"]
+                        .iter()
+                        .any(|word| error.contains(word)),
+                    "expected a provider integrity error: {answer}"
+                );
+            }
+            println!("{} INSTALL SMOKE PASSED", mode.to_ascii_uppercase());
+        }
         "textintel" => {
             let mut driver = spawn_plugin(
                 &entry,
