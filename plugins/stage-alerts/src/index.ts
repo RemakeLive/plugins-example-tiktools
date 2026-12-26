@@ -20,10 +20,11 @@ export default {
     const live = projectLive({ topic: 'live.event', data: { event } })?.data.event;
     if (event?.type?.startsWith('live.') && !live) throw new Error('Expected a current LIVE event');
     if (typeof template !== 'string' || template.length > 512) throw new Error('Invalid alert template');
-    // Resolve only the three declared display paths, in a single pass. Never
+    // Resolve only the declared display paths, in a single pass. Never
     // expand tokens in a viewer's message or read globals, secrets or raw data.
     const text = template.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, path: string) => {
       if (live) {
+        if (path === 'event.user.nickname') return live.user.nickname.trim() || live.user.uniqueId;
         if (path === 'event.user.uniqueId') return live.user.uniqueId || live.user.nickname;
         if (path === 'event.data.giftName' && live.type === 'live.gift') return live.data.giftName;
         if (path === 'event.data.comment' && live.type === 'live.chat') return live.data.comment;

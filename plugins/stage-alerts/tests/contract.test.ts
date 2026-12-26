@@ -45,6 +45,22 @@ describe('Stage browser and guest contract', () => {
     });
   }
 
+  test('starter templates prefer the public name and preserve explicit identity fields', async () => {
+    const user = { uniqueId: 'provider:demo:3:123', nickname: 'Demo' };
+    for (const template of templates) {
+      const trigger = template.event.trigger;
+      const source = { ...event, type: trigger, user, data: { ...event.data, comment: 'hola' } };
+      const action = template.actions[0];
+      const display = await guest.call({ type: 'action', event: source,
+        action: { ...action, config: { ...action.config, document: 'main' } } });
+      expect(display.events[0].data.text).toStartWith('Demo');
+      expect(display.events[0].data.text).not.toContain(user.uniqueId);
+    }
+    const saved = await guest.call({ type: 'action', event: { ...event, user },
+      action: { typeId: overlayAction, config: { text: '{{ event.user.uniqueId }}' } } });
+    expect(saved.events[0].data.text).toBe(user.uniqueId);
+  });
+
   test('rejects unsupported fields, targets, durations and oversized UTF-8 text', async () => {
     for (const bad of [{ document: '../other' }, { text: '🌹'.repeat(129) },
       { durationMs: '0' }, { durationMs: 60001 }, { text: '{{ globals.private }}' }]) {
