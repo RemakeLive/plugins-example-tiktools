@@ -28,10 +28,8 @@ remains in-process; extracting event-gateway does not offer a measured gain.
   SDK crate sizes: linux 3,190,759 B, windows 2,964,736 B.
 - rc.3 exists because of finding F1 below: rc.2 as shipped could not compose
   with any real consumer workspace.
-- SDK reference strategy: **vendored crates** in `vendor/prebind-sdk/`
-  copied verbatim from the verified rc.3 asset — unlike the rc.2 vendor copy
-  there is NO divergence (the upstream fix is the release). Verified
-  file-by-file by `bun scripts/vendor-sdk.ts verify`.
+- This historical experiment used a snapshot of rc.3. Current builds resolve
+  the SDK directly through Cargo and verify both lockfiles against the CLI.
 - Branch: `experiment/prebind-providers-v2` (from plugins main `a5e0e02`).
   The v1 branch is untouched. Prebind core limits confirmed from source:
   `MAX_FRAME` = 1 MiB per IPC frame, `MAX_BATCH` = 8192 items/batch,
@@ -380,5 +378,4 @@ installer. These are two distinct packaging formats and test paths.
 - RSS of provider under sustained load; the mmap/VRAM accounting question.
 - In-process control for the audio/vad paths (playback/capture are
   hardware-gated on this machine).
-- The vendored tiktools-plugin-api `text.rs` duplication in
-  textintel-engine (accepted per decision; re-sync note in the file).
+- Resolved since the experiment: textintel-engine imports tiktools-plugin-api directly.

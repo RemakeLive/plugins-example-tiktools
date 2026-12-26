@@ -16,7 +16,7 @@ tiktools-plugin-sdk = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk
 tokio = { version = "1.54.1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 url = "2.5.8"
-prebind = { path = "../../../vendor/prebind-sdk/crates/prebind" }
+prebind.workspace = true
 
 [dev-dependencies]
 tiktools-plugin-api = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk.git", rev = "88363b3eaad85ac45036e93b1074e9748df134b7" }

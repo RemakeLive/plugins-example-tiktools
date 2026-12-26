@@ -17,7 +17,7 @@ tiktools-plugin-sdk.workspace = true
 # command-prefix stripping, socket resolution) moved into the project-owned
 # Prebind provider (providers/crates/sonora-engine); this plugin consumes it
 # as a thin pinned client and never compiles it.
-prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
+prebind.workspace = true
 
 [dev-dependencies]
 tiktools-plugin-api.workspace = true

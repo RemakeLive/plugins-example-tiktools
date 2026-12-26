@@ -1,6 +1,0 @@
-{
-  "version": "v0.1.0-rc.3",
-  "target": "x86_64-unknown-linux-gnu",
-  "sdk_index_sha256": "8643971e40f1963d06982ea35a4193a848287b6b57d0c805f1108e88c6478869",
-  "archive_sha256": "fd5cc9800586a057681ad35aaf68b65111900474522a5872f02658addb83b399"
-}

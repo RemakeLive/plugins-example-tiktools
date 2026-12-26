@@ -22,4 +22,4 @@ tiktools-plugin-sdk.workspace = true
 # plugin consumes it as a thin pinned client and never compiles it. Every
 # host_remote_execute call, the host method destinations and the final
 # answers stay here.
-prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
+prebind.workspace = true

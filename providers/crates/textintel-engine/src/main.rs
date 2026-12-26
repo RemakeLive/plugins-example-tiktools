@@ -10,7 +10,6 @@ use std::sync::Mutex;
 mod contract;
 mod mapping;
 mod settings;
-mod text;
 
 use settings::{EngineMode, TextIntelSettings};
 

@@ -1683,6 +1683,7 @@ dependencies = [
 [[package]]
 name = "prebind"
 version = "0.1.0"
+source = "git+https://github.com/RemakeLive/prebind.git?rev=d0beb442c917ba8580531ebda71a35a377ff5a73#d0beb442c917ba8580531ebda71a35a377ff5a73"
 dependencies = [
  "base64-simd",
  "prebind-macros",
@@ -1695,6 +1696,7 @@ dependencies = [
 [[package]]
 name = "prebind-macros"
 version = "0.1.0"
+source = "git+https://github.com/RemakeLive/prebind.git?rev=d0beb442c917ba8580531ebda71a35a377ff5a73#d0beb442c917ba8580531ebda71a35a377ff5a73"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2900,7 +2902,7 @@ dependencies = [
  "serde",
  "serde_json",
  "textintel",
- "unicode-segmentation",
+ "tiktools-plugin-api",
 ]
 
 [[package]]

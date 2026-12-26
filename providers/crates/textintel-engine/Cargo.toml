@@ -10,9 +10,9 @@ name = "textintel-engine"
 path = "src/main.rs"
 
 [dependencies]
-prebind = { path = "../../../vendor/prebind-sdk/crates/prebind", features = ["mux"] }
+prebind = { workspace = true, features = ["mux"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "=1.0.157"
-unicode-segmentation = "1.13.3"
+tiktools-plugin-api.workspace = true
 # Pinned upstream revision, identical to the plugin's pin.
 textintel = { git = "https://github.com/nglmercer/textintel", rev = "85ddfe474db93ecba30ce24a0f3b6c0769552f22", default-features = false, features = ["production-local-lite"] }
