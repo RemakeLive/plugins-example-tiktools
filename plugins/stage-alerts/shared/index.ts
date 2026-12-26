@@ -6,6 +6,7 @@ export { winnerType, projectWinner } from './winner.ts';
 export { importImage } from './images.ts';
 import manifest from '../plugin.json';
 
+export const stageManifest = manifest;
 export const { actionTypes, templates, translations, eventTypes, id: pluginId } = manifest;
 export const kinds = ['gift', 'follow', 'chat', 'winner'] as const;
 export type AlertKind = typeof kinds[number];
@@ -159,19 +160,6 @@ export function playStage(node: HTMLElement, alert: StyledAlert, still = false) 
   const imageTracks = imageLayer && createTracks(imageLayer.motions ?? []).get('root');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let frame = 0;
-  let audio: AudioContext | undefined;
-  if (!still && alert.sound && typeof AudioContext !== 'undefined') {
-    try {
-      audio = new AudioContext();
-      const oscillator = audio.createOscillator();
-      const gain = audio.createGain();
-      gain.gain.setValueAtTime(0.06 * alert.volume / 100, audio.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.14);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start();
-      oscillator.stop(audio.currentTime + 0.15);
-    } catch { /* A blocked audio device must not prevent visual playback. */ }
-  }
   const start = performance.now();
   const draw = (now: number) => {
     director.advance(Math.max(0, now - start - run.time));
@@ -196,7 +184,6 @@ export function playStage(node: HTMLElement, alert: StyledAlert, still = false) 
   if (!still && !reduced && tracks) draw(start);
   return () => {
     cancelAnimationFrame(frame);
-    void audio?.close();
     art?.style.removeProperty('transform');
     art?.style.removeProperty('opacity');
     node.style.removeProperty('opacity');

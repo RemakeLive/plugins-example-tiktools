@@ -1,11 +1,13 @@
 import '@tiktools/plugin-ui/kit.css';
 import './style.css';
 import { PluginBroker } from '@tiktools/plugin-ui';
-import { overlayAction } from '@tiktools/overlay-sdk';
+import { createAlertAudio, overlayAction, webAlert, webOverlayHost } from '@tiktools/overlay-sdk';
 import { accents, defaults, durations, effects, fromAction, kinds, parseSettings, playStage,
   pluginId, styledAlert, importImage, positions, sizes, volumes, winnerType, type AlertKind, type StyledAlert } from '../shared/index.ts';
 
 const broker = new PluginBroker();
+const browser = webOverlayHost();
+const audio = createAlertAudio();
 const standalone = broker.transport() === 'unavailable';
 const storageKey = pluginId + '.scene.1';
 let saved: ReturnType<typeof defaults> | undefined;
@@ -32,6 +34,16 @@ const target = field('document');
 const message = field('message');
 const badge = field('badge');
 const sound = field('sound');
+const enabled = field('enabled');
+const audioStatus = document.querySelector<HTMLElement>('#audio-status')!;
+const listen = document.querySelector<HTMLElement>('#listen')!;
+listen.hidden = !browser;
+function enableAudio() {
+  if (sound.checked && !browser) audio.unlock();
+  else audio.stop();
+  audioStatus.textContent = sound.checked && browser ? 'The demo controls audio output. Enable sound on the landing page when embedded.' : '';
+}
+sound.addEventListener('change', enableAudio);
 
 function options<T extends string | number>(id: string, values: readonly T[], select: (value: T) => void) {
   const node = document.getElementById(id);
@@ -65,6 +77,9 @@ function render(alert: StyledAlert, still = false) {
   label.textContent = alert.kind;
   card.querySelector('strong')!.textContent = alert.text;
   stop = playStage(card, alert, still);
+  if (!still && !browser && alert.sound) {
+    audioStatus.textContent = audio.play(alert.volume) ? '' : 'Press Play preview to enable audio.';
+  }
   if (!still) timer = window.setTimeout(() => { stop(); card.hidden = true; }, alert.durationMs);
 }
 
@@ -76,11 +91,15 @@ function sample() {
     user: { nickname: 'Luna' }, data: { giftName: 'Rose', comment: 'Hello!' } }, true);
 }
 
-function preview(still: boolean) {
+function preview(still: boolean, savedDocument = false) {
   const alert = sample();
   if (alert && parseSettings(draft)) {
     render(alert, still);
-    status.textContent = still ? '' : 'Preview · ' + draft.document;
+    status.textContent = still ? '' : (savedDocument ? 'Saved · ' : 'Preview · ') + draft.document;
+    const display = webAlert(alert);
+    if (!still && display && browser?.preview) {
+      void browser.preview(display).catch(() => { status.textContent = (savedDocument ? 'Saved. ' : '') + 'Preview unavailable.'; });
+    }
   } else {
     stop();
     card.hidden = true;
@@ -94,6 +113,8 @@ function refresh() {
   message.value = rule.message;
   badge.checked = rule.badge;
   sound.checked = rule.sound;
+  enabled.checked = rule.enabled;
+  audioStatus.textContent = sound.checked && browser ? 'The demo controls audio output. Enable sound on the landing page when embedded.' : '';
   trigger.value = kind;
   accent.value = rule.accent;
   seconds.value = String(rule.seconds);
@@ -113,7 +134,7 @@ function refresh() {
 function edit() {
   volume.disabled = !sound.checked;
   draft.document = target.value;
-  Object.assign(draft[kind], { message: message.value, badge: badge.checked, sound: sound.checked });
+  Object.assign(draft[kind], { message: message.value, badge: badge.checked, sound: sound.checked, enabled: enabled.checked });
   preview(true);
 }
 
@@ -135,9 +156,16 @@ imageFile.onchange = async event => {
     status.textContent = 'Select a static PNG up to 256 × 256 and 8 KiB.';
   } finally { busy(false); }
 };
-exportButton.onclick = () => {
+exportButton.onclick = event => {
   const scene = parseSettings(draft);
   if (!scene) return preview(true);
+  if (browser) {
+    if (!event.isTrusted || !navigator.userActivation?.isActive || !browser.exportDocument) return;
+    void browser.exportDocument(JSON.stringify(scene)).catch(() => {
+      status.textContent = 'Could not export the document.';
+    });
+    return;
+  }
   const anchor = document.createElement('a');
   const url = URL.createObjectURL(new Blob([JSON.stringify(scene)], { type: 'application/json' }));
   anchor.href = url;
@@ -163,7 +191,10 @@ importFile.onchange = async () => {
 form.onchange = edit;
 message.oninput = edit;
 target.oninput = edit;
-document.getElementById('preview')!.onclick = () => preview(false);
+document.getElementById('preview')!.onclick = () => {
+  if (!browser) enableAudio();
+  preview(false);
+};
 document.getElementById('save')!.onclick = async () => {
   const scene = parseSettings(draft);
   if (!scene || !sample()) return preview(true);
@@ -174,6 +205,7 @@ document.getElementById('save')!.onclick = async () => {
     else await broker.setSettings({ scene: json });
     saved = scene;
     status.textContent = 'Saved · ' + scene.document;
+    if (browser) preview(false, true);
   } catch {
     status.textContent = 'Save failed. Your draft is still open.';
   } finally {
@@ -205,5 +237,5 @@ if (!standalone) {
     else status.textContent = 'Alert skipped. Check the target document in ' + overlayAction + '.';
   });
 }
-window.addEventListener('pagehide', () => { stop(); clearTimeout(timer); broker.dispose(); }, { once: true });
+window.addEventListener('pagehide', () => { stop(); clearTimeout(timer); audio.dispose(); broker.dispose(); }, { once: true });
 void start();

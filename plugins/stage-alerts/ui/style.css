@@ -10,6 +10,7 @@ article[data-accent=pink] { color: #ff7897; }
 strong { display: block; font-size: 1.25rem; color: white; }
 fieldset { margin: 1rem 0; padding: 0; border: 0; display: grid; gap: .85rem; grid-template-columns: repeat(2, minmax(0,1fr)); min-width: 0; }
 label { display: block; }
+label[hidden] { display: none; }
 .full { grid-column: 1/-1; }
 input:not([type=checkbox]), select, button { box-sizing: border-box; width: 100%; padding: .6rem; font: inherit; border: 1px solid #858797; border-radius: 6px; }
 button { cursor: pointer; font-weight: 600; }

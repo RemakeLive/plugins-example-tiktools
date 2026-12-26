@@ -48,11 +48,11 @@ bun test plugins/stage-alerts/tests
 bunx tsc -p plugins/stage-alerts
 tiktools-plugin validate plugins/stage-alerts
 tiktools-plugin pack plugins/stage-alerts --out-dir dist/plugins
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.2.0.plugin
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.3.0.plugin
 # Linux with dbus-run-session, xvfb-run, xdotool and xclip
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.2.0.plugin --desktop /path/to/TikTools
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.3.0.plugin --desktop /path/to/TikTools
 # Linux with dbus-run-session, xvfb-run, xdotool, at-spi2-core, PyGObject and the Atspi 2.0 typelib
-/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.2.0.plugin --desktop /path/to/TikTools --inline
+/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.3.0.plugin --desktop /path/to/TikTools --inline
 bun plugins/stage-alerts/tests/recovery.ts /path/to/minimal-cloud /path/to/minimal-cloud-cli
 (cd plugins/stage-alerts && bun pm pack --destination ../../dist/plugins)
 ```
@@ -82,3 +82,13 @@ both commands. Export writes PNGs named by SHA-256 and never overwrites an
 existing file. Back up that directory separately. Only the hashes travel to
 the backend, so recovery requires the original bytes. See the TikTools minimal-cloud
 README for native backup, revision checks, confirmation and restore.
+
+### Web target
+
+Only the packaged editor and Stage Engine run in the browser. The web host
+provides session settings, receives explicit previews and saves, and handles
+document export on a user gesture. Select **Listen during demo playback** per
+event to include it in automatic playback. Manual previews work even when that
+event is disabled. The host plays the optional cue once at the chosen level.
+The landing page receives display fields only. Local images stay in the editor
+and the exported JSON.
