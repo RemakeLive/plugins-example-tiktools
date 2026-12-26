@@ -1,8 +1,9 @@
 // Offline owner tool. Backups contain executable widget assets and must
 // never be written into public documents or package tree.
 import { createHash, randomUUID } from 'node:crypto';
-import { link, lstat, mkdir, open, readFile, readdir, rename, unlink } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { link, lstat, mkdir, open, readFile, readdir, realpath, rename, unlink } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { DOC_ID, readManifest } from '../src/widgets/runtime/manifest.ts';
 
 const revisionId = /^[a-f0-9]{64}$/;
@@ -67,7 +68,7 @@ export async function writePrivateCopy(path: string, bytes: Buffer, allowIdentic
   }
 }
 
-export async function publish(root: string, id: string, bytes: Buffer, exclusive = false) {
+function decode(bytes: Buffer, id: string) {
   const encoded: unknown = JSON.parse(bytes.toString('utf8'));
   if (!Array.isArray(encoded) || encoded.length !== 3 || encoded.some(s => typeof s !== 'string')) {
     throw Error('Invalid revision');
@@ -75,10 +76,15 @@ export async function publish(root: string, id: string, bytes: Buffer, exclusive
   const [data, js, css] = encoded.map(value => Buffer.from(value, 'base64'));
   if (!js.length || [data, js, css].some(part => part.length > maxFile)) throw Error('Invalid assets');
   parse(data, id);
+  return { manifest: JSON.parse(data.toString('utf8')), js, css };
+}
+
+export async function publish(root: string, id: string, bytes: Buffer, exclusive = false) {
+  const { manifest: original, js, css } = decode(bytes, id);
   // Never overwrite an artifact shared by another document. Commit only
   // after both files exist, by switching the original manifest atomically.
   const stem = id + '-' + randomUUID();
-  const manifest = { ...JSON.parse(data.toString('utf8')), js: stem + '.js', css: stem + '.css' };
+  const manifest = { ...original, js: stem + '.js', css: stem + '.css' };
   const publication = Buffer.from(JSON.stringify(manifest));
   const created: string[] = [];
   const stage = async (name: string, bytes: Buffer) => {
@@ -117,13 +123,19 @@ export async function publish(root: string, id: string, bytes: Buffer, exclusive
   }
 }
 
-export async function revisions(dataRoot: string, action: string, id: string, revision?: string, confirm?: string) {
+async function readRevision(folder: string, revision: string) {
+  const bytes = await file(join(folder, revision), maxFile * 5);
+  if (digest(bytes) !== revision) throw Error('Damaged revision');
+  return bytes;
+}
+
+export async function revisions(dataRoot: string, action: string, id: string, revision?: string, outputOrConfirm?: string) {
   if (!dataRoot || !DOC_ID.test(id) || !id) throw Error('Expected a data root and document ID');
   const plugin = resolve(dataRoot);
   const documents = join(plugin, 'documents');
   const vault = join(plugin, 'private-widget-revisions');
   await directory(plugin);
-  if (action === 'check') {
+  if (action === 'check' && revision === undefined) {
     await directory(documents);
     await snapshot(documents, id);
     return id;
@@ -139,18 +151,37 @@ export async function revisions(dataRoot: string, action: string, id: string, re
     await saveRevision(folder, key, bytes);
     return key;
   }
-  if (!revision || !revisionId.test(revision) || confirm !== '--confirm') {
-    throw Error('Select a revision and explicitly confirm the operation');
+  if (!revision || !revisionId.test(revision)) throw Error('Select a revision');
+  if (action === 'check') {
+    await directory(documents);
+    const current = decode(await snapshot(documents, id), id);
+    const saved = decode(await readRevision(folder, revision), id);
+    // Same-ID restores use fresh asset filenames, even when the bytes agree.
+    current.manifest.js = saved.manifest.js;
+    current.manifest.css = saved.manifest.css;
+    if (!isDeepStrictEqual(current, saved)) throw Error('Publication differs from the selected revision');
+    return id;
   }
-  const path = join(folder, revision);
+  if (action === 'read') {
+    if (!outputOrConfirm || outputOrConfirm.startsWith('--')) throw Error('Select a private output path');
+    const bytes = await readRevision(folder, revision);
+    decode(bytes, id);
+    const ownerRoot = await realpath(plugin);
+    const output = resolve(outputOrConfirm);
+    if (await realpath(dirname(output)) !== ownerRoot) {
+      throw Error('Export the revision to a new file directly in the private owner directory');
+    }
+    await writePrivateCopy(join(ownerRoot, basename(output)), bytes);
+    return revision;
+  }
+  if (outputOrConfirm !== '--confirm') throw Error('Explicitly confirm the operation');
   if (action === 'delete') {
-    await unlink(path);
+    await unlink(join(folder, revision));
     return revision;
   }
   if (action !== 'restore') throw Error('Unknown operation');
-  const bytes = await file(path, maxFile * 5);
-  if (digest(bytes) !== revision) throw Error('Damaged revision');
-  await directory(documents);
+  const bytes = await readRevision(folder, revision);
+  await directory(documents, true);
   await publish(documents, id, bytes);
   return id;
 }

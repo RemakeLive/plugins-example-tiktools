@@ -24,7 +24,7 @@ test('invalid configuration renders an error before opening a socket or importin
   });
   await page.goto('http://127.0.0.1/widgets/overlay/#doc=sample&host=example.invalid');
   await expect(page.getByRole('alert')).toContainText('loopback host');
-  expect(new URL(page.url()).hash).toBe('');
+  expect(new URL(page.url()).hash).toBe('#doc=sample');
   expect(sockets).toEqual([]);
   expect(imports).toEqual([]);
   expect(errors).toEqual([]);
@@ -67,7 +67,7 @@ test('a publication between manifest and template import requires a source refre
   await page.goto('about:blank');
   await page.goto(base + '#doc=sample');
   await expect(page.getByRole('alert')).toContainText('Widget template unavailable');
-  // Boot removes the fragment. OBS reopens its configured source URL.
+  // Reopen the configured source URL in a fresh document.
   await page.goto('about:blank');
   await page.goto(base + '#doc=sample');
   await expect(page.getByText('Current ranking')).toBeVisible();

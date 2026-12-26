@@ -58,18 +58,14 @@ export async function boot(): Promise<void> {
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = new URL(`documents/${cssPrefix}${manifest.css}`, window.location.href).href;
-  if (cssPrefix) {
-    const loaded = new Promise<boolean>(resolve => {
-      link.onload = () => resolve(true);
-      link.onerror = () => resolve(false);
-    });
-    document.head.append(link);
-    if (!await loaded) {
-      fail('Widget stylesheet unavailable. Refresh this browser source in OBS using its original URL.');
-      return;
-    }
-  } else {
-    document.head.append(link);
+  const loaded = new Promise<boolean>(resolve => {
+    link.onload = () => resolve(true);
+    link.onerror = () => resolve(false);
+  });
+  document.head.append(link);
+  if (!await loaded) {
+    fail('Widget stylesheet unavailable. Restore the document assets, then refresh this browser source.');
+    return;
   }
 
   if (manifestRevision) {
@@ -79,7 +75,7 @@ export async function boot(): Promise<void> {
         throw new Error('Stale document');
       }
     } catch {
-      fail('Widget changed. Refresh this browser source in OBS to load the updated document.');
+      fail('Widget changed. Refresh this browser source to load the updated document.');
       return;
     }
   }

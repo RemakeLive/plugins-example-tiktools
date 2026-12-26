@@ -30,11 +30,14 @@ export type StaticServerOptions = {
   mime?: Record<string, string>;
   headers?: Record<string, string>;
   rootIndex?: string;
+  mount?: { prefix: string; root: string; fileName: RegExp };
+  expectedHost?: string;
 };
 
-/** Serve one immutable artifact tree on loopback with symlink and traversal protection. */
+/** Serve an artifact tree on loopback with an optional flat directory of published files. */
 export async function serveStaticFiles(options: StaticServerOptions) {
   const root = await realpath(resolve(options.root));
+  const mount = options.mount && { ...options.mount, root: await realpath(options.mount.root) };
   const hostname = options.hostname ?? '127.0.0.1';
   const base = options.base ?? '/';
   if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535) {
@@ -45,6 +48,9 @@ export async function serveStaticFiles(options: StaticServerOptions) {
     hostname,
     port: options.port,
     async fetch(request) {
+      if (options.expectedHost && request.headers.get('host') !== options.expectedHost) {
+        return new Response('forbidden', { status: 403 });
+      }
       if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('method not allowed', { status: 405 });
       const url = new URL(request.url);
       if (options.redirectRootToBase && url.pathname === '/' && base !== '/') {
@@ -57,20 +63,26 @@ export async function serveStaticFiles(options: StaticServerOptions) {
       } catch {
         return new Response('bad path', { status: 400 });
       }
+      const mounted = mount && path.startsWith(mount.prefix) ? mount : undefined;
+      if (mounted) {
+        path = path.slice(mounted.prefix.length);
+        if (!mounted.fileName.test(path)) return new Response('not found', { status: 404 });
+      }
       if (path === '' && options.rootIndex) path = options.rootIndex;
       else if (path.endsWith('/') || path === '') path += 'index.html';
       const segments = path.split('/').filter((segment) => segment !== '');
       if (segments.some((segment) => segment === '.' || segment === '..' || segment.includes('\\'))) {
         return new Response('not found', { status: 404 });
       }
-      if (options.allowedTopLevels && !options.allowedTopLevels.includes(segments[0] ?? '')) {
+      if (!mounted && options.allowedTopLevels && !options.allowedTopLevels.includes(segments[0] ?? '')) {
         return new Response('not found', { status: 404 });
       }
-      const candidate = resolve(root, ...segments);
-      if (!candidate.startsWith(root + sep)) return new Response('not found', { status: 404 });
+      const fileRoot = mounted?.root ?? root;
+      const candidate = resolve(fileRoot, ...segments);
+      if (!candidate.startsWith(fileRoot + sep)) return new Response('not found', { status: 404 });
       try {
         const actual = await realpath(candidate);
-        if (!actual.startsWith(root + sep)) return new Response('not found', { status: 404 });
+        if (!actual.startsWith(fileRoot + sep) || (mounted && actual !== candidate)) return new Response('not found', { status: 404 });
         const file = Bun.file(actual);
         if (!await file.exists()) return new Response('not found', { status: 404 });
         return new Response(file, {
