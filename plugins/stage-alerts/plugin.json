@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "id": "tiktools.stage-alerts",
   "name": "Stage Alerts",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "tiktools",
   "license": "MIT",
   "engines": {
@@ -28,8 +28,13 @@
   "targets": [
     "linux",
     "win32",
-    "darwin"
+    "darwin",
+    "web"
   ],
+  "web": {
+    "apiVersion": 1,
+    "capabilities": ["settings.session", "overlay.receive", "overlay.preview", "document.export"]
+  },
   "actionTypes": [
     {
       "id": "overlay.show-alert",

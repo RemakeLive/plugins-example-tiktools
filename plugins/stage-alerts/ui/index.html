@@ -38,6 +38,7 @@
         <label>Seconds<select id="seconds"></select></label>
         <div><label><input type="checkbox" id="badge" /> Event label</label>
           <label><input type="checkbox" id="sound" /> Play sound</label></div>
+        <label id="listen" hidden><input type="checkbox" id="enabled" /> Listen during demo playback</label>
         <label>Sound level<select id="volume"></select></label>
         <label>Image position<select id="position"></select></label>
         <label>Image size<select id="image-size"></select></label>
@@ -48,6 +49,7 @@
         <button id="preview">Play preview</button><button id="save">Save document</button>
       </fieldset>
       <output aria-live="polite"></output>
+      <small id="audio-status" role="status"></small>
       <details>
         <summary>Move this document</summary>
         <p>Export includes your images. Opening a file replaces the draft for this document ID. Review it before saving.</p>
