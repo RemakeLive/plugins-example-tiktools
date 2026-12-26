@@ -114,7 +114,7 @@ staging pipeline. Native/process archives are target-specific;
 declarative archives are target-independent. `examples/sonicboom-server-declarative`
 is reference material with a duplicate id and is deliberately excluded.
 
-The [Overlay SDK](https://github.com/RemakeLive/tiktools-plugin-sdk/tree/overlay-sdk-v0.1.1/overlay-sdk)
+The [Overlay SDK](https://github.com/RemakeLive/tiktools-plugin-sdk/tree/overlay-sdk-v0.1.2/overlay-sdk)
 consumes read-only events from the desktop CLI. Run `bun x --no-install tiktools-overlay --demo`
 or `tiktools api events --topics live.event | bun x --no-install tiktools-overlay --stdin`
 and open the private URL on the same machine. Never share it.

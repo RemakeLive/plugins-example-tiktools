@@ -6,7 +6,7 @@
       "name": "plugins-example-tiktools",
       "devDependencies": {
         "@playwright/test": "1.64.1",
-        "@tiktools/overlay-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.1.1/tiktools-overlay-sdk-0.1.1.tgz",
+        "@tiktools/overlay-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.1.2/tiktools-overlay-sdk-0.1.2.tgz",
         "@tiktools/plugin-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-sdk-v4.0.6-ui-v4.4.8/tiktools-plugin-sdk-4.0.6.tgz",
         "@tiktools/plugin-ui": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-sdk-v4.0.6-ui-v4.4.8/tiktools-plugin-ui-4.4.8.tgz",
         "@tiktools/plugin-ui-host": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-host-v4.4.8/tiktools-plugin-ui-host-4.4.8.tgz",
@@ -118,7 +118,7 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.1", "", {}, "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw=="],
 
-    "@tiktools/overlay-sdk": ["@tiktools/overlay-sdk@https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.1.1/tiktools-overlay-sdk-0.1.1.tgz", { "bin": { "tiktools-overlay": "local.mjs" } }, "sha512-ECkirvD4dnbOapaddJmQkUvNcAV/HYFy7J9PBiHKQW7uzHOUJJjUY+Gxkmp/tWJ7hEhsmH3j+xoQmk5daCZ7Nw=="],
+    "@tiktools/overlay-sdk": ["@tiktools/overlay-sdk@https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.1.2/tiktools-overlay-sdk-0.1.2.tgz", { "bin": { "tiktools-overlay": "local.mjs" } }, "sha512-dMjIsz+jUDzuwpE/aWBI6CkwcFqhVBEQXcxJlidwSw4rshwfG4Xg37ZJxOSQtwfEla5H4K6BT18KQppwl4fQDQ=="],
 
     "@tiktools/plugin-sdk": ["@tiktools/plugin-sdk@https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-sdk-v4.0.6-ui-v4.4.8/tiktools-plugin-sdk-4.0.6.tgz", {}, "sha512-WBVMw0hiFhKvysiyEzxPTiSHmHRIFNLn6y0sFM2+LCl88DPaP+qcybkkoGo2JtvAfSwA0SittCvXWvti2IKUhA=="],
 
