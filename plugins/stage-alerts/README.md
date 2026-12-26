@@ -1,0 +1,65 @@
+# Stage Alerts
+
+Install the reviewed `tiktools.stage-alerts` package through Plugins, enable
+it and open Stage Alerts. Choose a document ID, event, accent, motion, label
+and optional sound. Save the document and keep the page open. The standalone
+WebView build also works on localhost for synthetic preview, with browser-local
+settings. It cannot contact a host from an arbitrary page.
+
+In Automations choose the gift, follow or chat template and enter the same
+document ID. The action owns the message and duration for automations.
+The preview message and seconds are sample inputs. A test can be run with
+a synthetic LIVE event using the isolated host test below. The normal host
+dry-run never executes a guest. A successful action means the event was
+published, not that a page acknowledged it. An open page skips other targets.
+Closing a page stops playback. Disabled plugins leave existing rules in place.
+
+## Contract
+
+The manifest is the source of actions, triggers, fields, localized templates
+and the output event. The guest resolves the declared viewer, gift and chat
+display paths once using the SDK projection. It publishes only the kind, text,
+document, duration and event ID through `overlay.alert`. No network, filesystem,
+input hooks, native addons or account access are required. Never treat chat
+or saved settings as markup, component source or host commands.
+
+The shared package contains the manifest and typed display adapter. The
+demo consumes it without the guest. The renderer uses Stage Engine's validated
+scene, Director, layer clock and motion tracks. Only the reviewed text and
+badge layers are supported. The browser owns the optional short audio cue.
+
+## Local checks and release assets
+
+From this repository root with the pinned Bun and Chromium installed, run
+
+```sh
+bun install --frozen-lockfile
+bun run e2e:stage
+bun test plugins/stage-alerts/tests
+bunx tsc -p plugins/stage-alerts
+tiktools-plugin validate plugins/stage-alerts
+tiktools-plugin pack plugins/stage-alerts --out-dir dist/plugins
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.1.0.plugin
+# Linux with dbus-run-session, xvfb-run, xdotool and xclip
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.1.0.plugin --desktop /path/to/TikTools
+bun plugins/stage-alerts/tests/recovery.ts /path/to/minimal-cloud /path/to/minimal-cloud-cli
+(cd plugins/stage-alerts && bun pm pack --destination ../../dist/plugins)
+```
+
+The optional desktop test launches a disposable copy of the Linux portable executable with a small main-window test page and the packaged plugin WebView. It compares the visible text in a private Xvfb clipboard before and after a synthetic gift.
+The IPC smoke test accepts an unsigned fixture only in its disposable home.
+The recovery test uses a disposable SQLite store on loopback. The browser
+package and plugin are separate GitHub release assets.
+
+## Owner recovery
+
+Pass JSON from `tiktools --json plugin settings get tiktools.stage-alerts` to
+`bun scripts/stage-document.ts export RECORD LOCAL_ID` after saving. Use its
+document in the native minimal-cloud client's revision-checked put operation.
+For recovery, feed the selected get result to
+`bun scripts/stage-document.ts restore RECORD LOCAL_ID`. Review the returned
+settings before replacing the scene value in plugin settings and reopening.
+The adapter never selects an account or changes a browser URL. It rejects
+mismatched identities, unsupported components and asset hashes. These two
+built-in components have no external assets. See the TikTools minimal-cloud
+README for native backup, revision checks, confirmation and restore.

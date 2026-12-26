@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Strict CSP for the isolated plugin document, mirroring the desktop
+      asset-server header (plugin_webview/assets.rs). Framed plugin
+      documents carry an opaque origin, so 'self' alone never matches and
+      every resource directive also needs the tiktools-plugin: scheme
+      source and the Windows WebView2 rewrite host
+      (http://tiktools-plugin.app). connect-src stays 'none': all host
+      communication flows through the broker, never fetch/XHR.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' tiktools-plugin: http://tiktools-plugin.app; style-src 'self' tiktools-plugin: http://tiktools-plugin.app 'unsafe-inline'; img-src 'self' tiktools-plugin: http://tiktools-plugin.app data:; font-src 'self' tiktools-plugin: http://tiktools-plugin.app data:; media-src 'self' tiktools-plugin: http://tiktools-plugin.app blob: http://localhost:* http://127.0.0.1:*; connect-src 'none'"
+    />
+    <title>Stage Alerts</title>
+  </head>
+  <body>
+    <main>
+      <header><h1>Stage Alerts</h1><p>Keep this page open to see alerts from your automations.</p></header>
+      <section aria-label="Stage preview">
+        <article hidden role="status"><small></small><strong></strong></article>
+      </section>
+      <fieldset disabled>
+        <label>Target document<input id="document" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required /></label>
+        <label>Preview event<select id="trigger"></select></label>
+        <label class="full">Preview message<input id="message" maxlength="100" required />
+          <small>Use {name}, {gift} or {message}. Automation text and duration come from the action.</small>
+        </label>
+        <label>Accent<select id="accent"></select></label>
+        <label>Motion<select id="motion"></select></label>
+        <label>Seconds<select id="seconds"></select></label>
+        <div><label><input type="checkbox" id="badge" /> Event label</label>
+          <label><input type="checkbox" id="sound" /> Play sound</label></div>
+        <button id="preview">Play preview</button><button id="save">Save document</button>
+      </fieldset>
+      <output aria-live="polite"></output>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

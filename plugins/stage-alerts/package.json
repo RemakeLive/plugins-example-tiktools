@@ -1,0 +1,13 @@
+{
+  "name": "@tiktools/stage-alerts",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "files": ["shared/index.ts", "plugin.json"],
+  "exports": "./shared/index.ts",
+  "dependencies": {
+    "@remakelive/stage-engine": "https://github.com/RemakeLive/stage-engine/releases/download/stage-engine-v0.1.0/remakelive-stage-engine-0.1.0.tgz",
+    "@tiktools/overlay-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.1.2/tiktools-overlay-sdk-0.1.2.tgz"
+  }
+}
