@@ -14,7 +14,10 @@ parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("package", type=Path)
 parser.add_argument("--desktop", type=Path, help="Linux portable directory, inside the isolated Xvfb wrapper")
+parser.add_argument("--inline", action="store_true", help="Exercise the unmodified Linux UI with AT-SPI")
 args = parser.parse_args()
+if args.inline and not args.desktop:
+    parser.error("--inline requires --desktop")
 plugin = "tiktools.stage-alerts"
 cli = [args.cli.resolve(), "--json"]
 
@@ -29,6 +32,9 @@ def desktop_fixture(home, env):
     (home / "runtime").mkdir(mode=0o700)
     env.update(GIO_USE_VFS="local", GDK_BACKEND="x11", XDG_RUNTIME_DIR=home / "runtime",
                LIBGL_ALWAYS_SOFTWARE="1", WEBKIT_DISABLE_DMABUF_RENDERER="1")
+    if args.inline:
+        env.update(GTK_MODULES="atk-bridge", LANG="C.UTF-8")
+        return [args.desktop.resolve() / "tiktools-desktop"]
     for file in ("tiktools-desktop", "tiktools-toolchain"):
         shutil.copy2(args.desktop / file, home / file)
     web = home / "web"
@@ -72,7 +78,26 @@ def check(home):
         return json.loads(subprocess.check_output([*cli, *params], env=env, timeout=15))
 
     command = desktop_fixture(home, env) if args.desktop else [cli[0], "host", "--ipc"]
-    host = subprocess.Popen(command, env=env)
+    registry = None
+    if args.inline:
+        from inline_editor import Atspi
+        paths = (Path("/usr/lib/at-spi2-registryd"), Path("/usr/libexec/at-spi2-registryd"))
+        registry_path = next((path for path in paths if path.is_file()), None)
+        if not registry_path:
+            raise RuntimeError("Install at-spi2-core to test the inline editor")
+        registry = subprocess.Popen([registry_path], env=env)
+    try:
+        if args.inline:
+            Atspi.init()
+        host = subprocess.Popen(command, env=env)
+        exercise(host, env, call)
+    finally:
+        if registry:
+            registry.terminate()
+            registry.wait(timeout=10)
+
+
+def exercise(host, env, call):
     try:
         for _ in range(50):
             if host.poll() is not None:
@@ -88,8 +113,13 @@ def check(home):
         call("plugin", "enable", plugin)
         assert template in json.dumps(call("template", "list"))
         target = "main" if args.desktop else "stage1"
+        if args.inline:
+            from inline_editor import configure, expect_text
+            target = "stage-local"
+            preview = configure(env, target)
+            assert target in json.dumps(call("plugin", "settings", "get", plugin))
         result = call("template", "import", "--from-catalog", template, "--param", "document=" + target)
-        if args.desktop:
+        if args.desktop and not args.inline:
             expect_visible(env, "Luna sent Rose", 20)
         action = result["imported"][0]["actions"][0]["id"]
         with subprocess.Popen([*cli, "api", "events", "--topics", "plugin.event", "--max-events", "1",
@@ -100,7 +130,9 @@ def check(home):
             data = json.loads(watch.communicate(timeout=15)[0])["data"]
             assert data["pluginId"] == plugin and data["eventType"] == "overlay.alert"
             assert data["event"]["text"] == "Milo sent Sun" and data["event"]["document"] == target
-            if args.desktop:
+            if args.inline:
+                expect_text(preview, "Milo sent Sun")
+            elif args.desktop:
                 expect_visible(env, "Milo sent Sun", 4)
         call("plugin", "disable", plugin)
         assert action in json.dumps(call("automation", "list"))
@@ -117,7 +149,9 @@ if args.desktop:
     # the caller's desktop or touch its clipboard.
     if not globals().get("_stage_xvfb_child"):
         clean = {key: os.environ[key] for key in ("PATH", "LANG") if key in os.environ}
-        runner = ("import runpy, sys; sys.argv.pop(0); "
+        clean["PYTHONDONTWRITEBYTECODE"] = "1"
+        runner = ("import os, runpy, sys; sys.argv.pop(0); "
+                  "sys.path.insert(0, os.path.dirname(os.path.abspath(sys.argv[0]))); "
                   "runpy.run_path(sys.argv[0], init_globals={'_stage_xvfb_child': True})")
         subprocess.run(["dbus-run-session", "--", "xvfb-run", "-a", sys.executable, "-c", runner, *sys.argv],
                        env=clean, check=True)
