@@ -133,8 +133,10 @@ jobs:
         id: cached-verify
         continue-on-error: true
         run: bun scripts/providers.ts verify
+      # Even verified provider binaries do not supply the runner's ALSA
+      # linker files. The IPC step always builds the provider test harnesses.
       - name: Install ALSA
-        if: runner.os == 'Linux' && steps.cached-verify.outcome != 'success'
+        if: runner.os == 'Linux'
         run: bun scripts/release/cli.ts install-linux-deps
       - name: Fetch provider dependencies
         if: steps.cached-verify.outcome != 'success'
