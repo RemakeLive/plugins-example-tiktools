@@ -1,6 +1,6 @@
 {
   "name": "@tiktools/stage-alerts",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -8,11 +8,18 @@
     "shared/index.ts",
     "shared/winner.ts",
     "shared/images.ts",
-    "plugin.json"
+    "plugin.json",
+    "lib"
   ],
-  "exports": "./shared/index.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/shared/index.d.ts",
+      "import": "./lib/index.js"
+    }
+  },
   "dependencies": {
-    "@remakelive/stage-engine": "https://github.com/RemakeLive/stage-engine/releases/download/stage-engine-v0.1.0/remakelive-stage-engine-0.1.0.tgz",
-    "@tiktools/overlay-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.2.0/tiktools-overlay-sdk-0.2.0.tgz"
+    "@remakelive/stage-engine": "https://github.com/RemakeLive/stage-engine/releases/download/stage-engine-v0.1.1/remakelive-stage-engine-0.1.1.tgz",
+    "@tiktools/overlay-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.2.0/tiktools-overlay-sdk-0.2.0.tgz",
+    "@tiktools/plugin-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/plugin-sdk-v4.1.0/tiktools-plugin-sdk-4.1.0.tgz"
   }
 }

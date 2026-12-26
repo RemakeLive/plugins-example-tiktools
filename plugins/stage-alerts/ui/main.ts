@@ -1,12 +1,14 @@
 import '@tiktools/plugin-ui/kit.css';
 import './style.css';
 import { PluginBroker } from '@tiktools/plugin-ui';
-import { createAlertAudio, overlayAction, webAlert, webOverlayHost } from '@tiktools/overlay-sdk';
-import { accents, defaults, durations, effects, fromAction, kinds, parseSettings, playStage,
+import { createAlertAudio, overlayAction, webAlert } from '@tiktools/overlay-sdk';
+import { pluginPort } from '@tiktools/plugin-sdk/web';
+import { stageApi, accents, defaults, durations, effects, fromAction, kinds, parseSettings, playStage,
   pluginId, styledAlert, importImage, positions, sizes, volumes, winnerType, type AlertKind, type StyledAlert } from '../shared/index.ts';
 
 const broker = new PluginBroker();
-const browser = webOverlayHost();
+const port = pluginPort();
+const browser = port && stageApi.connect(port);
 const audio = createAlertAudio();
 const standalone = broker.transport() === 'unavailable';
 const storageKey = pluginId + '.scene.1';
@@ -97,8 +99,8 @@ function preview(still: boolean, savedDocument = false) {
     render(alert, still);
     status.textContent = still ? '' : (savedDocument ? 'Saved · ' : 'Preview · ') + draft.document;
     const display = webAlert(alert);
-    if (!still && display && browser?.preview) {
-      void browser.preview(display).catch(() => { status.textContent = (savedDocument ? 'Saved. ' : '') + 'Preview unavailable.'; });
+    if (!still && display && browser) {
+      void browser.call('preview', display).catch(() => { status.textContent = (savedDocument ? 'Saved. ' : '') + 'Preview unavailable.'; });
     }
   } else {
     stop();
@@ -160,8 +162,8 @@ exportButton.onclick = event => {
   const scene = parseSettings(draft);
   if (!scene) return preview(true);
   if (browser) {
-    if (!event.isTrusted || !navigator.userActivation?.isActive || !browser.exportDocument) return;
-    void browser.exportDocument(JSON.stringify(scene)).catch(() => {
+    if (!event.isTrusted || !navigator.userActivation?.isActive) return;
+    void browser.call('exportDocument', scene).catch(() => {
       status.textContent = 'Could not export the document.';
     });
     return;
@@ -201,7 +203,8 @@ document.getElementById('save')!.onclick = async () => {
   busy(true);
   try {
     const json = JSON.stringify(scene);
-    if (standalone) localStorage.setItem(storageKey, json);
+    if (browser) await browser.call('save', scene);
+    else if (standalone) localStorage.setItem(storageKey, json);
     else await broker.setSettings({ scene: json });
     saved = scene;
     status.textContent = 'Saved · ' + scene.document;
@@ -215,11 +218,12 @@ document.getElementById('save')!.onclick = async () => {
 
 async function start() {
   try {
-    const raw = standalone ? localStorage.getItem(storageKey) : (await broker.getSettings()).scene;
+    const raw = browser ? JSON.stringify(await browser.call('load', null)) : standalone ? localStorage.getItem(storageKey) : (await broker.getSettings()).scene;
     const scene = raw == null || raw === '' ? defaults() : typeof raw === 'string' && parseSettings(JSON.parse(raw));
     if (!scene) throw new Error('Invalid document');
     saved = scene;
     draft = structuredClone(scene);
+    if (browser) await browser.call('ready', null);
     refresh();
     busy(false);
   } catch {
@@ -227,15 +231,23 @@ async function start() {
   }
 }
 
-if (!standalone) {
+function receive(event: unknown) {
+  if (!saved) return;
+  const alert = fromAction(saved, event);
+  if (alert) render(alert);
+  else status.textContent = 'Alert skipped. Check the target document in ' + overlayAction + '.';
+}
+if (browser) {
+  browser.on('alert', receive);
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape') void browser.call('close', null).catch(() => {});
+  });
+} else if (!standalone) {
   broker.subscribe('plugin.event', data => {
     if (!data || typeof data !== 'object' || !('pluginId' in data) || data.pluginId !== pluginId
       || !('eventType' in data) || data.eventType !== 'overlay.alert' || !('event' in data)) return;
-    if (!saved) return;
-    const alert = fromAction(saved, data.event);
-    if (alert) render(alert);
-    else status.textContent = 'Alert skipped. Check the target document in ' + overlayAction + '.';
+    receive(data.event);
   });
 }
-window.addEventListener('pagehide', () => { stop(); clearTimeout(timer); audio.dispose(); broker.dispose(); }, { once: true });
+window.addEventListener('pagehide', () => { stop(); clearTimeout(timer); audio.dispose(); browser?.dispose(); broker.dispose(); }, { once: true });
 void start();
