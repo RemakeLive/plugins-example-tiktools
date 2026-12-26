@@ -7,11 +7,10 @@
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { pluginId, stagedPluginRoot, tiktoolsCheckout } from './stage-paths.ts';
+import { pluginId, stagedPluginRoot, repoRoot } from './stage-paths.ts';
 
 const port = 4173;
-const host = tiktoolsCheckout();
-const hostVendor = join(host, 'crates', 'tiktools-core', 'vendor');
+const hostAssets = join(repoRoot, 'node_modules', '@tiktools', 'plugin-ui-host');
 const cache = join(stagedPluginRoot, '.devcache');
 const uiAssetRoot = join(stagedPluginRoot, 'ui');
 
@@ -57,14 +56,14 @@ const server = createServer((request, response) => {
   if (pathname.startsWith('/__tiktools/')) {
     const resource = pathname.slice('/__tiktools/'.length);
     const candidates: string[] = [];
-    if (resource === 'vue.js') candidates.push(join(hostVendor, 'vue.esm-browser.prod.js'));
-    if (resource === 'broker.js') candidates.push(join(hostVendor, 'broker.js'));
+    if (resource === 'vue.js') candidates.push(join(hostAssets, 'vue.js'));
+    if (resource === 'broker.js') candidates.push(join(hostAssets, 'broker.js'));
     if (resource === 'sfc.css') candidates.push(join(cache, 'sfc.css'));
     if (resource === 'style.css') candidates.push(join(cache, 'style.css'));
     if (resource.startsWith('sfc/')) candidates.push(join(cache, resource));
-    if (resource.startsWith('plugin-ui/')) candidates.push(join(hostVendor, resource));
+    if (resource.startsWith('plugin-ui/')) candidates.push(join(hostAssets, resource));
     for (const candidate of candidates) {
-      const path = inside(candidate.startsWith(cache) ? cache : hostVendor, candidate.slice((candidate.startsWith(cache) ? cache : hostVendor).length + 1));
+      const path = inside(candidate.startsWith(cache) ? cache : hostAssets, candidate.slice((candidate.startsWith(cache) ? cache : hostAssets).length + 1));
       if (path && sendFile(response, path)) return;
     }
     response.writeHead(404).end('not found');

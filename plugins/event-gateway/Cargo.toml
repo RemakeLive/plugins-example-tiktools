@@ -22,7 +22,7 @@ tiktools-plugin-sdk.workspace = true
 # subscriptions, OBS bridging and protocol contracts — moved into the
 # project-owned Prebind provider (providers/crates/event-gateway-engine);
 # this plugin consumes it as a thin pinned client and never compiles it.
-prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
+prebind.workspace = true
 
 [dev-dependencies]
 tiktools-plugin-api.workspace = true

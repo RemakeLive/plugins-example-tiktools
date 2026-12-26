@@ -52,8 +52,8 @@ jobs:
 
       # Migrated consumers compile against generated Prebind bindings, so the
       # pinned SDK and the selected providers must be installed before clippy.
-      - name: Set up the pinned Prebind SDK
-        run: bun scripts/release/setup-prebind.ts --sdk-only
+      - name: Set up the pinned Prebind CLI
+        run: bun scripts/release/setup-prebind.ts --cli-only
 
       - name: Hash provider inputs
         id: provider-inputs

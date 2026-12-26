@@ -30,5 +30,5 @@ tiktools-plugin-api.workspace = true
 # The textintel engine dependency moved into the project-owned Prebind
 # provider (providers/crates/textintel-engine); this plugin consumes it as a
 # thin pinned client and never compiles the engine.
-prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
+prebind.workspace = true
 

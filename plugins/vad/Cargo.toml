@@ -14,7 +14,7 @@ serde_json.workspace = true
 tiktools-plugin-sdk.workspace = true
 # Microphone capture and the VAD state machine moved into the project-owned
 # vad-capture provider; this plugin consumes speech transitions over IPC.
-prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
+prebind.workspace = true
 
 [dev-dependencies]
 tiktools-plugin-api.workspace = true

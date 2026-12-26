@@ -8,7 +8,7 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.154"
 tiktools-plugin-sdk = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk.git", rev = "88363b3eaad85ac45036e93b1074e9748df134b7" }
-prebind = { path = "../../../vendor/prebind-sdk/crates/prebind" }
+prebind.workspace = true
 
 [dev-dependencies]
 tiktools-plugin-api = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk.git", rev = "88363b3eaad85ac45036e93b1074e9748df134b7" }

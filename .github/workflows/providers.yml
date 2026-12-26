@@ -5,16 +5,7 @@ name: Project-owned providers
 # are never released: plugins consume exact pins recorded in their
 # manifests, staged as short-lived artifacts keyed by input hash.
 #
-# Toolchain trust order on every run:
-#   1. the vendored SDK is verified against the recorded rc.3 inventory
-#      (`bun scripts/vendor-sdk.ts verify`) — the tracked reference state;
-#   2. the bundle-aware Prebind CLI is built from the exact
-#      pinned commit below, its SDK exported and verified against the pin
-#      the export itself reports, and ONLY the verified `crates` overlaid
-#      into the CI workspace vendor — the tracked vendor tree is never
-#      edited;
-#   3. the packer is built from the exact pinned toolchain commit, and the
-#      install smoke compiles inside the exact pinned runtime checkout.
+# Cargo and the CLI must use the same exact Prebind revision.
 
 on:
   workflow_dispatch:
@@ -24,9 +15,8 @@ on:
       - experiment/prebind-providers-v2
     paths:
       - 'providers/**'
-      - 'vendor/prebind-sdk/**'
       - 'scripts/providers.ts'
-      - 'scripts/vendor-sdk.ts'
+      - 'scripts/check-prebind.ts'
       - 'scripts/lib/**'
       - 'scripts/package-prebind-plugin.ts'
       - 'scripts/prebind-install-smoke.rs'
@@ -79,10 +69,8 @@ jobs:
       - name: Set the ORT download cache path
         shell: bash
         run: echo "ORT_CACHE_DIR=$RUNNER_TEMP/ort-cache" >> "$GITHUB_ENV"
-      - name: Verify the vendored SDK against the blessed rc.3 pin
-        # The tracked vendor reference state is always checked first; the
-        # pinned overlay below happens only inside this CI workspace.
-        run: bun scripts/vendor-sdk.ts verify
+      - name: Verify the locked Prebind sources
+        run: bun scripts/check-prebind.ts
       - name: Build the pinned Prebind CLI
         shell: bash
         run: |
@@ -102,26 +90,6 @@ jobs:
           cp "$exe" "$out"
           check=$(cargo prebind 2>&1 || true)
           echo "$check" | grep -q "PREBIND-E100"
-          pwd > /tmp/prebind-src-path
-      - name: Export and verify the pinned SDK, overlay crates only
-        shell: bash
-        run: |
-          set -euo pipefail
-          src=$(cat /tmp/prebind-src-path)
-          rm -rf /tmp/prebind-sdk-out
-          (cd "$src" && cargo prebind sdk export /tmp/prebind-sdk-out) | tee sdk-export.txt
-          pin=$(sed -n 's/^index_sha256=\([0-9a-f]\{64\}\).*$/\1/p' sdk-export.txt)
-          [ -n "$pin" ] || { echo "export did not report an index pin"; exit 1; }
-          echo "exported sdk pin: $pin"
-          cargo prebind sdk verify /tmp/prebind-sdk-out "$pin"
-          # Overlay ONLY the verified crates into the CI workspace vendor;
-          # the tracked vendor tree remains the blessed rc.3 state.
-          for crate in /tmp/prebind-sdk-out/crates/*/; do
-            name=$(basename "$crate")
-            rm -rf "vendor/prebind-sdk/crates/$name"
-            cp -r "$crate" "vendor/prebind-sdk/crates/$name"
-          done
-          echo "overlaid sdk crates: $(ls vendor/prebind-sdk/crates | tr '\n' ' ')"
       - name: Build the pinned packer
         shell: bash
         run: |

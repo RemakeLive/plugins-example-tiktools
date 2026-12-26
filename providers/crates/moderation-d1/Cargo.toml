@@ -14,7 +14,7 @@ name = "moderation-d1"
 path = "src/main.rs"
 
 [dependencies]
-prebind = { path = "../../../vendor/prebind-sdk/crates/prebind", features = ["mux"] }
+prebind = { workspace = true, features = ["mux"] }
 anyhow = "1"
 ndarray = "0.17"
 ort = { version = "=2.0.0-rc.15", features = ["ndarray", "webgpu"] }

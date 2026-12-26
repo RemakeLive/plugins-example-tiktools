@@ -60,13 +60,12 @@ crates, pinned to a standalone SDK revision in the root `Cargo.toml`. The plugin
 uses the host-provided `@tiktools/plugin-ui` broker client. The runtime is never
 vendored or bundled here: the installer rewrites those imports to TikTools'
 trusted host modules. The catalog uses the same immutable SDK archives as TikTools
-for development. Update the two devDependencies from the app's
-`vendor/tiktools-plugin-sdk/provenance.json` and regenerate `bun.lock`.
-Verify archive checksums, run a frozen install, then check the staged UI.
-To roll back, restore the manifest and lockfile together. The Event Gateway vendors the
-subset of the Universal Widget SDK it compiles
-(`plugins/event-gateway/vendor/universal`, with the same SHA-256 pins TikTools
-uses).
+for development. Pin SDK, UI and host archives to matching GitHub Releases, verify
+their SHA-256 checksums and regenerate `bun.lock`. Restore the manifest and lockfile
+together to roll back. Submit changes to each dependency's own repository.
+Only when upstream access or contribution is impossible may a reviewed exception
+allow an original compressed archive with a documented source, reason and digest.
+Local patches and unpacked dependency copies are prohibited.
 
 ## Developing with TikTools
 
@@ -164,54 +163,17 @@ every shipped provider byte against `.prebind/prebind.lock` and the
 canonical companion manifest before invoking the packer.
 
 Both flows require the bundle-aware Prebind CLI/SDK and a TikTools packer
-that supports `--runtime-executable`. Prebind `v0.1.0-rc.4` has prebuilt
-toolchains for Linux and Windows in a draft release. The tracked SDK here
-is still rc.3, which cannot install bundles.
-
-### Using the experimental pinned toolchain without touching the vendor tree
-
-Verify the tracked rc.3 baseline first (`bun scripts/vendor-sdk.ts verify`).
-Use a disposable checkout for the experimental overlay; do not commit it.
-If you have access to the rc.4 draft, download the target archive, merged
-`prebind-release.json`, and `SHA256SUMS.txt`. Check the archive and metadata
-against the checksums, then run the extracted `sdk/bin/cargo-prebind` (with
-`.exe` on Windows):
-
-```bash
-sdk/bin/cargo-prebind sdk verify sdk "$pin"
-```
-
-Here `$pin` is `targets[<Rust target>].sdk_index_sha256` from the release
-metadata. Put the verified CLI on `PATH` and overlay only `sdk/crates` into
-`vendor/prebind-sdk/crates` in the disposable checkout. If the draft is not
-accessible, build the same source revision as the providers workflow:
-
-```bash
-# 1. Check out the exact pinned Prebind commit and build the CLI.
-git init /tmp/prebind-src && cd /tmp/prebind-src
-git remote add origin https://github.com/RemakeLive/prebind
-git fetch --depth 1 origin 809d7f7189293d11424e914d5232e9c0ca28c612
-git checkout FETCH_HEAD
-cargo build --release --locked -p prebind-builder
-cp target/release/prebind-builder ~/.cargo/bin/cargo-prebind   # plus .exe on Windows
-
-# 2. Export the SDK, verify it against the pin the export itself reports,
-#    and overlay ONLY the verified crates into this checkout's vendor.
-cd /tmp/prebind-src && cargo prebind sdk export /tmp/prebind-sdk-out
-pin=<index_sha256 printed by the export>
-cargo prebind sdk verify /tmp/prebind-sdk-out "$pin"
-for crate in /tmp/prebind-sdk-out/crates/*/; do
-  name=$(basename "$crate")
-  rm -rf "<this-checkout>/vendor/prebind-sdk/crates/$name"
-  cp -r "$crate" "<this-checkout>/vendor/prebind-sdk/crates/$name"
-done
-```
+that supports `--runtime-executable`. Both Cargo workspaces resolve Prebind
+from the same upstream Git revision as the CLI. Run `bun scripts/check-prebind.ts`
+to verify the lockfiles. Build the CLI from a separate Prebind checkout at
+that revision with `cargo build --release --locked -p prebind-builder` and put
+the executable on PATH as `cargo-prebind` (with `.exe` on Windows).
 
 The packer comes from the exact pinned toolchain commit
-`89c805252401229a5a31d057c62c52311db42b4b` (`cargo build --release --locked
+`19944ef50aac0947af3326504ad97b6b9fcc3ced` (`cargo build --release --locked
 -p tiktools-plugin-devkit` in a `https://github.com/RemakeLive/tiktools-toolchain`
 checkout), and `scripts/prebind-install-smoke.rs` compiles inside the exact
-pinned runtime commit `1a3bb112b0d2c4f959c4db83baaf233c9458bce1` as
+pinned runtime commit `9b5eb30d95b4c503a0114a2f578b92932d694875` as
 `crates/tiktools-plugin-installer/examples/prebind_install_smoke.rs` — it
 carries no manifest of its own and uses only the installer crate's existing
 dependencies.

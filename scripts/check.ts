@@ -4,6 +4,7 @@
  * TikTools accepts. Full manifest validation runs in TikTools itself
  * (`tiktools-plugin validate`) or through the host loader.
  */
+import './check-prebind.ts';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { metaDriftFromHost, PLUGIN_UI_CSP, policiesEqual } from './lib/plugin-csp.ts';
@@ -35,20 +36,28 @@ for (const entry of await readdir(join(root, 'plugins'), { withFileTypes: true }
 // Only the host supplies runtime modules to a staged plugin. Editors and
 // tests consume the same immutable SDK distribution as the app checkout.
 const rootPackage = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-for (const dir of ['types/tiktools-plugin-ui', 'vendor/tiktools-plugin-ui']) {
-  if (await stat(join(root, dir)).catch(() => null)) problems.push('Unexpected local SDK copy: ' + dir);
+if (await stat(join(root, 'types/tiktools-plugin-ui')).catch(() => null)) problems.push('Unexpected local SDK copy');
+const tracked = Bun.spawnSync(['git', 'ls-files', '-z'], { cwd: root });
+if (!tracked.success) throw new Error('Cannot check tracked dependency files');
+for (const file of tracked.stdout.toString().split('\0')) {
+  if (/(^|\/)vendor\/|\.(patch|diff)$/i.test(file)) problems.push('Unexpected dependency copy or patch: ' + file);
 }
-for (const name of ['plugin-sdk', 'plugin-ui']) {
+if (rootPackage.patchedDependencies) problems.push('Submit dependency fixes upstream');
+const versions = new Map<string, string>();
+for (const name of ['plugin-sdk', 'plugin-ui', 'plugin-ui-host']) {
   const id = '@tiktools/' + name;
   const manifest = JSON.parse(await readFile(join(root, 'node_modules', id, 'package.json'), 'utf8'));
-  const spec = rootPackage.devDependencies[id];
-  const prefix = 'https://raw.githubusercontent.com/RemakeLive/tiktools-plugin-sdk/';
-  if (manifest.name !== id || typeof spec !== 'string' || !spec.startsWith(prefix)
-    || !/^[0-9a-f]{40}$/.test(spec.slice(prefix.length).split('/')[0] ?? '')
-    || !spec.endsWith('/distribution/tiktools-' + name + '-' + manifest.version + '.tgz')) {
-    problems.push(id + ' must resolve to its pinned standalone distribution');
-  }
+  if (manifest.name !== id || !SEMVER.test(manifest.version)) problems.push('Invalid package: ' + id);
+  versions.set(name, manifest.version);
 }
+const prefix = 'https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/';
+for (const [name, version] of versions) {
+  const ui = versions.get('plugin-ui');
+  const tag = name === 'plugin-ui-host' ? 'web-host-v' + ui : 'web-sdk-v' + versions.get('plugin-sdk') + '-ui-v' + ui;
+  const expected = prefix + tag + '/tiktools-' + name + '-' + version + '.tgz';
+  if (rootPackage.devDependencies['@tiktools/' + name] !== expected) problems.push('Expected ' + expected);
+}
+if (versions.get('plugin-ui-host') !== versions.get('plugin-ui')) problems.push('Host and UI versions must match');
 
 // Webview plugin documents must carry the canonical CSP meta: a hand-written
 // `'self'`-only policy silently breaks production because framed plugin

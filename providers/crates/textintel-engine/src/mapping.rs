@@ -6,8 +6,7 @@ use std::cmp::Ordering;
 
 use serde_json::{json, Value};
 use textintel::{DecodedCandidate, LanguageCandidate, MessageFingerprint, SymbolInstance};
-use crate::text::{compose_text, strip_emoji};
-
+use tiktools_plugin_api::{compose_text, strip_emoji};
 
 use crate::settings::{EmojiMode, TextIntelSettings};
 

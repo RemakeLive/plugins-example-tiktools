@@ -1074,6 +1074,7 @@ dependencies = [
 [[package]]
 name = "prebind-lite"
 version = "0.1.0"
+source = "git+https://github.com/RemakeLive/prebind.git?rev=d0beb442c917ba8580531ebda71a35a377ff5a73#d0beb442c917ba8580531ebda71a35a377ff5a73"
 dependencies = [
  "hmac-sha256",
 ]

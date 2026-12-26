@@ -19,7 +19,7 @@ path = "src/lib.rs"
 profile = "micro"
 
 [dependencies]
-prebind = { path = "../../vendor/prebind-sdk/crates/prebind-lite", package = "prebind-lite", default-features = false, features = ["micro"] }
+prebind.workspace = true
 anyhow = "1"
 reqwest = { workspace = true, features = ["blocking"] }
 serde = { version = "1", features = ["derive"] }

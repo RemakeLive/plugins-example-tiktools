@@ -15,20 +15,13 @@ members = [
     "crates/tiktools-audio-rodio",
     "scripts/release/ort-extract",
 ]
-# The vendored Prebind SDK snapshot is verified upstream source, not local
-# code: excluding it keeps its test targets (which reference fixtures the
-# snapshot does not carry) and its own lint state out of this workspace.
-exclude = [
-    "vendor/prebind-sdk/crates/prebind",
-    "vendor/prebind-sdk/crates/prebind-lite",
-    "vendor/prebind-sdk/crates/prebind-macros",
-]
 resolver = "2"
 
 [workspace.metadata.packaging]
 tiktools-app-rev = "b91ad292508ca8f8c968679c116047cab06e5091"
 
 [workspace.dependencies]
+prebind = { git = "https://github.com/RemakeLive/prebind.git", rev = "d0beb442c917ba8580531ebda71a35a377ff5a73", package = "prebind-lite", default-features = false, features = ["micro"] }
 tiktools-plugin-sdk = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk.git", rev = "88363b3eaad85ac45036e93b1074e9748df134b7" }
 tiktools-plugin-api = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk.git", rev = "88363b3eaad85ac45036e93b1074e9748df134b7" }
 serde_json = "1.0.154"
