@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 3,
+  "id": "tiktools.stage-alerts",
+  "name": "Stage Alerts",
+  "version": "0.1.0",
+  "publisher": "tiktools",
+  "license": "MIT",
+  "engines": {
+    "tiktools": ">=4.7.0, <5.0.0"
+  },
+  "categories": [
+    "utilities"
+  ],
+  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
+  "description": "Design and play local Stage Engine alerts for gifts, follows and chat.",
+  "icon": "network",
+  "tags": [
+    "overlay",
+    "alerts"
+  ],
+  "runtime": "napi-vm",
+  "trust": "trusted",
+  "entry": "dist/index.js",
+  "apiVersion": 1,
+  "capabilities": [
+    "events.publish"
+  ],
+  "targets": [
+    "linux",
+    "win32",
+    "darwin"
+  ],
+  "actionTypes": [
+    {
+      "id": "overlay.show-alert",
+      "version": 1,
+      "title": {
+        "default": "Overlays: Show alert",
+        "i18key": "tiktools.stage-alerts.show-alert.title"
+      },
+      "description": {
+        "default": "Send a message to an open Stage document.",
+        "i18key": "tiktools.stage-alerts.show-alert.description"
+      },
+      "tag": "overlay",
+      "requiredCapabilities": [
+        "events.publish"
+      ],
+      "fields": [
+        {
+          "key": "text",
+          "kind": "text",
+          "value": "",
+          "label": {
+            "default": "Alert text",
+            "i18key": "tiktools.stage-alerts.show-alert.text.label"
+          },
+          "template": true
+        },
+        {
+          "key": "document",
+          "kind": "text",
+          "value": "main",
+          "label": {
+            "default": "Target document",
+            "i18key": "tiktools.stage-alerts.show-alert.document.label"
+          },
+          "template": false
+        },
+        {
+          "key": "durationMs",
+          "kind": "text",
+          "value": "5000",
+          "label": {
+            "default": "Duration (ms)",
+            "i18key": "tiktools.stage-alerts.show-alert.durationMs.label"
+          },
+          "template": false
+        }
+      ]
+    }
+  ],
+  "eventTypes": [
+    {
+      "type": "overlay.alert",
+      "title": {
+        "default": "Stage alert sent",
+        "i18key": "tiktools.stage-alerts.alert.title"
+      },
+      "description": {
+        "default": "Send a message to an open Stage document.",
+        "i18key": "tiktools.stage-alerts.show-alert.description"
+      },
+      "fields": [
+        {
+          "path": "event.data.text",
+          "kind": "text",
+          "label": {
+            "default": "Alert text",
+            "i18key": "tiktools.stage-alerts.show-alert.text.label"
+          }
+        },
+        {
+          "path": "event.data.document",
+          "kind": "text",
+          "label": {
+            "default": "Target document",
+            "i18key": "tiktools.stage-alerts.show-alert.document.label"
+          }
+        }
+      ],
+      "sample": {
+        "document": "main",
+        "text": "Luna",
+        "durationMs": 5000,
+        "eventId": "sample",
+        "kind": "follow"
+      }
+    }
+  ],
+  "templates": [
+    {
+      "templateVersion": 1,
+      "id": "gift-alert",
+      "title": {
+        "default": "Gift alert on overlays",
+        "i18key": "tiktools.stage-alerts.templates.gift-alert.title"
+      },
+      "description": {
+        "default": "Send a message to an open Stage document.",
+        "i18key": "tiktools.stage-alerts.show-alert.description"
+      },
+      "icon": "network",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": {
+              "default": "Target document",
+              "i18key": "tiktools.stage-alerts.show-alert.document.label"
+            },
+            "default": "main"
+          }
+        }
+      },
+      "actions": [
+        {
+          "name": "Show alert",
+          "typeId": "overlay.show-alert",
+          "config": {
+            "text": "{{ event.user.uniqueId }} sent {{ event.data.giftName }}",
+            "document": "{{ params.document }}",
+            "durationMs": "5000"
+          }
+        }
+      ],
+      "event": {
+        "name": "Gift alert on overlays",
+        "trigger": "live.gift",
+        "filters": []
+      }
+    },
+    {
+      "templateVersion": 1,
+      "id": "follow-alert",
+      "title": {
+        "default": "Follow alert on overlays",
+        "i18key": "tiktools.stage-alerts.templates.follow-alert.title"
+      },
+      "description": {
+        "default": "Send a message to an open Stage document.",
+        "i18key": "tiktools.stage-alerts.show-alert.description"
+      },
+      "icon": "network",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": {
+              "default": "Target document",
+              "i18key": "tiktools.stage-alerts.show-alert.document.label"
+            },
+            "default": "main"
+          }
+        }
+      },
+      "actions": [
+        {
+          "name": "Show alert",
+          "typeId": "overlay.show-alert",
+          "config": {
+            "text": "{{ event.user.uniqueId }} followed!",
+            "document": "{{ params.document }}",
+            "durationMs": "5000"
+          }
+        }
+      ],
+      "event": {
+        "name": "Follow alert on overlays",
+        "trigger": "live.follow",
+        "filters": []
+      }
+    },
+    {
+      "templateVersion": 1,
+      "id": "chat-alert",
+      "title": {
+        "default": "Chat alert on overlays",
+        "i18key": "tiktools.stage-alerts.templates.chat-alert.title"
+      },
+      "description": {
+        "default": "Send a message to an open Stage document.",
+        "i18key": "tiktools.stage-alerts.show-alert.description"
+      },
+      "icon": "network",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": {
+              "default": "Target document",
+              "i18key": "tiktools.stage-alerts.show-alert.document.label"
+            },
+            "default": "main"
+          }
+        }
+      },
+      "actions": [
+        {
+          "name": "Show alert",
+          "typeId": "overlay.show-alert",
+          "config": {
+            "text": "{{ event.user.uniqueId }}: {{ event.data.comment }}",
+            "document": "{{ params.document }}",
+            "durationMs": "5000"
+          }
+        }
+      ],
+      "event": {
+        "name": "Chat alert on overlays",
+        "trigger": "live.chat",
+        "filters": []
+      }
+    }
+  ],
+  "translations": {
+    "en": {
+      "tiktools.stage-alerts.show-alert.title": "Overlays: Show alert",
+      "tiktools.stage-alerts.show-alert.description": "Send a message to an open Stage document.",
+      "tiktools.stage-alerts.show-alert.text.label": "Alert text",
+      "tiktools.stage-alerts.show-alert.document.label": "Target document",
+      "tiktools.stage-alerts.show-alert.durationMs.label": "Duration (ms)",
+      "tiktools.stage-alerts.alert.title": "Stage alert sent",
+      "tiktools.stage-alerts.templates.gift-alert.title": "Gift alert on overlays",
+      "tiktools.stage-alerts.templates.follow-alert.title": "Follow alert on overlays",
+      "tiktools.stage-alerts.templates.chat-alert.title": "Chat alert on overlays"
+    },
+    "es": {
+      "tiktools.stage-alerts.show-alert.title": "Overlays: Mostrar alerta",
+      "tiktools.stage-alerts.show-alert.description": "Envía un mensaje a un documento abierto de Stage.",
+      "tiktools.stage-alerts.show-alert.text.label": "Texto de alerta",
+      "tiktools.stage-alerts.show-alert.document.label": "Documento de destino",
+      "tiktools.stage-alerts.show-alert.durationMs.label": "Duración (ms)",
+      "tiktools.stage-alerts.alert.title": "Alerta de Stage enviada",
+      "tiktools.stage-alerts.templates.gift-alert.title": "Alerta de regalo",
+      "tiktools.stage-alerts.templates.follow-alert.title": "Alerta de seguidor",
+      "tiktools.stage-alerts.templates.chat-alert.title": "Alerta de chat"
+    },
+    "pt": {
+      "tiktools.stage-alerts.show-alert.title": "Overlays: Mostrar alerta",
+      "tiktools.stage-alerts.show-alert.description": "Envie uma mensagem a um documento aberto do Stage.",
+      "tiktools.stage-alerts.show-alert.text.label": "Texto do alerta",
+      "tiktools.stage-alerts.show-alert.document.label": "Documento de destino",
+      "tiktools.stage-alerts.show-alert.durationMs.label": "Duração (ms)",
+      "tiktools.stage-alerts.alert.title": "Alerta do Stage enviada",
+      "tiktools.stage-alerts.templates.gift-alert.title": "Alerta de presente",
+      "tiktools.stage-alerts.templates.follow-alert.title": "Alerta de seguidor",
+      "tiktools.stage-alerts.templates.chat-alert.title": "Alerta de chat"
+    },
+    "fr": {
+      "tiktools.stage-alerts.show-alert.title": "Overlays : Afficher une alerte",
+      "tiktools.stage-alerts.show-alert.description": "Envoyer un message à un document Stage ouvert.",
+      "tiktools.stage-alerts.show-alert.text.label": "Texte de l’alerte",
+      "tiktools.stage-alerts.show-alert.document.label": "Document cible",
+      "tiktools.stage-alerts.show-alert.durationMs.label": "Durée (ms)",
+      "tiktools.stage-alerts.alert.title": "Alerte Stage envoyée",
+      "tiktools.stage-alerts.templates.gift-alert.title": "Alerte cadeau",
+      "tiktools.stage-alerts.templates.follow-alert.title": "Alerte de suivi",
+      "tiktools.stage-alerts.templates.chat-alert.title": "Alerte de discussion"
+    }
+  },
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "title": "Stage document (JSON)",
+          "default": ""
+        }
+      }
+    }
+  },
+  "ui": {
+    "apiVersion": 1,
+    "mode": "webview",
+    "entry": "ui/dist/index.html",
+    "pages": [
+      {
+        "id": "alerts",
+        "title": {
+          "default": "Stage Alerts",
+          "es": "Alertas de Stage"
+        },
+        "icon": "network"
+      }
+    ]
+  }
+}

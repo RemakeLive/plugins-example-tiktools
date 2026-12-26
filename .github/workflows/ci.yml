@@ -114,6 +114,7 @@ jobs:
         run: |
           bun run widgets
           bunx playwright test --config src/widgets/playwright.config.ts
+          bun run e2e:stage
 
   typescript:
     name: typescript plugins

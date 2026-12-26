@@ -5,13 +5,15 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "check": "bun scripts/check.ts",
-    "test": "bun test plugins/sonicboom/ui/src plugins/remote-control/ui/src plugins/hotkeys/tests scripts/release scripts/bump-plugins.test.ts && bun test tests/unit/widgets tests/bun/widgets && bun run widgets",
-    "typecheck": "vue-tsc --noEmit -p plugins/sonicboom/ui/tsconfig.json && vue-tsc --noEmit -p plugins/remote-control/ui/tsconfig.json && tsc --noEmit -p plugins/hotkeys/tsconfig.json && vue-tsc --noEmit -p plugins/tts/ui/tsconfig.json && vue-tsc -p src/widgets/tsconfig.json",
+    "test": "bun run build:stage && bun test plugins/stage-alerts/tests && bun test plugins/sonicboom/ui/src plugins/remote-control/ui/src plugins/hotkeys/tests scripts/release scripts/bump-plugins.test.ts && bun test tests/unit/widgets tests/bun/widgets && bun run widgets",
+    "typecheck": "vue-tsc --noEmit -p plugins/sonicboom/ui/tsconfig.json && vue-tsc --noEmit -p plugins/remote-control/ui/tsconfig.json && tsc --noEmit -p plugins/hotkeys/tsconfig.json && vue-tsc --noEmit -p plugins/tts/ui/tsconfig.json && vue-tsc -p src/widgets/tsconfig.json && tsc -p plugins/stage-alerts",
     "test:local": "bun run check && bun run test && bun run typecheck && bun run e2e:sonicboom && cargo test --workspace --locked",
     "build:hotkeys": "tsc -p plugins/hotkeys/tsconfig.json",
     "e2e:sonicboom": "bun plugins/sonicboom/ui/tests/prepare-stage.ts && playwright test --config plugins/sonicboom/ui/playwright.config.ts",
     "bump": "bun scripts/bump-plugins.ts",
-    "widgets": "bun scripts/build-widgets.ts"
+    "widgets": "bun scripts/build-widgets.ts",
+    "e2e:stage": "bun run build:stage && node plugins/stage-alerts/tests/webview.mjs",
+    "build:stage": "bun build plugins/stage-alerts/src/index.ts --target=browser --outdir=plugins/stage-alerts/dist && vite build --config plugins/stage-alerts/ui/vite.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
@@ -26,6 +28,7 @@
     "vue-tsc": "^3.3.13",
     "vite": "^8.4.2",
     "animejs": "^5.0.1",
-    "@vizejs/vite-plugin": "https://github.com/nglmercer/vize/releases/download/tiktools-vite-plugin-0.924.0-15027.1/vizejs-vite-plugin-0.924.0-tiktools.15027.1.tgz"
+    "@vizejs/vite-plugin": "https://github.com/nglmercer/vize/releases/download/tiktools-vite-plugin-0.924.0-15027.1/vizejs-vite-plugin-0.924.0-tiktools.15027.1.tgz",
+    "@remakelive/stage-engine": "https://github.com/RemakeLive/stage-engine/releases/download/stage-engine-v0.1.0/remakelive-stage-engine-0.1.0.tgz"
   }
 }
