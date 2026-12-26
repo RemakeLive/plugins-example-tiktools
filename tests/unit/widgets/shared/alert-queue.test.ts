@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
 import { AlertQueue, RecentEventIds } from '../../../../src/widgets/shared/alert-queue.ts';
-import { computeReconnectDelay } from '../../../../src/widgets/shared/reconnect.ts';
 
 describe('alert queue', () => {
   test('preserves FIFO ordering', () => {
@@ -54,27 +53,6 @@ describe('recent event ids', () => {
     expect(recent.has('a')).toBe(false);
   });
 });
-
-describe('reconnect delay', () => {
-  test('doubles from 500ms to a 10s ceiling without jitter', () => {
-    const delays = [0, 1, 2, 3, 4, 5, 6, 10].map((attempt) =>
-      computeReconnectDelay(attempt, { random: () => 0 }),
-    );
-    expect(delays).toEqual([500, 1000, 2000, 4000, 8000, 10000, 10000, 10000]);
-  });
-
-  test('adds bounded jitter', () => {
-    const base = computeReconnectDelay(1, { random: () => 0 });
-    const jittered = computeReconnectDelay(1, { random: () => 1 });
-    expect(jittered - base).toBeLessThanOrEqual(250);
-    expect(jittered).toBeGreaterThanOrEqual(base);
-  });
-
-  test('clamps negative attempts', () => {
-    expect(computeReconnectDelay(-3, { random: () => 0 })).toBe(500);
-  });
-});
-
 
 test('widget identity memory expires with the backend replay window', () => {
   let now = 0;

@@ -50,7 +50,7 @@ export type OverlayBehavior =
   | RankingBehavior
   | RevealBehavior;
 
-/** Topics each behavior subscribes to on the gateway. */
+/** Topics each behavior subscribes to on the overlay. */
 export function behaviorTopics(behavior: OverlayBehavior): string[] {
   switch (behavior.type) {
     case 'leaderboard':

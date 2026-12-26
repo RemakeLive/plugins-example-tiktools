@@ -7,13 +7,12 @@ import { defineConfig, type Plugin, type UserConfig } from 'vite';
 const WIDGET_KIND = /^[a-z][a-z0-9-]*$/;
 
 /**
- * Emits the vendored runtimes next to the bundle: `vue.js` and the
+ * Emits the runtime dependencies next to the bundle: `vue.js` and the
  * animejs ESM bundle as `animejs.js`. Compiled widget templates (built
  * by the host's vize pipeline) import bare `vue`/`animejs`; the page
  * importmap resolves those specifiers to these assets, so scripted
  * templates never fetch third-party code. The importmap stays inline
- * in `index.html`: browsers do not fetch external ones, and the
- * gateway allowlists this exact inline script by SHA-256 in its CSP.
+ * in `index.html` because browsers do not fetch external import maps.
  */
 function widgetRuntimeAssets(): Plugin {
   return {
@@ -36,7 +35,7 @@ function widgetRuntimeAssets(): Plugin {
 /**
  * Vite configuration shared by the standalone OBS widgets under
  * `src/widgets/<kind>/`. Each widget builds its own `index.html` entry into
- * `dist/widgets/<kind>/` as an independent bundle the event gateway serves at
+ * `dist/widgets/<kind>/` as an independent bundle served at
  * `/widgets/<kind>/`; the relative `base` keeps assets resolving under that
  * prefix. Only that widget's output directory is emptied.
  *

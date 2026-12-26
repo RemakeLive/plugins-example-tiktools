@@ -7,7 +7,7 @@ import { revisions, sources, setupSource } from '../../../scripts/widget-revisio
 test('restores the original ID after restaging without replacing shared files', async () => {
   const root = await mkdtemp(join(tmpdir(), 'widget-revisions-'));
   try {
-    const plugin = join(root, 'tiktools.event-gateway');
+    const plugin = root;
     const docs = join(plugin, 'documents');
     await mkdir(docs, { recursive: true });
     const path = join(docs, 'scores.json');
@@ -66,7 +66,7 @@ test('restores the original ID after restaging without replacing shared files', 
 test('setup reuses exact bindings and refuses ambiguous, broken or unconfirmed sources', async () => {
   const root = await mkdtemp(join(tmpdir(), 'widget-setup-'));
   try {
-    const docs = join(root, 'tiktools.event-gateway', 'documents');
+    const docs = join(root, 'documents');
     await mkdir(docs, { recursive: true });
     const setup = (round: string, confirm?: string) =>
       setupSource(root, '8234', 'reveal', 'scores', round, confirm);

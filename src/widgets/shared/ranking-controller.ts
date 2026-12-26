@@ -1,6 +1,6 @@
 /** Presentation adapter for the host's ranking.updated snapshots.
  * It never calculates or changes scores. Call clear() on reconnect or gap;
- * the gateway periodically republishes the latest host snapshot.
+ * the host periodically republishes the latest host snapshot.
  */
 import { isRecord } from './event-parser.ts';
 

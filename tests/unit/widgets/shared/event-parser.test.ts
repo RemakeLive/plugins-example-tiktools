@@ -4,7 +4,6 @@ import { FOLLOW_EVENT_TYPE, GIFT_EVENT_TYPE } from '../../../../src/widgets/shar
 import {
   isDomainEventEnvelope,
   isFollowEvent,
-  isGatewayControlMessage,
   isGiftEvent,
   isHistoryEvent,
   parseEventGap,
@@ -28,16 +27,6 @@ describe('event parser', () => {
     expect(isDomainEventEnvelope(null)).toBe(false);
     expect(isDomainEventEnvelope(TOPIC.liveEvent)).toBe(false);
     expect(isDomainEventEnvelope([])).toBe(false);
-  });
-
-  test('recognizes gateway control messages', () => {
-    expect(isGatewayControlMessage({ type: 'authenticated' })).toBe(true);
-    expect(isGatewayControlMessage({ type: 'pong' })).toBe(true);
-    expect(isGatewayControlMessage({ type: 'subscribed', topics: [TOPIC.liveEvent] })).toBe(true);
-    expect(isGatewayControlMessage({ type: 'error', error: 'nope' })).toBe(true);
-    expect(isGatewayControlMessage({ type: 'subscribed', topics: TOPIC.liveEvent })).toBe(false);
-    expect(isGatewayControlMessage({ type: 'bogus' })).toBe(false);
-    expect(isGatewayControlMessage({ topic: TOPIC.liveEvent, data: {} })).toBe(false);
   });
 
   test('parses follow envelopes into typed events', () => {

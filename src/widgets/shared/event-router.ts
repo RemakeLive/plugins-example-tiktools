@@ -34,7 +34,7 @@ export type RoutedLiveEvent =
   | { kind: 'like'; event: LikeAutomationEvent };
 
 /**
- * Validates one gateway frame into a typed widget event. Returns null for
+ * Validates one overlay frame into a typed widget event. Returns null for
  * non-live topics, unknown event types, and malformed payloads. History and
  * duplicate filtering stay in the controllers so each widget owns its policy.
  */

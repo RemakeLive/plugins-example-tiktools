@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { assertWidgetOutput } from '../../../scripts/lib/widget-output.ts';
 
 test('a packaging build refuses to overwrite legacy documents', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'gateway-output-'));
+  const root = await mkdtemp(join(tmpdir(), 'widget-output-'));
   try {
     await assertWidgetOutput(root);
     const docs = join(root, 'cloud-overlay', 'documents');

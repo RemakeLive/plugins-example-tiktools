@@ -578,13 +578,13 @@ export interface WidgetTestApi {
   /** Emulate any trigger by type name (see {@link TEST_EMULATABLE_TYPES}). */
   emitSample: (type: string, overrides?: GenericTestOverrides) => void;
   /**
-   * Replay the last live envelope of one type (real gateway data recorded
+   * Replay the last live envelope of one type (real overlay data recorded
    * while connected). Returns false when nothing was recorded for the type.
    */
   emitLast: (type: string) => boolean;
   /** Event types with a recorded live envelope available for `emitLast`. */
   lastEventTypes: () => string[];
-  /** Current gateway connection status (gateway mode only). */
+  /** Current overlay connection status (overlay mode only). */
   connectionStatus: () => string;
 }
 

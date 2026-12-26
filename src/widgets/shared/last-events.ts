@@ -1,6 +1,6 @@
 /**
  * Last-live-envelope memory for widget emulation. The runtime records each
- * real gateway envelope per event type so the test hook can replay actual
+ * real overlay envelope per event type so the test hook can replay actual
  * data (`emitLast`) instead of synthetic samples.
  *
  * In-memory only, on purpose: replaying yesterday's viewer from disk would
@@ -29,7 +29,7 @@ export class LastEventCache {
   }
 
   /**
-   * Records one gateway frame when it carries a live event. Non-live topics
+   * Records one overlay frame when it carries a live event. Non-live topics
    * and malformed frames are ignored (never throw).
    */
   record(value: unknown): void {

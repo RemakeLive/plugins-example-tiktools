@@ -59,10 +59,6 @@ const extraInputs: Record<string, [string, string][]> = {
     ["wire", "crates/tiktools-provider-wire.rs"],
     ["wire", "crates/tiktools-provider-exchange.rs"],
   ],
-  "event-gateway-engine": [
-    ["wire", "crates/tiktools-provider-wire.rs"],
-    ["wire", "crates/tiktools-provider-exchange.rs"],
-  ],
   "sonora-engine": [
     ["wire", "crates/tiktools-provider-wire.rs"],
     ["wire", "crates/tiktools-provider-exchange.rs"],

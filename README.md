@@ -11,7 +11,6 @@ ships without any of them, and installs them like any other plugin (registry,
 | `plugins/sonicboom` | `sonicboom.server` | process + WebView UI | SonicBoom TTS: Rust backend (`backend/`), no-build Vue UI (`ui/`), UI-confined shared TS policy (`ui/src/shared/`) |
 | `plugins/tts` | `tts` | process | CLI-first local TTS embedded directly in the plugin; no server, HTTP, WebSocket, or auth |
 | `plugins/audio-process` | `audio.play.process` | process | Minimal Rust process plugin |
-| `plugins/event-gateway` | `tiktools.event-gateway` | process | Loopback HTTP/WebSocket gateway; serves the TikTools OBS widgets |
 | `plugins/textintel` | `textintel` | process | Pre-filter event processor (local text intelligence) |
 | `plugins/hotkeys` | `hotkeys` | napi-vm | Global hotkeys through the `rdev-node` native addon |
 | `plugins/sonora` | `sonora` | process | Sonora music player: search and play, play, pause, next, previous |
@@ -103,7 +102,7 @@ To prepare packages without starting the desktop, or create distributable archiv
 ```bash
 # from the TikTools checkout
 bun scripts/task.ts prepare-plugins
-bun scripts/task.ts plugins --all            # or --plugin event-gateway
+bun scripts/task.ts plugins --all            # or --plugin sonora
 bun scripts/task.ts plugins --plugin sonicboom --debug
 ```
 
@@ -115,10 +114,17 @@ staging pipeline. Native/process archives are target-specific;
 declarative archives are target-independent. `examples/sonicboom-server-declarative`
 is reference material with a duplicate id and is deliberately excluded.
 
-The optional [Event Gateway](plugins/event-gateway/README.md) owns the OBS
-browser runtime in `src/widgets`. Run `bun run widgets` here to build it
-without a TikTools checkout. The TikTools packager stages the output under
-`dist/widgets/` inside the plugin.
+The [Overlay SDK](https://github.com/RemakeLive/tiktools-plugin-sdk/tree/overlay-sdk-v0.1.2/overlay-sdk)
+consumes read-only events from the desktop CLI. Run `bun x --no-install tiktools-overlay --demo`
+or `tiktools api events --topics live.event | bun x --no-install tiktools-overlay --stdin`
+and open the private URL on the same machine. Never share it.
+
+`bun run widgets` builds standalone renderers in `dist/widgets`. In a trusted WebView,
+dispatch canonical events as `tiktools:overlay`. For a separate loopback renderer,
+allow its exact origin as the final proxy argument, then supply the encoded private
+URL in the renderer fragment as `#doc=ID&source=ENCODED_URL`. Keep private files
+outside the web root. Ranking and competition snapshots require a WebView host. The offline source and revision tools take the document
+owner directory directly. Existing directories can be selected in place.
 
 ### Developing against a local TikTools checkout
 
@@ -229,7 +235,7 @@ and the hardcoded `manifest.version` test assertions each bump rewrites.
 ```bash
 bun run bump -- --list                          # current versions
 bun run bump -- patch moderation textintel      # patch bumps
-bun run bump -- minor event-gateway             # minor bump
+bun run bump -- minor sonora             # minor bump
 bun run bump -- --set moderation=0.3.0           # explicit version
 bun run bump -- patch vad --dry-run              # preview only
 ```

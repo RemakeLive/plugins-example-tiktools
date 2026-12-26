@@ -1,5 +1,5 @@
 /**
- * Runtime validation for gateway frames. Network data arrives as `unknown`
+ * Runtime validation for overlay frames. Network data arrives as `unknown`
  * and is rejected (never throws) when malformed.
  */
 
@@ -16,7 +16,6 @@ import type {
   EmoteChatAutomationEvent,
   EventGapData,
   FollowAutomationEvent,
-  GatewayControlMessage,
   GiftAutomationData,
   GiftAutomationEvent,
   JoinAutomationEvent,
@@ -70,24 +69,6 @@ export function isDomainEventEnvelope(value: unknown): value is DomainEventEnvel
   if (!isRecord(value)) return false;
   if (typeof value['topic'] !== 'string') return false;
   return 'data' in value;
-}
-
-export function isGatewayControlMessage(value: unknown): value is GatewayControlMessage {
-  if (!isRecord(value)) return false;
-  switch (value['type']) {
-    case 'authenticated':
-    case 'pong':
-      return true;
-    case 'subscribed':
-      return (
-        Array.isArray(value['topics']) &&
-        value['topics'].every((topic): topic is string => typeof topic === 'string')
-      );
-    case 'error':
-      return typeof value['error'] === 'string';
-    default:
-      return false;
-  }
 }
 
 function isAutomationUser(value: unknown): value is AutomationUser {

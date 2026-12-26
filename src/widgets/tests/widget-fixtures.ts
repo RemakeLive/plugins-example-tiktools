@@ -84,7 +84,7 @@ interface Fixture {
 }
 
 // Scripted fixture: mimics a host-compiled <script setup> module —
-// imports animejs through the page importmap and reacts to gateway
+// imports animejs through the page importmap and reacts to overlay
 // events through the window bridge instead of behavior props.
 const scriptedJs = `
 import { h, ref } from "vue";

@@ -1,6 +1,6 @@
 /**
  * Preview samples per behavior — what the in-app preview and `#demo` mode
- * inject when no gateway is connected. Mirrors the legacy template samples
+ * inject when no overlay is connected. Mirrors the legacy template samples
  * exactly: alert kinds get one synthetic event, gift a five-step combo,
  * chat three staggered messages, likes/ranking host snapshots.
  */
