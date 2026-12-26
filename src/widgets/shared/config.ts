@@ -1,13 +1,3 @@
-/**
- * Single configuration source for the TikTools alert widgets.
- *
- * The widgets are renderers of the canonical TikTools event stream: they
- * connect to the loopback event gateway, never to TikTok directly.
- */
-
-export const DEFAULT_GATEWAY_HOST = '127.0.0.1';
-export const DEFAULT_GATEWAY_PORT = 17452;
-
 /** Stable transport topic carrying normalized TikTok automation events. */
 export const LIVE_EVENT_TOPIC = 'live.event';
 /** Transport topic signalling skipped broadcast messages. Never replayed. */
@@ -29,17 +19,6 @@ export const LIKE_EVENT_TYPE = 'tiktok.like';
  * as `tiktok.join`. The subscribe widget keys off this value.
  */
 export const SUBSCRIBE_MEMBER_ACTION = 3;
-
-/** Reconnect backoff: 500ms doubling to a 10s ceiling. */
-export const RECONNECT_BASE_MS = 500;
-export const RECONNECT_MAX_MS = 10_000;
-export const RECONNECT_FACTOR = 2;
-export const RECONNECT_JITTER_MS = 250;
-
-/** Gateway JSON heartbeat cadence (`{"type":"ping"}` -> `{"type":"pong"}`). */
-export const HEARTBEAT_INTERVAL_MS = 20_000;
-/** Reconnect when no frame at all arrives for this many heartbeats. */
-export const HEARTBEAT_MISSED_LIMIT = 3;
 
 /** Bounded alert queue capacity. Documented policy: drop-oldest. */
 export const DEFAULT_QUEUE_CAPACITY = 100;
@@ -65,44 +44,6 @@ export const DEFAULT_LIKES_TRACKED_CAPACITY = 500;
 export const DEFAULT_GIFT_VISIBLE_MS = 5000;
 export const DEFAULT_GIFT_COMBO_TIMEOUT_MS = 3000;
 export const DEFAULT_GIFT_MINIMUM_DIAMONDS = 0;
-
-/** Returns `host` only when it names this machine; alert widgets must never
- * turn a URL fragment into a request to an arbitrary remote host. */
-export function assertLoopbackGatewayHost(host: string): string {
-  const trimmed = host.trim();
-  const normalized = trimmed.replace(/^\[|\]$/g, '').toLowerCase();
-  if (normalized === 'localhost' || normalized === '::1') return trimmed;
-  const ipv4 = normalized.split('.');
-  if (
-    ipv4.length === 4 &&
-    ipv4[0] === '127' &&
-    ipv4.every((part) => /^\d{1,3}$/.test(part) && Number.parseInt(part, 10) <= 255)
-  ) {
-    return trimmed;
-  }
-  throw new Error('gateway host must be a loopback address');
-}
-
-function hostForUrl(host: string): string {
-  return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
-}
-
-/**
- * Widget-scoped WebSocket endpoint. `/ws/widgets` honors only the widget
- * credential and only widget topics; the full `/ws` surface stays
- * exclusive to external gateway clients.
- */
-export function gatewayWsUrl(host: string, port: number): string {
-  return `ws://${hostForUrl(host)}:${port}/ws/widgets`;
-}
-
-export function gatewayHealthUrl(host: string, port: number): string {
-  return `http://${hostForUrl(host)}:${port}/health`;
-}
-
-export function gatewayWidgetUrl(host: string, port: number, widget: 'follow' | 'gift'): string {
-  return `http://${hostForUrl(host)}:${port}/widgets/${widget}/`;
-}
 
 function readPositiveInt(params: URLSearchParams, name: string, fallback: number): number {
   const raw = params.get(name);

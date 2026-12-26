@@ -104,3 +104,21 @@ test('ranking document renders sample rows in preview mode', async ({ page }) =>
   await expect(page.getByText('Ana')).toBeVisible();
   await expect(page.getByText('125')).toBeVisible();
 });
+
+test('a WebView gift reaches the compiled template through the SDK', async ({ page }) => {
+  await page.goto('/overlay/#doc=fixture-gift');
+  await expect(page.locator('.widget-host')).toHaveCount(1);
+  await page.evaluate(() => {
+    const event = {
+      id: 'gift-1', type: 'live.gift', timestamp: 1,
+      user: { nickname: 'Luna', uniqueId: 'luna' },
+      data: { giftId: '1', giftName: 'Rose', diamondCount: 1, repeatCount: 2, repeatEnd: true },
+    };
+    const detail = { topic: 'live.event', data: { event } };
+    window.dispatchEvent(new CustomEvent('tiktools:overlay', { detail }));
+  });
+  const card = page.locator('.fixture-card');
+  await expect(card).toContainText('Luna');
+  await expect(card).toContainText('Rose');
+  await expect(card).toContainText('×2');
+});

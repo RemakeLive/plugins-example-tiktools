@@ -32,7 +32,7 @@ export type {
   SocialAutomationData,
 };
 
-/** Stable gateway transport envelope: `{ topic, data }`. */
+/** Stable overlay transport envelope: `{ topic, data }`. */
 export interface DomainEventEnvelope {
   topic: string;
   data: unknown;
@@ -196,12 +196,6 @@ export interface EventGapData {
   lost: number;
   resync: boolean;
 }
-
-export type GatewayControlMessage =
-  | { type: 'authenticated' }
-  | { type: 'subscribed'; topics: string[]; manifestRevision?: string }
-  | { type: 'pong' }
-  | { type: 'error'; error: string };
 
 /** Primary display name with the canonical fallback chain. */
 export function displayNameFor(user: AutomationUser | null | undefined): string {

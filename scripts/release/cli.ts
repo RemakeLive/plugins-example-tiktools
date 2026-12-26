@@ -336,9 +336,6 @@ const commands: Record<string, () => void | Promise<void>> = {
     const out = resolve(env('OUT_DIR', '../out'));
     const { providers, legacy } = releaseSelection();
     const repository = pluginsRepository();
-    if (providers.some((consumer) => consumer.plugin === 'event-gateway')) {
-      run('bun', ['scripts/build-widgets.ts', '--stage'], repository);
-    }
     if (providers.length > 0) {
       const names = providers.map((consumer) => consumer.provider);
       run('bun', ['scripts/providers.ts', 'install', ...names], repository);

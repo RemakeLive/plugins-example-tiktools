@@ -1,16 +1,7 @@
 /**
  * Single-bundle boot for widget documents.
  *
- * The OBS URL fragment carries only `#doc=<id>` — no credential ever
- * enters the page. The host wrote the manifest (`documents/{id}.json`),
- * the compiled component (`{id}.js`) and the compiled stylesheet
- * (`{id}.css`) next to this bundle when the document was saved. Boot
- * fetches the manifest, validates the behavior config, injects the
- * stylesheet and mounts the behavior host, which connects the gateway
- * stream (same-origin pages authenticate by Origin) before importing the
- * component module; its bare `vue` import resolves through the page
- * importmap. Preview mode (`#demo=1`) needs no gateway connection:
- * samples drive the behavior.
+ * Fetch the manifest and strip the private fragment before loading templates.
  */
 import { createApp, h } from 'vue';
 import WidgetHost from './WidgetHost.vue';
@@ -24,7 +15,10 @@ export function isPreviewHash(hash: string): boolean {
 
 function fail(message: string): void {
   const app = document.querySelector('#app');
-  if (app) app.textContent = message;
+  if (app) {
+    app.setAttribute('role', 'alert');
+    app.textContent = message;
+  }
 }
 
 export async function boot(): Promise<void> {
@@ -57,7 +51,7 @@ export async function boot(): Promise<void> {
     manifest = null;
   }
   if (!manifest) {
-    fail('TikTools widget: document not found. Restore the original document and assets in Event Gateway, then refresh this source.');
+    fail('TikTools widget: document not found. Restore the original document and assets, then refresh this source.');
     return;
   }
 
@@ -78,11 +72,23 @@ export async function boot(): Promise<void> {
     document.head.append(link);
   }
 
+  if (manifestRevision) {
+    try {
+      const latest = await fetch(`documents/${id}.json`, { cache: 'no-store' });
+      if (!latest.ok || latest.headers.get('X-TikTools-Manifest-Revision') !== manifestRevision) {
+        throw new Error('Stale document');
+      }
+    } catch {
+      fail('Widget changed. Refresh this browser source in OBS to load the updated document.');
+      return;
+    }
+  }
+
   const componentUrl = new URL(`documents/${jsPrefix}${manifest.js}`, window.location.href).href;
 
   const mode = isPreviewHash(window.location.hash) ? 'preview' : 'live';
   createApp({
-    render: () => h(WidgetHost, { componentUrl, behavior: manifest.behavior, docId: id, manifestRevision, mode }),
+    render: () => h(WidgetHost, { componentUrl, behavior: manifest.behavior, docId: id, mode }),
   }).mount('#app');
   reportHeightToParent();
 }

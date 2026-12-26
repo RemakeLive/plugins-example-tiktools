@@ -30,7 +30,7 @@ import {
   DEFAULT_SHARE_VISIBLE_MS,
   DEFAULT_SUBSCRIBE_VISIBLE_MS,
 } from '../../shared/config.ts';
-/** The controller surface every behavior machine exposes to the gateway. */
+/** The controller surface every behavior machine exposes to the overlay. */
 export interface WidgetController {
   handleEnvelope(envelope: import('../../shared/event-types.ts').DomainEventEnvelope): unknown;
   clear(): void;

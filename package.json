@@ -5,8 +5,8 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "check": "bun scripts/check.ts",
-    "test": "bun test experiments/gateway-editor/tests plugins/sonicboom/ui/src plugins/remote-control/ui/src plugins/hotkeys/tests scripts/release scripts/bump-plugins.test.ts && bun test tests/unit/widgets tests/bun/widgets && bun run widgets",
-    "typecheck": "vue-tsc --noEmit -p experiments/gateway-editor/ui/tsconfig.json && vue-tsc --noEmit -p plugins/sonicboom/ui/tsconfig.json && vue-tsc --noEmit -p plugins/remote-control/ui/tsconfig.json && tsc --noEmit -p plugins/hotkeys/tsconfig.json && vue-tsc --noEmit -p plugins/tts/ui/tsconfig.json && vue-tsc -p src/widgets/tsconfig.json",
+    "test": "bun test plugins/sonicboom/ui/src plugins/remote-control/ui/src plugins/hotkeys/tests scripts/release scripts/bump-plugins.test.ts && bun test tests/unit/widgets tests/bun/widgets && bun run widgets",
+    "typecheck": "vue-tsc --noEmit -p plugins/sonicboom/ui/tsconfig.json && vue-tsc --noEmit -p plugins/remote-control/ui/tsconfig.json && tsc --noEmit -p plugins/hotkeys/tsconfig.json && vue-tsc --noEmit -p plugins/tts/ui/tsconfig.json && vue-tsc -p src/widgets/tsconfig.json",
     "test:local": "bun run check && bun run test && bun run typecheck && bun run e2e:sonicboom && cargo test --workspace --locked",
     "build:hotkeys": "tsc -p plugins/hotkeys/tsconfig.json",
     "e2e:sonicboom": "bun plugins/sonicboom/ui/tests/prepare-stage.ts && playwright test --config plugins/sonicboom/ui/playwright.config.ts",
@@ -16,6 +16,7 @@
   "devDependencies": {
     "@playwright/test": "1.64.1",
     "@tiktools/plugin-ui-host": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-host-v4.4.8/tiktools-plugin-ui-host-4.4.8.tgz",
+    "@tiktools/overlay-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.1.1/tiktools-overlay-sdk-0.1.1.tgz",
     "@tiktools/plugin-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-sdk-v4.0.6-ui-v4.4.8/tiktools-plugin-sdk-4.0.6.tgz",
     "@tiktools/plugin-ui": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-sdk-v4.0.6-ui-v4.4.8/tiktools-plugin-ui-4.4.8.tgz",
     "@types/bun": "1.4.4",

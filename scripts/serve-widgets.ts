@@ -2,14 +2,7 @@ import { join, resolve } from 'node:path';
 import { integerOption, parseCliArgs } from './lib/cli-args.ts';
 import { serveStaticFiles } from './lib/static-server.ts';
 
-/**
- * Static server for the built OBS widgets. Serves `dist/widgets/` over
- * loopback for Playwright (`bunx playwright test --config src/widgets/playwright.config.ts && bunx playwright test --config src/widgets/playwright.gateway.config.ts`) and manual checks.
- * Run `VITE_TIKTOOLS_WIDGET_TEST_HOOK=1 bun run widgets` first for E2E bundles (the page test
- * hook is enabled); the gateway serves production `bun run widgets`
- * bytes with the hook disabled.
- */
-
+// Local development server for the standalone widget bundles.
 const repositoryRoot = resolve(import.meta.dir, '..');
 const widgetsRoot = join(repositoryRoot, 'dist', 'widgets');
 

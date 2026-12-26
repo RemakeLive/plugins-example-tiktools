@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GATEWAY_WIDGET_KINDS } from '../../../scripts/lib/gateway-widgets.ts';
+import { WIDGET_KINDS } from '../../../scripts/lib/widget-kinds.ts';
 import { createWidgetViteConfig } from '../../../src/widgets/create-widget-vite-config.ts';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -37,13 +37,13 @@ describe('createWidgetViteConfig', () => {
     expect(() => createWidgetViteConfig('/r/src/widgets/gift', 'follow')).toThrow(/does not match/);
   });
 
-  test('the unified overlay config delegates to it and every gateway kind stays a valid widget kind', async () => {
+  test('the unified overlay config delegates to it and every standalone kind stays a valid widget kind', async () => {
     const { default: config } = await import('../../../src/widgets/overlay/vite.config.ts');
     expect(config.root).toBe(join(repositoryRoot, 'src', 'widgets', 'overlay'));
     expect(config.build?.outDir).toBe(join(repositoryRoot, 'dist', 'widgets', 'overlay'));
     // `bun run widgets` builds the overlay bundle once and copies it
-    // into every gateway kind directory, so each kind must remain a valid kind.
-    for (const kind of GATEWAY_WIDGET_KINDS) {
+    // into every standalone kind directory, so each kind must remain a valid kind.
+    for (const kind of WIDGET_KINDS) {
       const kindConfig = createWidgetViteConfig(join(repositoryRoot, 'src', 'widgets', kind), kind);
       expect(kindConfig.build?.outDir).toBe(join(repositoryRoot, 'dist', 'widgets', kind));
     }

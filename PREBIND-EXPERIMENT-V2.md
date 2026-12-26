@@ -1,7 +1,7 @@
 # Prebind provider experiment v2 — project-owned providers
 
 This report records the initial five-plugin experiment and its measurements.
-For the current nine-plugin migration, release workflow, and rollout
+For the current eight-plugin migration, release workflow, and rollout
 requirements, see [Plugin-owned Prebind migration](PREBIND-MIGRATION.md).
 
 **Status: five plugins migrated to repository-owned providers**: textintel,
@@ -10,7 +10,7 @@ Linux and Windows in the original matrix. The packaging follow-up installed
 textintel, moderation and tts on Linux using the real TikTools installer.
 Moderation ran its 405 MB model on WebGPU; the TTS install smoke exercised
 long audio previews and real Supertonic synthesis on CPU. Sonicboom
-remains in-process; extracting event-gateway does not offer a measured gain.
+remains in-process.
 
 ## Environment
 
@@ -326,7 +326,7 @@ rebuilds do not self-verify on Windows.
   or separately downloaded model assets.
 - No loopback networking anywhere in the migrated design.
 
-## TTS, SonicBoom and Event Gateway
+## TTS and SonicBoom
 
 **TTS**: the provider owns the original synthesis, ASR, and audio code and
 keeps a single session for the plugin instance. The TikTools adapter forwards
@@ -340,9 +340,6 @@ CPU. Reverb and physical audio playback need separate checks.
 (reqwest/tokio) also serve non-playback logic, so extraction yield is
 partial. No migration is claimed.
 
-**event-gateway**: verdict unchanged — architecturally inverted, not worth
-it. The plugin IS the inbound server.
-
 ## Go / no-go (revised)
 
 **Go, with higher confidence than the previous revision.** The economic
@@ -351,7 +348,7 @@ drops 112 s → 1 s per no-change rebuild and 209 s → ~67 s cold, at an IPC
 overhead under half a percent of the operation cost, with the real model
 on the real GPU backend validating the wire end-to-end. Migration order
 confirmed: moderation, textintel, audio-process, VAD and TTS now use
-repository-owned providers. SonicBoom, event-gateway, and the light plugins
+repository-owned providers. SonicBoom and the light plugins
 stay in-process. The experimental workflow is separate from the normal
 plugin release workflow. Shipping these migrations through that workflow
 requires switching it to the bundle-aware SDK and packer and adopting the

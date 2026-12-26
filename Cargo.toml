@@ -4,7 +4,6 @@
 # see README.md ("Developing against a local TikTools checkout").
 members = [
     "plugins/audio-process",
-    "plugins/event-gateway",
     "plugins/remote-control",
     "plugins/sonora",
     "plugins/sonicboom/backend",

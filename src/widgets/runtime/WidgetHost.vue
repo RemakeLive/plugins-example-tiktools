@@ -3,13 +3,7 @@
  * Widget lifecycle owner: runs the behavior machine for the document and
  * feeds its state to the compiled template component as props.
  *
- * Boot order is security-relevant: the behavior machine and the gateway
- * stream start first (credentials are captured from the fragment at
- * runtime construction), the fragment is then stripped, the in-page
- * event bridge (`window.__tiktools`) is installed, and only then is the
- * compiled template module imported. Template code therefore never sees
- * a token in the URL and never needs one: same-origin pages authenticate
- * by Origin at the gateway handshake.
+ * Strip the private source URL before importing the compiled template.
  *
  * Every envelope is also re-dispatched as a `tiktools:event`
  * CustomEvent and to `window.__tiktools.on(filter, handler)` listeners,
@@ -19,8 +13,7 @@ import { computed, onBeforeUnmount, shallowRef, watch, type Component } from 'vu
 import { behaviorResetsOnDisconnect, behaviorTopics, type OverlayBehavior, type OverlayItemState } from './document.ts';
 import { createBehavior, type BehaviorInstance } from './behavior/factory.ts';
 import { samplesForBehavior } from './samples.ts';
-import { createWidgetRuntime, type WidgetRuntime } from '../shared/widget-runtime.ts';
-import type { GatewayStatus } from '../shared/gateway-client.ts';
+import { createWidgetRuntime, type WidgetRuntime, type WidgetStatus } from '../shared/widget-runtime.ts';
 import type { WidgetClock } from '../shared/clock.ts';
 import { realClock } from '../shared/clock.ts';
 import { LastEventCache } from '../shared/last-events.ts';
@@ -66,14 +59,13 @@ const props = defineProps<{
   componentUrl: string;
   behavior: OverlayBehavior;
   docId: string;
-  manifestRevision?: string;
   mode: 'live' | 'preview';
   samples?: unknown[];
   debug?: boolean;
 }>();
 
 const instance = shallowRef<BehaviorInstance | null>(null);
-const status = shallowRef<GatewayStatus>('idle');
+const status = shallowRef<WidgetStatus>('idle');
 const generation = shallowRef(0);
 const loadedComponent = shallowRef<Component | null>(null);
 const loadError = shallowRef('');
@@ -186,15 +178,10 @@ function start(): void {
   instance.value = next;
   installBridge();
 
-  // A private publication can switch between HTTP boot and WebSocket
-  // admission. Do not import the live template until its scope matches.
-  let awaitingRevision = !!props.manifestRevision;
   loadError.value = '';
   loadedComponent.value = null;
   try {
     runtime = createWidgetRuntime({
-      docId: props.docId,
-      manifestRevision: props.manifestRevision,
       topics: behaviorTopics(props.behavior),
       onEnvelope: (envelope) => {
         lastEvents.record(envelope);
@@ -207,27 +194,19 @@ function start(): void {
       },
       onStatus: (nextStatus) => {
         status.value = nextStatus;
-        if (nextStatus === 'document-changed') {
-          next.controller.clear();
-          return;
-        }
         if (nextStatus === 'connected') {
-          if (awaitingRevision) {
-            awaitingRevision = false;
-            void loadComponent();
-          }
           bridgeReadyResolve?.();
           bridgeReadyResolve = null;
         }
         if (behaviorResetsOnDisconnect(props.behavior)
-          && (nextStatus === 'reconnecting' || nextStatus === 'auth-failed')) {
+          && (nextStatus === 'reconnecting' || nextStatus === 'denied')) {
           next.controller.clear();
         }
       },
     });
   } catch {
     stripFragment();
-    loadError.value = 'Invalid gateway configuration. Use a loopback host such as 127.0.0.1 or copy the widget URL again.';
+    loadError.value = 'Invalid overlay configuration. Use a loopback host such as 127.0.0.1 or copy the widget URL again.';
     return;
   }
 
@@ -244,9 +223,9 @@ function start(): void {
     return;
   }
 
-  runtime.start();
   stripFragment();
-  if (!props.manifestRevision) void loadComponent();
+  runtime.start();
+  void loadComponent();
   generation.value += 1;
 }
 
@@ -338,8 +317,8 @@ if (isWidgetTestHookEnabled()) {
     class="widget-host"
     :data-widget-doc="docId"
   >
-    <p v-if="status === 'document-changed'" role="alert">
-      Widget changed. Refresh this browser source in OBS to load the updated document.
+    <p v-if="status === 'denied'" role="alert">
+      Access denied. Reopen the private overlay URL.
     </p>
     <p
       v-else-if="loadError && !loadedComponent"

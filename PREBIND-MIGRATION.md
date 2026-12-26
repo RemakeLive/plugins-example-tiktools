@@ -16,7 +16,6 @@ counts, not build-time measurements.
 | Plugin | Baseline dependencies | Boundary to validate |
 | --- | ---: | --- |
 | SonicBoom | 104 | Keep HTTP, the admission queue, tracking, and cancellation within one plugin-owned session; preserve error classes and the existing network trust boundary. |
-| Event Gateway | 101 | Keep the existing loopback server and its settings, credentials, and connection lifecycle together; forward typed host events, not raw HTTP or WebSocket traffic. |
 | Sonora | 32 | Validate a thin adapter around the existing local socket/named-pipe control client. Do not assume a build-time improvement. |
 | Remote Control | 32 | Host-mediated operations remain in the plugin adapter using the original SDK channel. Evaluate only a pure request-planning boundary; never give the provider the host's authorization channel or tokens. |
 
@@ -24,12 +23,6 @@ SonicBoom's adapter now resolves 34 dependencies. On Linux, its 70 provider
 tests and three existing observer integration tests passed. Its installed
 archive handled events and diagnostics and shut down cleanly with `.prebind/`
 beside the executable under `backend/dist/`.
-
-Event Gateway's adapter also resolves 34 dependencies. On Linux, 48
-provider tests passed after incorporating the latest Gateway changes. The
-installed archive answered a loopback health request, served its packaged
-widget byte for byte, accepted a host event, and stopped listening when the
-plugin shut down. This smoke does not verify every WebSocket or OBS workflow.
 
 Sonora's adapter resolves 34 dependencies, up from 32. On Linux, 29
 provider tests passed. A real installed package sent the exact protocol v2

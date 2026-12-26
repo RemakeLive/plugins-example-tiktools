@@ -1,53 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-  DEFAULT_GATEWAY_HOST,
-  DEFAULT_GATEWAY_PORT,
-  parseFollowSettings,
-  parseGiftSettings,
-} from '../../../../src/widgets/shared/config.ts';
-import { CredentialProvider } from '../../../../src/widgets/shared/credentials.ts';
-
-describe('credential provider', () => {
-  test('reads token, host, and port from the URL fragment', () => {
-    const provider = new CredentialProvider({ hash: '#token=ttw_abc&host=127.0.0.1&port=18000' });
-    expect(provider.token).toBe('ttw_abc');
-    expect(provider.host).toBe('127.0.0.1');
-    expect(provider.port).toBe(18000);
-  });
-
-  test('falls back to defaults for missing or invalid values', () => {
-    const provider = new CredentialProvider({ hash: '#port=banana' });
-    expect(provider.token).toBeNull();
-    expect(provider.host).toBe(DEFAULT_GATEWAY_HOST);
-    expect(provider.port).toBe(DEFAULT_GATEWAY_PORT);
-    expect(new CredentialProvider({ hash: '#port=99999' }).port).toBe(DEFAULT_GATEWAY_PORT);
-  });
-
-  test('connects back to the serving origin unless the fragment overrides it', () => {
-    const page = new CredentialProvider({ defaultHost: '127.0.0.1', defaultPort: 38057 });
-    expect(page.host).toBe('127.0.0.1');
-    expect(page.port).toBe(38057);
-    const override = new CredentialProvider({
-      hash: '#host=10.0.0.9&port=19099',
-      defaultHost: '127.0.0.1',
-      defaultPort: 38057,
-    });
-    expect(override.host).toBe('10.0.0.9');
-    expect(override.port).toBe(19099);
-  });
-
-  test('reads credentials only from the fragment, never from storage', () => {
-    // No storage or injection inputs exist: an empty fragment means no
-    // credential, even if a previous page load saw one. OBS persists the
-    // Browser Source URL itself.
-    expect(new CredentialProvider({}).token).toBeNull();
-    expect(new CredentialProvider({ hash: '' }).token).toBeNull();
-    const provider = new CredentialProvider({ hash: '#token=ttw_fragment' });
-    expect(provider.token).toBe('ttw_fragment');
-    expect('rememberFragmentToken' in provider).toBe(false);
-  });
-});
+import { parseFollowSettings, parseGiftSettings } from '../../../../src/widgets/shared/config.ts';
 
 describe('widget display settings', () => {
   test('follow settings default and parse query overrides', () => {

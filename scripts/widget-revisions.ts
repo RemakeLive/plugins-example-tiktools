@@ -1,5 +1,5 @@
 // Offline owner tool. Backups contain executable widget assets and must
-// never be written into the gateway's served documents or package tree.
+// never be written into public documents or package tree.
 import { createHash, randomUUID } from 'node:crypto';
 import { link, lstat, mkdir, open, readFile, readdir, rename, unlink } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -117,36 +117,12 @@ export async function publish(root: string, id: string, bytes: Buffer, exclusive
   }
 }
 
-// Bind a copy/preview request to the publication currently served by the
-// chosen local listener. Never follow a redirect or send owner credentials.
-export async function checkListener(dataRoot: string, id: string, port: string) {
-  if (!dataRoot || !id || !DOC_ID.test(id) || !/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) {
-    throw Error('Expected a local document and port');
-  }
-  const plugin = resolve(dataRoot, 'tiktools.event-gateway');
-  const documents = join(plugin, 'documents');
-  await directory(plugin);
-  await directory(documents);
-  const before = await snapshot(documents, id);
-  const parts: string[] = JSON.parse(before.toString());
-  const url = 'http://127.0.0.1:' + port + '/widgets/cloud-overlay/documents/' + id + '.json';
-  const response = await fetch(url, { redirect: 'error', credentials: 'omit', cache: 'no-store',
-    signal: AbortSignal.timeout(3000) });
-  await response.body?.cancel();
-  const headers = ['Manifest', 'JS', 'CSS'];
-  if (response.status !== 200 || headers.some((name, index) =>
-    response.headers.get('X-TikTools-' + name + '-Revision') !== digest(Buffer.from(parts[index], 'base64')))
-    || !before.equals(await snapshot(documents, id))) throw Error('Gateway publication mismatch');
-  return id;
-}
-
 export async function revisions(dataRoot: string, action: string, id: string, revision?: string, confirm?: string) {
   if (!dataRoot || !DOC_ID.test(id) || !id) throw Error('Expected a data root and document ID');
-  const plugin = resolve(dataRoot, 'tiktools.event-gateway');
+  const plugin = resolve(dataRoot);
   const documents = join(plugin, 'documents');
   const vault = join(plugin, 'private-widget-revisions');
   await directory(plugin);
-  if (action === 'listener' && revision) return checkListener(dataRoot, id, revision);
   if (action === 'check') {
     await directory(documents);
     await snapshot(documents, id);
@@ -184,7 +160,7 @@ export async function revisions(dataRoot: string, action: string, id: string, re
 export async function sources(dataRoot: string, kind: string, ranking: string, competition?: string, strict = false) {
   if (!dataRoot || !ranking?.trim() || !['ranking', 'reveal'].includes(kind)
     || (kind === 'ranking' && competition !== undefined)) throw Error('Expected a ranking or reveal subject');
-  const plugin = resolve(dataRoot, 'tiktools.event-gateway');
+  const plugin = resolve(dataRoot);
   const documents = join(plugin, 'documents');
   await directory(plugin);
   await directory(documents);
@@ -217,7 +193,7 @@ import { h } from 'vue';
 export default {
   props: ['rows'],
   render() {
-    return h('ol', { class: 'gateway-scores' }, (this.rows ?? []).map(row =>
+    return h('ol', { class: 'overlay-scores' }, (this.rows ?? []).map(row =>
       h('li', { key: row.rank }, row.rank + '. ' + row.label + ' · ' + row.score)));
   }
 };`;
@@ -226,19 +202,19 @@ import { h } from 'vue';
 export default {
   props: ['winner'],
   render() {
-    return this.winner ? h('strong', { class: 'gateway-winner' }, String(this.winner)) : null;
+    return this.winner ? h('strong', { class: 'overlay-winner' }, String(this.winner)) : null;
   }
 };`;
 const starterStyle = `
-.gateway-scores, .gateway-winner {
+.overlay-scores, .overlay-winner {
   display: inline-block; margin: 0; padding: 0; list-style: none;
   color: white; font: bold 32px/1.5 system-ui, sans-serif;
 }
-.gateway-scores li, .gateway-winner {
+.overlay-scores li, .overlay-winner {
   padding: 6px 16px; border-radius: 10px; background: rgba(13, 19, 35, .92);
 }
-.gateway-scores li + li { margin-top: 6px; }
-.gateway-winner { font-size: 48px; }
+.overlay-scores li + li { margin-top: 6px; }
+.overlay-winner { font-size: 48px; }
 `;
 
 export async function setupSource(root: string, port: string, kind: string, ranking: string,
@@ -247,7 +223,7 @@ export async function setupSource(root: string, port: string, kind: string, rank
   if (competition !== undefined && !competition.trim()) throw Error('Empty competition ID');
   const find = () => sources(root, kind, ranking, competition, true);
   const matches = await find();
-  const docs = resolve(root, 'tiktools.event-gateway', 'documents');
+  const docs = resolve(root, 'documents');
   const path = '/widgets/cloud-overlay/#doc=';
   if (matches.length > 1) throw Error('Multiple designs match. Choose one with sources');
   let id = matches[0]?.slice(path.length);

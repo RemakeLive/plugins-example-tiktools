@@ -180,7 +180,7 @@ jobs:
           export PREBIND_PACKAGED=1
           cargo build --release --locked \
             -p tiktools-tts-plugin -p tiktools-textintel-plugin -p sonicboom-backend \
-            -p tiktools-event-gateway -p tiktools-sonora-plugin -p tiktools-remote-control-plugin
+            -p tiktools-sonora-plugin -p tiktools-remote-control-plugin
       - name: Pack consumer plugins
         shell: bash
         run: |
@@ -195,11 +195,6 @@ jobs:
             suffix=
           fi
           mkdir -p packed
-          # A tiny deterministic asset isolates the installed widget routing
-          # check from frontend builds; the release flow stages the real UI.
-          mkdir -p plugins/event-gateway/dist/widgets/overlay
-          printf '%s\n' '<!doctype html><title>Packaged Gateway widget</title>' \
-            > plugins/event-gateway/dist/widgets/overlay/index.html
           tiver=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("plugins/textintel/plugin.json","utf8")).version)')
           ttsver=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("plugins/tts/plugin.json","utf8")).version)')
           echo "textintel-$tiver-$ptarget.plugin" > packed/textintel-name.txt
@@ -225,7 +220,7 @@ jobs:
             --target "$ptarget" --rust-target "$rtriple" \
             --output "packed/sonicboom-$sbver-$ptarget.plugin" \
             --packer "$PACKER_EXE"
-          for spec in event-gateway:event-gateway sonora:tiktools-sonora-plugin remote-control:tiktools-remote-control-plugin; do
+          for spec in sonora:tiktools-sonora-plugin remote-control:tiktools-remote-control-plugin; do
             plugin="${spec%%:*}"
             binary="${spec#*:}"
             version=$(bun -e 'console.log((await Bun.file(process.argv[1]).json()).version)' "plugins/$plugin/plugin.json")
@@ -263,7 +258,6 @@ jobs:
           "$smoke" "packed/$(cat packed/textintel-name.txt)" textintel
           "$smoke" "packed/$(cat packed/tts-name.txt)" tts
           "$smoke" "packed/$(cat packed/sonicboom-name.txt)" sonicboom
-          "$smoke" "packed/$(cat packed/event-gateway-name.txt)" event-gateway
           "$smoke" "packed/$(cat packed/sonora-name.txt)" sonora
           "$smoke" "packed/$(cat packed/remote-control-name.txt)" remote-control
       - name: Keep the verified plugin archives for manual host testing

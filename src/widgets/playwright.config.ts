@@ -8,7 +8,7 @@ const repositoryRoot = resolve(import.meta.dirname, '..', '..');
 /**
  * Browser tests for the built OBS alert widgets. Specs drive E2E-enabled
  * bundles in `dist/widgets/` (run `VITE_TIKTOOLS_WIDGET_TEST_HOOK=1 bun run widgets` first)
- * through the page test hook — no TikTok connection and no gateway needed.
+ * through the page test hook — no TikTok connection and no host required.
  * Production `bun run widgets` leaves the hook disabled.
  */
 export default defineConfig({
@@ -24,8 +24,8 @@ export default defineConfig({
     viewport: { width: 800, height: 600 },
     deviceScaleFactor: 1,
     colorScheme: 'dark',
-    trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
+    trace: 'off',
+    screenshot: 'off',
   },
 
   webServer: {

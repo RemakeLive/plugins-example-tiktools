@@ -45,7 +45,7 @@ function compile(id: string, bytes: Buffer) {
 
 async function paths(root: string, id: string, create = false) {
   if (!root || !id || !DOC_ID.test(id)) throw Error('Expected data root and local document ID');
-  const plugin = resolve(root, 'tiktools.event-gateway');
+  const plugin = resolve(root);
   const docs = join(plugin, 'documents');
   const sources = join(plugin, 'private-widget-sources');
   const folder = join(sources, id);

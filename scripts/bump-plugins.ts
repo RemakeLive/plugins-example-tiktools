@@ -6,7 +6,7 @@
  *
  *   bun run bump -- --list                        # current versions
  *   bun run bump -- patch moderation textintel    # patch-bump named plugins
- *   bun run bump -- minor event-gateway           # minor bump
+ *   bun run bump -- minor sonora           # minor bump
  *   bun run bump -- --set moderation=0.3.0 tts=0.4.0
  *   bun run bump -- patch moderation --dry-run    # preview only
  *

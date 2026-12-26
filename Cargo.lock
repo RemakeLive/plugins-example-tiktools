@@ -1858,17 +1858,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tiktools-event-gateway"
-version = "1.0.0"
-dependencies = [
- "prebind-lite",
- "serde",
- "serde_json",
- "tiktools-plugin-api",
- "tiktools-plugin-sdk",
-]
-
-[[package]]
 name = "tiktools-moderation-plugin"
 version = "0.1.0"
 dependencies = [
