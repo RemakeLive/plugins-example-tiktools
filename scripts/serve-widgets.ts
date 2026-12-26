@@ -44,7 +44,7 @@ await serveStaticFiles({
   allowedTopLevels: kinds,
   ...(documents && {
     base: '/widgets/',
-    expectedHost: '127.0.0.1:' + port,
+    expectedHost: new URL(`http://127.0.0.1:${port}`).host,
     mount: {
       prefix: 'cloud-overlay/documents/',
       root: documents,
