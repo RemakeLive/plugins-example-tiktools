@@ -47,6 +47,8 @@ class Editor(Gtk.Window):
         self.versions = Gtk.ComboBoxText()
         row.pack_start(self.versions, True, True, 0)
         self.button(row, "Load revision", self.load_revision)
+        self.button(row, "Repair output", self.repair)
+        self.button(bar, "Ranking / reveal URL", self.setup_dialog)
         self.busy = False
         self.reconcile = False
         self.session = session
@@ -225,12 +227,15 @@ class Editor(Gtk.Window):
             action()
         except (OSError, ValueError, subprocess.SubprocessError):
             self.status.set_text("Operation failed. Check the source, compiler, folder and Gateway port. "
-                                 "Load a private revision and save to repair missing output.")
+                                 "Select a trusted revision to repair output.")
 
     def command(self, tool, action, *args):
+        return self.invoke(tool, action, self.document, *args)
+
+    def invoke(self, tool, action, *args):
         env = {k: os.environ[k] for k in ("PATH", "TIKTOOLS_TOOLCHAIN_BIN") if k in os.environ}
         return subprocess.check_output(
-            ["bun", SCRIPTS / f"widget-{tool}.ts", self.root, action, self.document, *args],
+            ["bun", SCRIPTS / f"widget-{tool}.ts", self.root, action, *args],
             cwd=SCRIPTS.parent, env=env, timeout=30, stderr=subprocess.DEVNULL, text=True).strip()
 
     def confirm(self, message):
@@ -289,12 +294,72 @@ class Editor(Gtk.Window):
         self.versions.set_active_id(key)
         self.status.set_text("Published revision " + key)
 
+    def repair(self):
+        key = self.versions.get_active_id()
+        if not key:
+            raise ValueError("Select a trusted private revision")
+        if not self.discard() or not self.confirm(
+                f"Recompile trusted revision {key} and replace the output at {self.url}? "
+                "Stop Gateway before changing event access and restart afterwards."):
+            return
+        self.command("source", "repair", key, "--confirm")
+        self.command("revisions", "check")
+        self.buffer.set_modified(False)
+        self.open_source()
+        self.status.set_text("Repaired output at " + self.url)
+
+    def setup_dialog(self):
+        dialog = Gtk.Dialog(title="Ranking or reveal browser source", transient_for=self, modal=True)
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Find URL", Gtk.ResponseType.OK)
+        form = dialog.get_content_area()
+        form.set_border_width(12)
+        form.set_spacing(8)
+        ranking = Gtk.Entry(placeholder_text="Ranking ID")
+        competition = Gtk.Entry(placeholder_text="Competition ID (reveal only)")
+        kind = Gtk.ComboBoxText()
+        kind.append("ranking", "Ranking")
+        kind.append("reveal", "Reveal")
+        kind.set_active(0)
+        competition.set_sensitive(False)
+        kind.connect("changed", lambda selector: competition.set_sensitive(selector.get_active_id() == "reveal"))
+        for control in (kind, ranking, competition):
+            form.add(control)
+        dialog.show_all()
+        accepted = dialog.run() == Gtk.ResponseType.OK
+        values = kind.get_active_id(), ranking.get_text().strip(), competition.get_text().strip()
+        dialog.destroy()
+        if accepted:
+            self.setup_url(*values)
+
+    def setup_url(self, kind, ranking, competition):
+        if not ranking or (kind == "reveal" and not competition):
+            self.status.set_text("Enter a ranking ID and, for reveal, a competition ID.")
+            return
+        args = [self.port, kind, ranking]
+        if kind == "reveal":
+            args.append(competition)
+        try:
+            url = self.invoke("revisions", "setup", *args)
+        except subprocess.CalledProcessError:
+            if not self.confirm("No unique verified URL found. Create a starter only if missing for "
+                                + " / ".join(args[1:]) + "?"):
+                return
+            url = self.invoke("revisions", "setup", *args, "--confirm")
+        self.copy_verified(url)
+
     def copy_url(self):
-        self.command("revisions", "listener", self.port)
+        self.copy_verified(self.url)
+
+    def copy_verified(self, url):
+        prefix = f"http://127.0.0.1:{self.port}/widgets/cloud-overlay/#doc="
+        document = url.removeprefix(prefix)
+        if not url.startswith(prefix) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", document):
+            raise ValueError("Unexpected widget URL")
+        self.invoke("revisions", "listener", document, self.port)
         clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-        clipboard.set_text(self.url, -1)
+        clipboard.set_text(url, -1)
         clipboard.store()
-        self.status.set_text("Copied " + self.url)
+        self.status.set_text("Copied " + url)
 
     def preview(self):
         self.command("revisions", "listener", self.port)

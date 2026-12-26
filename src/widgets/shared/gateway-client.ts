@@ -172,7 +172,7 @@ export class GatewayClient {
         // Same-origin page: the gateway pre-authenticates by Origin and
         // answers `authenticated`, but subscribing right away also works
         // (and keeps older gateways that expect subscribe-first happy).
-        this.send({ type: 'subscribe', topics: [...this.topics] });
+        this.subscribe();
       }
     };
     socket.onmessage = (message: MessageEvent) => {
@@ -215,6 +215,10 @@ export class GatewayClient {
         log.warn('status handler threw', error);
       }
     }
+  }
+
+  private subscribe(): void {
+    this.send({ type: 'subscribe', topics: [...this.topics], overlayAlerts: this.docId ? true : undefined });
   }
 
   private send(payload: unknown): void {
@@ -289,7 +293,7 @@ export class GatewayClient {
       case 'authenticated':
         if (!this.awaitingAuth) break;
         this.awaitingAuth = false;
-        this.send({ type: 'subscribe', topics: [...this.topics] });
+        this.subscribe();
         break;
       case 'subscribed':
         if (this.awaitingAuth || this.handshakeTimer === null) break;

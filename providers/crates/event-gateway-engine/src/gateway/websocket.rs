@@ -346,7 +346,7 @@ where
             }
             let next = match scope {
                 Some(allowed) => {
-                    let filtered: Vec<String> = next
+                    let mut filtered: Vec<String> = next
                         .into_iter()
                         .filter(|topic| allowed.topics.contains(topic))
                         .collect();
@@ -354,6 +354,12 @@ where
                         send_control_error(websocket, "topic not allowed for this document")
                             .await?;
                         return Ok(true);
+                    }
+                    // Only the admitted document can opt into its own alerts.
+                    // Older clients keep the original behavior-only subscription.
+                    if value.get("overlayAlerts").and_then(Value::as_bool) == Some(true) {
+                        filtered.push(super::actions::OVERLAY_ALERT_TOPIC.to_owned());
+                        filtered.push(allowed.alert_topic.clone());
                     }
                     filtered
                 }

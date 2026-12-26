@@ -96,6 +96,10 @@ test('document scope narrows widget subscriptions to its behavior topics', async
   expect(await ws.next()).toMatchObject({ type: 'authenticated' });
   ws.send({ type: 'subscribe', topics: ['live.event', 'event.gap'] });
   expect(await ws.next()).toMatchObject({ type: 'subscribed', topics: ['live.event', 'event.gap'] });
+  ws.send({ type: 'subscribe', topics: ['live.event', 'overlay.alert.*'], overlayAlerts: true });
+  expect(await ws.next()).toMatchObject({
+    type: 'subscribed', topics: ['live.event', 'overlay.alert', 'overlay.alert.fixture-follow'],
+  });
   ws.send({ type: 'subscribe', topics: ['ranking.updated'] });
   expect(await ws.next()).toMatchObject({ type: 'error' });
   // Mixed requests keep the allowed subset instead of widening.

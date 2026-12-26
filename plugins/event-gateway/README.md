@@ -272,6 +272,20 @@ run `owner-session | bun scripts/widget-cloud.ts prune "$CLOUD_ID" 3 --confirm`
 to retain the newest three revisions. The server protects current, pending
 and published revisions. The allowed retention count is 1–100.
 
+### Automation alerts in OBS
+
+Install and enable Event Gateway, then choose the gift or follow template
+in Automations. Review the trigger and the **Show alert** action. Set the
+document field to the ID after `#doc=` in the browser source, or leave it
+blank to broadcast to every listening widget. Test with sample data before
+enabling the action and trigger for live traffic.
+
+The document runtime requests alerts alongside its behavior on subscription.
+The gateway adds only `overlay.alert` and the admitted document's exact topic.
+An alert displays plain text (up to 512 UTF-8 bytes) for 1–60000 ms, default
+5000 ms. The latest alert replaces the previous one. A stream gap, reconnect
+or publication change clears the transient message.
+
 ### Linux desktop source editor
 
 From a trusted plugin checkout, with Bun, Python 3, PyGObject, GTK 3,
@@ -284,8 +298,12 @@ python3 scripts/widget_editor.py "$DATA_ROOT" "$PORT" "$DOC_ID"
 Use the local Event Gateway port and the existing document ID. Edit the
 private JSON source, review executable template content, then choose **Save
 and publish**. Each save archives the source privately. **Load revision**
-opens a snapshot for review without publishing it. Save it to regenerate
-missing assets or a missing manifest at the same URL. If no editable source
+opens a snapshot for review without publishing it. **Repair output** recompiles
+the selected trusted revision after confirmation and verifies the output at
+the original URL. Stop Gateway before changing event access, then restart it.
+**Ranking / reveal URL** finds a source by ranking and optional reveal
+competition, offers to create a missing starter, and verifies the result
+against the running listener before copying. Ambiguous matches fail safely. If no editable source
 exists, paste a trusted source export or use the asset backup commands above.
 Keep a backup before replacing an older compiled-only document. Use a single
 writer per document.
@@ -293,7 +311,7 @@ writer per document.
 **Copy OBS URL** checks the local assets before copying. **Preview published**
 opens a disposable WebKit view of the published document with sample data.
 It requires a running local gateway. Only open trusted documents. The preview
-has no host IPC or Cloud session. Cloud operations remain in the owner CLI.
+has no host IPC or Cloud session. Cloud operations use the separate owner session described below.
 
 Run `node scripts/test-widget-editor.mjs` with Xvfb and the same compiler
 configuration for an isolated gateway, GTK clipboard and WebKit smoke test.

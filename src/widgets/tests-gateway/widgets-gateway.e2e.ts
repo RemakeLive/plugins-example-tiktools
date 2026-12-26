@@ -175,3 +175,19 @@ test('opaque chat and standalone emotes retain metadata through the real gateway
   await expect(page.locator('.fixture-card')).toHaveCount(2);
   await expect(page.locator('.fixture-card img.chat-emote')).toHaveCount(2);
 });
+
+test('a document renders global and addressed alerts as text until replaced or expired', async ({ page }) => {
+  await page.goto(`${gateway.baseUrl}/widgets/cloud-overlay/#doc=fixture-follow`);
+  await waitForStatus(page, 'connected');
+  const alert = page.locator('.gateway-alert');
+  const publish = (topic: string, text: string, durationMs: number) =>
+    gateway.sendEvent({ topic, data: { text, durationMs } });
+  publish('overlay.alert', 'Everyone', 60000);
+  await expect(alert).toHaveText('Everyone');
+  publish('overlay.alert.fixture-follow', '<strong>Thanks</strong>', 1200);
+  await expect(alert).toHaveText('<strong>Thanks</strong>');
+  await expect(alert.locator('strong')).toHaveCount(0);
+  publish('overlay.alert.fixture-gift', 'Different audience', 60000);
+  publish('overlay.alert', 'Invalid', 60001);
+  await expect(alert).toHaveCount(0);
+});

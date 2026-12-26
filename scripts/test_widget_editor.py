@@ -49,7 +49,21 @@ manifest.unlink()
 editor.versions.set_active_id(first)
 editor.load_revision()
 assert not manifest.exists()
-editor.save()
+editor.confirm = lambda _: False
+editor.repair()
+assert not manifest.exists()
+editor.confirm = lambda _: True
+editor.buttons["Repair output"].clicked()
+assert not editor.buffer.get_modified()
+editor.setup_url("reveal", "season", "final")
+assert Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text() == editor.url
+editor.setup_url("ranking", "season", "")
+ranking_url = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text()
+assert ranking_url.startswith(f"http://127.0.0.1:{port}/widgets/cloud-overlay/#doc=setup-")
+editor.confirm = lambda _: False
+editor.setup_url("ranking", "season", "")
+assert editor.status.get_text() == "Copied " + ranking_url
+editor.confirm = lambda _: True
 assert json.loads(manifest.read_bytes())["sourceRevision"] == first
 remote = "12345678-1234-1234-1234-123456789abc"
 calls = []

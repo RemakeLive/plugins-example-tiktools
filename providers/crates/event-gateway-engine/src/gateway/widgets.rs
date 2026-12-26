@@ -154,6 +154,7 @@ pub(crate) async fn widget_asset_path(
 #[derive(Debug, PartialEq)]
 pub(crate) struct DocumentScope {
     pub topics: Vec<String>,
+    pub alert_topic: String,
     pub revision: String,
 }
 
@@ -217,6 +218,7 @@ pub(crate) async fn document_scope(config: &GatewayConfig, doc_id: &str) -> Opti
         .and_then(serde_json::Value::as_str)?;
     Some(DocumentScope {
         topics: super::auth::document_topics(behavior_type)?,
+        alert_topic: format!("{}.{doc_id}", super::actions::OVERLAY_ALERT_TOPIC),
         revision: content_revision(&bytes),
     })
 }

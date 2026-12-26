@@ -172,7 +172,28 @@ function clearSampleTimers(): void {
   sampleTimers = [];
 }
 
+const overlayText = shallowRef('');
+let expiration: ReturnType<typeof setTimeout> | undefined;
+
+function clearOverlay() {
+  clearTimeout(expiration);
+  expiration = undefined;
+  overlayText.value = '';
+}
+
+function receiveOverlay({ topic, data }: DomainEventEnvelope) {
+  if (topic !== 'overlay.alert' && topic !== 'overlay.alert.' + props.docId) return;
+  if (!data || typeof data !== 'object' || !('text' in data) || !('durationMs' in data)) return;
+  const { text, durationMs } = data;
+  if (typeof text !== 'string' || !text.trim() || text.length > 512 || new TextEncoder().encode(text).length > 512 ||
+      typeof durationMs !== 'number' || !Number.isInteger(durationMs) || durationMs < 1 || durationMs > 60000) return;
+  clearOverlay();
+  overlayText.value = text;
+  expiration = setTimeout(clearOverlay, durationMs);
+}
+
 function stop(): void {
+  clearOverlay();
   clearSampleTimers();
   instance.value?.controller.dispose();
   instance.value = null;
@@ -197,16 +218,19 @@ function start(): void {
       manifestRevision: props.manifestRevision,
       topics: behaviorTopics(props.behavior),
       onEnvelope: (envelope) => {
+        receiveOverlay(envelope);
         lastEvents.record(envelope);
         dispatchBridge(envelope.topic, envelope.data);
         next.controller.handleEnvelope(envelope);
       },
       onGap: (gap) => {
+        clearOverlay();
         dispatchBridge('event.gap', gap);
         if (behaviorResetsOnDisconnect(props.behavior)) next.controller.clear();
       },
       onStatus: (nextStatus) => {
         status.value = nextStatus;
+        if (nextStatus !== 'connected') clearOverlay();
         if (nextStatus === 'document-changed') {
           next.controller.clear();
           return;
@@ -307,6 +331,7 @@ const revealResult = computed(() => state.value?.type === 'reveal' ? state.value
 /** Build-time-gated synthetic event hook — never enabled by runtime input. */
 if (isWidgetTestHookEnabled()) {
   const inject = (envelope: DomainEventEnvelope) => {
+    receiveOverlay(envelope);
     dispatchBridge(envelope.topic, envelope.data);
     instance.value?.controller.handleEnvelope(envelope);
   };
@@ -347,6 +372,7 @@ if (isWidgetTestHookEnabled()) {
     >
       {{ loadError }}
     </p>
+    <div v-else-if="overlayText" role="status" class="gateway-alert">{{ overlayText }}</div>
     <!-- Single-alert behaviors (follow/share/subscribe queues, gift combos) -->
     <component
       :is="loadedComponent"
@@ -387,3 +413,19 @@ if (isWidgetTestHookEnabled()) {
     />
   </div>
 </template>
+
+<style scoped>
+.gateway-alert {
+  display: block;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.4em 0.8em;
+  border-radius: 0.4em;
+  color: white;
+  background: rgb(13 19 35 / 92%);
+  font: bold clamp(20px, 4vw, 52px) / 1.3 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+</style>
