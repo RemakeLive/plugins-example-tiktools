@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { Director, createTracks, layerClock, sampleTracks } from '@remakelive/stage-engine';
 import { overlayAction } from '@tiktools/overlay-sdk';
 import guest from '../src/index.ts';
-import { defaults, fromAction, parseSettings, sceneFor, styledAlert, templates, translations } from '../shared/index.ts';
+import { winnerType, defaults, fromAction, parseSettings, sceneFor, styledAlert, templates, translations } from '../shared/index.ts';
 
 const event = { type: 'live.gift', id: 'gift-42', user: { uniqueId: 'Luna' }, data: { giftName: 'Rose' } };
 const call = (config: Record<string, unknown>) => guest.call({
@@ -16,7 +16,7 @@ describe('Stage browser and guest contract', () => {
         expect(Object.keys(locale)).toContain(template.title.i18key);
       }
       const source = { ...event, type: template.event.trigger, data: {
-        giftName: 'Rose', comment: '{{ globals.private }}', metadata: 'never forwarded',
+        winnerId: 'Luna', winnerScore: 0, giftName: 'Rose', comment: '{{ globals.private }}', metadata: 'never forwarded',
       } };
       const action = template.actions[0];
       const result = await guest.call({ type: 'action', event: source,
@@ -28,6 +28,7 @@ describe('Stage browser and guest contract', () => {
       const alert = fromAction(defaults(), output.data);
       if (!alert) throw new Error('Missing alert');
       expect(alert.text).toBe(template.id === 'gift-alert' ? 'Luna sent Rose' :
+        template.id === 'winner-alert' ? 'Luna · 0' :
         template.id === 'chat-alert' ? 'Luna: {{ globals.private }}' : 'Luna followed!');
       const director = new Director(sceneFor(alert));
       expect(director.signal(alert.kind, { text: alert.text }, alert.eventId)).toBe(true);
@@ -49,7 +50,7 @@ describe('Stage browser and guest contract', () => {
     const user = { uniqueId: 'provider:demo:3:123', nickname: 'Demo' };
     for (const template of templates) {
       const trigger = template.event.trigger;
-      const source = { ...event, type: trigger, user, data: { ...event.data, comment: 'hola' } };
+      const source = { ...event, type: trigger, user, data: { ...event.data, winnerId: 'Demo', winnerScore: 20, comment: 'hola' } };
       const action = template.actions[0];
       const display = await guest.call({ type: 'action', event: source,
         action: { ...action, config: { ...action.config, document: 'main' } } });
@@ -71,7 +72,9 @@ describe('Stage browser and guest contract', () => {
   test('reopens v1, rejects invalid replacements and never interprets viewer markup', () => {
     const settings = defaults();
     expect(parseSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
-    expect(parseSettings({ ...settings, version: 2 })).toBeUndefined();
+    expect(parseSettings({ ...settings, version: 3 })).toBeUndefined();
+    const { gift, follow, chat } = settings;
+    expect(parseSettings({ version: 1, document: 'main', gift, follow, chat })).toEqual(settings);
     expect(parseSettings({ ...settings, gift: { ...settings.gift, effect: 'url(x)' } })).toBeUndefined();
     expect(styledAlert(settings, { ...event, data: { isHistory: true } })).toBeUndefined();
     const alert = styledAlert(settings, { ...event, data: { giftName: '<script>bad()</script>' } });
@@ -93,5 +96,52 @@ test('portable scenes preserve document identity and refuse unreviewed layers or
   Object.assign(layer, { asset_sha256: '0'.repeat(64) });
   expect(() => restore(doc, 'main')).toThrow();
   layer.component = 'unknown';
+  expect(() => restore(doc, 'main')).toThrow();
+});
+
+test('winner preview and guest reject stale, missing and unsafe ranking fields', async () => {
+  const source = { id: 'winner-1', type: winnerType, data: { winnerId: '{{ globals.private }}', winnerScore: 0 } };
+  const action = { typeId: overlayAction, config: { text: '{{ event.data.winnerId }} · {{ event.data.winnerScore }}' } };
+  expect(styledAlert(defaults(), source)?.text).toBe('{{ globals.private }} · 0');
+  for (const replacement of [{ winnerScore: -1 }, { winnerScore: undefined }, { winnerId: '' },
+    { winnerScore: Number.MAX_SAFE_INTEGER + 1 }, { isHistory: true }]) {
+    const bad = { ...source, data: { ...source.data, ...replacement } };
+    expect(styledAlert(defaults(), bad)).toBeUndefined();
+    await expect(guest.call({ type: 'action', action, event: bad })).rejects.toThrow();
+  }
+});
+
+test('PNG layers are content addressed and require the original local bytes', async () => {
+  const { portable, restore } = await import('../shared/portable.ts');
+  const { pixel } = await import('./pixel.ts');
+  const settings = defaults();
+  Object.assign(settings.winner, { image: pixel, position: 'top', volume: 25, imageSize: 64 });
+  const assets = new Map<string, Uint8Array>();
+  expect(() => portable(settings)).toThrow();
+  const doc = portable(settings, (key, data) => assets.set(key, data));
+  const artwork = doc.stage.scenes.find(scene => scene.id === 'winner')?.layers.at(-1);
+  if (!artwork) throw Error('Missing image layer');
+  expect(artwork.asset_sha256).toMatch(/^[a-f0-9]{64}$/);
+  expect(JSON.stringify(doc)).not.toContain(pixel);
+  expect(restore(doc, 'main', hash => assets.get(hash))).toEqual(settings);
+  expect(() => restore(doc, 'main')).toThrow();
+  expect(() => restore(doc, 'main', () => new Uint8Array([0]))).toThrow();
+  artwork.asset_sha256 = '../other';
+  expect(() => restore(doc, 'main', () => { throw Error('Unexpected read'); })).toThrow('Wrong Stage');
+  for (const image of ['https://invalid.test', 'data:image/svg+xml,<svg/>', pixel + 'AAAA']) {
+    expect(parseSettings({ ...settings, winner: { ...settings.winner, image } })).toBeUndefined();
+  }
+});
+
+test('old three-scene checkpoints upgrade without accepting mixed components or duplicate scenes', async () => {
+  const { portable, restore } = await import('../shared/portable.ts');
+  const doc = portable(defaults());
+  doc.stage.scenes.pop();
+  expect(() => restore(doc, 'main')).toThrow();
+  for (const scene of doc.stage.scenes) {
+    scene.layers[1].component = 'stage-style-v1';
+  }
+  expect(restore(doc, 'main')).toEqual(defaults());
+  doc.stage.scenes[0] = doc.stage.scenes[1];
   expect(() => restore(doc, 'main')).toThrow();
 });

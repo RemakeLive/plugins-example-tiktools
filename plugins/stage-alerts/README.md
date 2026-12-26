@@ -6,7 +6,7 @@ and optional sound. Save the document and keep the page open. The standalone
 WebView build also works on localhost for synthetic preview, with browser-local
 settings. It cannot contact a host from an arbitrary page.
 
-In Automations choose the gift, follow or chat template and enter the same
+In Automations choose the gift, follow, chat or ranking winner template and enter the same
 document ID. The action owns the message and duration for automations.
 The preview message and seconds are sample inputs. A test can be run with
 a synthetic LIVE event using the isolated host test below. The normal host
@@ -29,8 +29,13 @@ or saved settings as markup, component source or host commands.
 
 The shared package contains the manifest and typed display adapter. The
 demo consumes it without the guest. The renderer uses Stage Engine's validated
-scene, Director, layer clock and motion tracks. Only the reviewed text and
-badge layers are supported. The browser owns the optional short audio cue.
+scene, Director, layer clock and motion tracks. The reviewed layers support text, a badge and a local static PNG up to
+8 KiB and 256 × 256 pixels. Choose image size and placement per rule.
+The browser owns the optional short audio cue and its volume. Ranking alerts
+use the selected entry's ID and score from `competition.winner.selected`.
+The editor reads previous settings and saves version 2. Export JSON includes
+the artwork. Import it as a draft with the same document ID, then save to
+replace the active scene. Keep a backup before upgrading.
 
 ## Local checks and release assets
 
@@ -43,11 +48,11 @@ bun test plugins/stage-alerts/tests
 bunx tsc -p plugins/stage-alerts
 tiktools-plugin validate plugins/stage-alerts
 tiktools-plugin pack plugins/stage-alerts --out-dir dist/plugins
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.1.1.plugin
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.2.0.plugin
 # Linux with dbus-run-session, xvfb-run, xdotool and xclip
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.1.1.plugin --desktop /path/to/TikTools
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.2.0.plugin --desktop /path/to/TikTools
 # Linux with dbus-run-session, xvfb-run, xdotool, at-spi2-core, PyGObject and the Atspi 2.0 typelib
-/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.1.1.plugin --desktop /path/to/TikTools --inline
+/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.2.0.plugin --desktop /path/to/TikTools --inline
 bun plugins/stage-alerts/tests/recovery.ts /path/to/minimal-cloud /path/to/minimal-cloud-cli
 (cd plugins/stage-alerts && bun pm pack --destination ../../dist/plugins)
 ```
@@ -65,12 +70,15 @@ package and plugin are separate GitHub release assets.
 ## Owner recovery
 
 Pass JSON from `tiktools --json plugin settings get tiktools.stage-alerts` to
-`bun scripts/stage-document.ts export RECORD LOCAL_ID` after saving. Use its
+`bun scripts/stage-document.ts export RECORD LOCAL_ID [ASSET_DIR]` after saving. Use its
 document in the native minimal-cloud client's revision-checked put operation.
 For recovery, feed the selected get result to
-`bun scripts/stage-document.ts restore RECORD LOCAL_ID`. Review the returned
+`bun scripts/stage-document.ts restore RECORD LOCAL_ID [ASSET_DIR]`. Review the returned
 settings before replacing the scene value in plugin settings and reopening.
 The adapter never selects an account or changes a browser URL. It rejects
-mismatched identities, unsupported components and asset hashes. These two
-built-in components have no external assets. See the TikTools minimal-cloud
+mismatched identities, unsupported components and hash mismatches.
+For scenes with images, supply an existing private directory as ASSET_DIR in
+both commands. Export writes PNGs named by SHA-256 and never overwrites an
+existing file. Back up that directory separately. Only the hashes travel to
+the backend, so recovery requires the original bytes. See the TikTools minimal-cloud
 README for native backup, revision checks, confirmation and restore.

@@ -22,22 +22,38 @@
     <main>
       <header><h1>Stage Alerts</h1><p>Keep this page open to see alerts from your automations.</p></header>
       <section aria-label="Stage preview">
-        <article hidden role="status"><small></small><strong></strong></article>
+        <article hidden role="status">
+          <img hidden data-stage-art alt="" />
+          <div><small></small><strong></strong></div>
+        </article>
       </section>
       <fieldset disabled>
         <label>Target document<input id="document" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required /></label>
         <label>Preview event<select id="trigger"></select></label>
         <label class="full">Preview message<input id="message" maxlength="100" required />
-          <small>Use {name}, {gift} or {message}. Automation text and duration come from the action.</small>
+          <small id="tokens"></small> <small>Automation text and duration come from the action.</small>
         </label>
         <label>Accent<select id="accent"></select></label>
         <label>Motion<select id="motion"></select></label>
         <label>Seconds<select id="seconds"></select></label>
         <div><label><input type="checkbox" id="badge" /> Event label</label>
           <label><input type="checkbox" id="sound" /> Play sound</label></div>
+        <label>Sound level<select id="volume"></select></label>
+        <label>Image position<select id="position"></select></label>
+        <label>Image size<select id="image-size"></select></label>
+        <label>Image layer<input id="image" type="file" accept="image/png" />
+          <small>Static PNG · up to 256 × 256 and 8 KiB. Use artwork you can share.</small>
+        </label>
+        <button id="remove" type="button" disabled>Remove image</button>
         <button id="preview">Play preview</button><button id="save">Save document</button>
       </fieldset>
       <output aria-live="polite"></output>
+      <details>
+        <summary>Move this document</summary>
+        <p>Export includes your images. Opening a file replaces the draft for this document ID. Review it before saving.</p>
+        <button type="button" id="export" disabled>Export JSON</button>
+        <label>Open JSON<input type="file" id="import" accept="application/json,.json" disabled /></label>
+      </details>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>
