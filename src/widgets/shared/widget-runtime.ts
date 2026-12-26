@@ -2,6 +2,7 @@ import { localSource, subscribeLive, webViewSource, type ConnectionState } from 
 import { DEFAULT_TOPICS, LIVE_EVENT_TOPIC } from './config.ts';
 import { isDomainEventEnvelope, isRecord } from './event-parser.ts';
 import type { DomainEventEnvelope, EventGapData } from './event-types.ts';
+import { snapshotSource } from './snapshot-source.ts';
 import { createLogger } from './logger.ts';
 
 const log = createLogger('runtime');
@@ -28,12 +29,16 @@ export function createWidgetRuntime(options: WidgetRuntimeOptions): WidgetRuntim
     throw new Error('Unsupported overlay configuration');
   }
   const url = params.get('source');
+  const snapshot = params.get('snapshot');
   const live = topics.includes(LIVE_EVENT_TOPIC);
   if (url !== null && !live) throw new Error('Snapshots require a WebView source');
   const gap = (lost: number) => options.onGap?.({ lost, resync: true });
-  const source = url === null
-    ? webViewSource(options.target)
-    : localSource(url, options.onStatus, gap);
+  if (snapshot !== null && (url !== null || live || params.getAll('snapshot').length !== 1
+    || !topics.includes('ranking.updated'))) throw new Error('Invalid snapshot configuration');
+  const webView = url === null && snapshot === null;
+  const source = snapshot !== null
+    ? snapshotSource(params.get('doc') ?? '', snapshot, state => options.onStatus?.(state), () => gap(1))
+    : url === null ? webViewSource(options.target) : localSource(url, options.onStatus, gap);
   const deliver = (frame: DomainEventEnvelope) => {
     try {
       options.onEnvelope(frame);
@@ -45,19 +50,19 @@ export function createWidgetRuntime(options: WidgetRuntimeOptions): WidgetRuntim
   return {
     start() {
       if (unsubscribe) return;
-      // Snapshots come only from the embedding host, scoped to this behavior.
+      // Snapshot inputs are scoped by their host and the selected behavior.
       unsubscribe = live ? subscribeLive(source, deliver) : source.subscribe(frame => {
         if (!isDomainEventEnvelope(frame) || !topics.includes(frame.topic)) return;
         if (frame.topic !== 'event.gap') return deliver(frame);
         if (isRecord(frame.data) && typeof frame.data.lost === 'number') gap(frame.data.lost);
       });
-      if (url === null) options.onStatus?.('connected');
+      if (webView) options.onStatus?.('connected');
     },
     stop() {
       if (!unsubscribe) return;
       unsubscribe();
       unsubscribe = undefined;
-      if (url === null) options.onStatus?.('closed');
+      if (webView) options.onStatus?.('closed');
     },
   };
 }

@@ -32,6 +32,7 @@ export type StaticServerOptions = {
   rootIndex?: string;
   mount?: { prefix: string; root: string; fileName: RegExp };
   expectedHost?: string;
+  respond?: (request: Request) => Promise<Response | undefined>;
 };
 
 /** Serve an artifact tree on loopback with an optional flat directory of published files. */
@@ -52,6 +53,8 @@ export async function serveStaticFiles(options: StaticServerOptions) {
         return new Response('forbidden', { status: 403 });
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('method not allowed', { status: 405 });
+      const extra = await options.respond?.(request);
+      if (extra) return extra;
       const url = new URL(request.url);
       if (options.redirectRootToBase && url.pathname === '/' && base !== '/') {
         return Response.redirect(new URL(base, url), 302);

@@ -141,8 +141,8 @@ bun scripts/serve-widgets.ts --owner-dir "$owner" --port 18789
 
 In a second terminal, setup reuses an exact subject binding or creates one after
 confirmation. Copy the printed URL from stdout into a browser or WebView. Add
-`&demo=1` for fictional preview data. Live ranking and competition reveal
-require a trusted WebView host that supplies the matching snapshots.
+`&demo=1` for fictional preview data. Live ranking and competition reveal can receive scoped snapshots from a
+trusted WebView host or the opt-in native CLI stream below.
 
 ```bash
 bun scripts/widget-revisions.ts "$owner" setup 18789 ranking "$ranking_id" --confirm
@@ -175,6 +175,42 @@ API](https://github.com/RemakeLive/RemakeBackend/tree/a1f9daa8903e1c482399cb72e7
 currently stores preferences, plugin selections, variables, notes and tasks.
 A Cloud overlay document contract and native editor integration are tracked in
 [TikTools #541](https://github.com/RemakeLive/TikTools-app/issues/541).
+
+### Use native ranking and competition snapshots
+
+Create a ranking widget or a reveal bound to one specific competition. With
+the native TikTools desktop or IPC host running in the owner's profile, start
+the standalone server explicitly and pipe its native events:
+
+```bash
+tiktools api events --topics ranking.updated,competition.result |
+  bun scripts/serve-widgets.ts --owner-dir "$owner" --port 18789 --snapshot-doc "$document_id"
+```
+
+Open or copy the printed private URL. In an X11 session, append
+`| { IFS= read -r url && printf '%s' "$url" | xclip -selection clipboard; }`
+to copy it directly to the native clipboard. Paste the full private URL into
+the browser source. The renderer removes the capability from its visible
+address before loading the widget template. Reopen the configured full URL
+after navigation. Each server restart creates a new capability. The selected
+document ID and canonical URL path survive widget restoration.
+
+The server exposes one read-only loopback snapshot endpoint for the explicit
+document. Ranking payloads contain up to 100 display rows. Reveal payloads
+contain only the committed winner. A gap clears the last snapshot, and the
+capability stops serving snapshots when the input closes or the document
+binding changes. The renderer has no native IPC or mutation capability.
+Keep the private URL local to the owner. This standalone workflow does not
+use the desktop package broker. Optional native editor installation and
+packaging are tracked in [TikTools #541](https://github.com/RemakeLive/TikTools-app/issues/541).
+
+To reproduce native acceptance, build the app CLI at
+`2474311ed8faf4d07d1a9ca3d7204b8d47d8c5bd`, build the production widgets,
+and run `node src/widgets/tests/native-snapshots.mjs /absolute/path/to/tiktools`
+from this checkout. It starts a disposable IPC profile with no account and
+uses the native ranking and competition commands. Set `WIDGET_TEST_XCLIP`
+to an absolute `xclip` path within an isolated X11 session to verify native
+clipboard copy and open the copied URL in headed Chromium.
 
 ### Developing against a local TikTools checkout
 

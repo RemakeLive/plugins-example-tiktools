@@ -41,7 +41,7 @@ export function safeImageUrl(value: unknown): string | undefined {
 }
 
 /** Reject unsafe integer values rather than render rounded Rust u64 scores. */
-export function parseRankingSnapshot(envelope: unknown): RankingSnapshot | null {
+export function parseRankingSnapshot(envelope: unknown, allowKeyAsLabel = true): RankingSnapshot | null {
   if (!isRecord(envelope) || envelope['topic'] !== 'ranking.updated' || !isRecord(envelope['data'])) return null;
   const snapshot = envelope['data']['snapshot'];
   if (!isRecord(snapshot) || snapshot['schemaVersion'] !== 1 || typeof snapshot['rankingId'] !== 'string'
@@ -72,7 +72,7 @@ export function parseRankingSnapshot(envelope: unknown): RankingSnapshot | null 
     if (previous && previous.score < entry['score']) return null;
     keys.add(entry['key']);
     entries.push({ key: entry['key'], rank: entry['rank'], score: entry['score'],
-      label: displayText(entry['label']) ?? entry['key'], userId: displayText(entry['userId']),
+      label: displayText(entry['label']) ?? (allowKeyAsLabel ? entry['key'] : 'Rank ' + entry['rank']), userId: displayText(entry['userId']),
       uniqueId: displayText(entry['uniqueId']), nickname: displayText(entry['nickname']),
       avatarUrl: safeImageUrl(entry['avatarUrl']), giftId: displayText(entry['giftId']), iconUrl: safeImageUrl(entry['iconUrl']) });
   }
@@ -92,7 +92,11 @@ export class RankingController {
   constructor(private readonly rankingId: string, private readonly onSnapshot: (snapshot: RankingSnapshot | null) => void) {}
   handleEnvelope(value: unknown): boolean {
     const snapshot = parseRankingSnapshot(value);
-    if (!snapshot || snapshot.rankingId !== this.rankingId) return false;
+    return snapshot !== null && this.handleSnapshot(snapshot);
+  }
+
+  handleSnapshot(snapshot: RankingSnapshot): boolean {
+    if (snapshot.rankingId !== this.rankingId) return false;
     if (snapshot.instanceId && this.retired.has(snapshot.instanceId)) return false;
     if (this.current && snapshot.creatorId === this.current.creatorId && snapshot.roomId === this.current.roomId
       && snapshot.instanceId === this.current.instanceId && snapshot.revision <= this.current.revision) return false;
