@@ -184,6 +184,9 @@ test('a document renders global and addressed alerts as text until replaced or e
     gateway.sendEvent({ topic, data: { text, durationMs } });
   publish('overlay.alert', 'Everyone', 60000);
   await expect(alert).toHaveText('Everyone');
+  gateway.sendEvent(makeTestFollowEnvelope());
+  await expect(page.locator('.fixture-card')).toBeVisible();
+  await expect(alert).toHaveText('Everyone');
   publish('overlay.alert.fixture-follow', '<strong>Thanks</strong>', 1200);
   await expect(alert).toHaveText('<strong>Thanks</strong>');
   await expect(alert.locator('strong')).toHaveCount(0);

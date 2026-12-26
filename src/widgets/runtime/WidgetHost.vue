@@ -363,6 +363,7 @@ if (isWidgetTestHookEnabled()) {
     class="widget-host"
     :data-widget-doc="docId"
   >
+    <div v-if="overlayText" role="status" class="gateway-alert">{{ overlayText }}</div>
     <p v-if="status === 'document-changed'" role="alert">
       Widget changed. Refresh this browser source in OBS to load the updated document.
     </p>
@@ -372,7 +373,6 @@ if (isWidgetTestHookEnabled()) {
     >
       {{ loadError }}
     </p>
-    <div v-else-if="overlayText" role="status" class="gateway-alert">{{ overlayText }}</div>
     <!-- Single-alert behaviors (follow/share/subscribe queues, gift combos) -->
     <component
       :is="loadedComponent"
