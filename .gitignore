@@ -19,3 +19,4 @@ plugins/*/.prebind-project.lock
 providers/target/
 providers/dist/
 plugins/stage-alerts/dist/
+plugins/stage-alerts/lib/

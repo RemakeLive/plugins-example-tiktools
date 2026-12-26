@@ -106,19 +106,23 @@ try {
   await winner.getByText('Kai · 10', { exact: true }).waitFor();
   assert.equal(await art.getAttribute('width'), '64');
   assert.equal(await winner.getAttribute('data-position'), 'right');
-  await page.addInitScript(() => {
+  await page.addInitScript(scene => {
     window.displays = [];
-    window.tiktoolsWeb = {
-      apiVersion: 1,
-      preview: async value => { window.displays.push(value); },
-      exportDocument: async value => { window.exportedScene = value; },
+    const channel = new MessageChannel();
+    window.tiktoolsPort = channel.port1;
+    channel.port2.onmessage = ({ data }) => {
+      const { id, name, value } = data;
+      if (name === 'preview') window.displays.push(value);
+      if (name === 'exportDocument') window.exportedScene = value;
+      channel.port2.postMessage({ id, ok: true, value: name === 'load' ? scene : null });
     };
-  });
+  }, JSON.parse(exported.toString()));
   await page.reload();
   await page.selectOption('#trigger', 'winner');
   await page.uncheck('#enabled');
   assert.equal(await page.evaluate(() => window.displays.length), 0);
   await page.click('#preview');
+  await page.waitForFunction(() => window.displays.length === 1);
   const [display] = await page.evaluate(() => window.displays);
   assert.equal(display.text, 'Luna wins · 42');
   assert.equal(display.volume, 25);
@@ -126,10 +130,11 @@ try {
   assert.equal('image' in display, false);
   await page.click('#save');
   await page.locator('output', { hasText: 'Saved' }).waitFor();
-  assert.equal(await page.evaluate(() => window.displays.length), 2);
+  await page.waitForFunction(() => window.displays.length === 2);
   await page.click('summary');
   await page.click('#export');
-  assert.equal(await page.evaluate(() => JSON.parse(window.exportedScene).winner.enabled), false);
+  await page.waitForFunction(() => window.exportedScene);
+  assert.equal(await page.evaluate(() => window.exportedScene.winner.enabled), false);
   assert.deepEqual(errors, []);
   console.log('Stage editor, safe text, restore and broker routing passed');
 } finally {

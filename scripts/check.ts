@@ -53,9 +53,13 @@ for (const name of ['plugin-sdk', 'plugin-ui', 'plugin-ui-host']) {
 const prefix = 'https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/';
 for (const [name, version] of versions) {
   const ui = versions.get('plugin-ui');
-  const tag = name === 'plugin-ui-host' ? 'web-host-v' + ui : 'web-sdk-v' + versions.get('plugin-sdk') + '-ui-v' + ui;
+  // Legacy UI assets carry the original companion SDK version in the tag.
+  const pinned = rootPackage.devDependencies['@tiktools/' + name];
+  const paired = /\/web-sdk-v(\d+\.\d+\.\d+)-ui-v/.exec(pinned)?.[1];
+  const tag = name === 'plugin-sdk' ? 'plugin-sdk-v' + version
+    : name === 'plugin-ui-host' ? 'web-host-v' + ui : 'web-sdk-v' + paired + '-ui-v' + ui;
   const expected = prefix + tag + '/tiktools-' + name + '-' + version + '.tgz';
-  if (rootPackage.devDependencies['@tiktools/' + name] !== expected) problems.push('Expected ' + expected);
+  if ((name === 'plugin-ui' && !paired) || pinned !== expected) problems.push('Expected ' + expected);
 }
 if (versions.get('plugin-ui-host') !== versions.get('plugin-ui')) problems.push('Host and UI versions must match');
 

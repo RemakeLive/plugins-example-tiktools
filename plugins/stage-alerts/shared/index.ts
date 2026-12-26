@@ -1,9 +1,10 @@
 import { Director, createTracks, layerClock, sampleTracks, validateDocument, type Motion } from '@remakelive/stage-engine';
-import { parseAlert, toSignal, type OverlayAlert, type OverlaySignal } from '@tiktools/overlay-sdk';
-import { projectWinner } from './winner.ts';
-import { imageBytes } from './images.ts';
-export { winnerType, projectWinner } from './winner.ts';
-export { importImage } from './images.ts';
+import { command, definePluginApi } from '@tiktools/plugin-sdk/web';
+import { parseAlert, webAlert, toSignal, type OverlayAlert, type OverlaySignal } from '@tiktools/overlay-sdk';
+import { projectWinner } from './winner.js';
+import { imageBytes } from './images.js';
+export { winnerType, projectWinner } from './winner.js';
+export { importImage } from './images.js';
 import manifest from '../plugin.json';
 
 export const stageManifest = manifest;
@@ -190,3 +191,23 @@ export function playStage(node: HTMLElement, alert: StyledAlert, still = false) 
     node.style.removeProperty('transform');
   };
 }
+
+// Shared between the editor and its host. Decoders select all wire fields.
+const empty = (value: unknown) => value === null ? null : undefined;
+function readEvent(value: unknown) {
+  const alert = parseAlert(value);
+  if (!alert || !value || typeof value !== 'object' || !('kind' in value)) return;
+  const kind = kinds.find(key => key === value.kind);
+  if (kind) return { ...alert, kind };
+}
+export const stageApi = definePluginApi({
+  commands: {
+    load: command(empty, parseSettings),
+    ready: command(empty, empty),
+    save: command(parseSettings, empty),
+    preview: command(webAlert, empty),
+    exportDocument: command(parseSettings, empty),
+    close: command(empty, empty),
+  },
+  events: { alert: readEvent },
+});
