@@ -32,16 +32,61 @@ try {
   assert.equal(await page.inputValue('#motion'), 'fade');
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
-  await page.addInitScript(() => {
+  await page.selectOption('#trigger', 'winner');
+  const winner = page.locator('article[data-stage="winner"]');
+  await winner.getByText('Luna · 42', { exact: true }).waitFor();
+  const bytes = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 24;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ff7897';
+    context.fillRect(0, 0, 24, 24);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await page.setInputFiles('#image', { name: 'badge.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') });
+  const art = winner.locator('img');
+  await art.waitFor();
+  await page.selectOption('#position', 'right');
+  await page.selectOption('#image-size', '64');
+  await page.check('#sound');
+  await page.selectOption('#volume', '25');
+  await page.fill('#message', '{name} wins · {score}');
+  await page.click('#save');
+  await page.locator('output', { hasText: 'Saved' }).waitFor();
+  const downloading = page.waitForEvent('download');
+  await page.click('summary');
+  await page.click('#export');
+  const download = await downloading;
+  const exported = await readFile(await download.path());
+  assert.equal(JSON.parse(exported).winner.volume, 25);
+  await page.click('#remove');
+  await art.waitFor({ state: 'hidden' });
+  const file = { name: 'main.json', mimeType: 'application/json', buffer: exported };
+  await page.setInputFiles('#import', { ...file, buffer: Buffer.from(JSON.stringify({
+    ...JSON.parse(exported), document: 'wrong',
+  })) });
+  await page.locator('output', { hasText: 'Cannot open' }).waitFor();
+  assert.equal(await art.isVisible(), false);
+  await page.setInputFiles('#import', file);
+  await page.locator('output', { hasText: 'Draft opened' }).waitFor();
+  await art.waitFor();
+  assert.equal(await art.getAttribute('width'), '64');
+  assert.equal(await winner.getAttribute('data-position'), 'right');
+  assert.equal(await art.evaluate(node => node.naturalWidth), 24);
+  await page.click('#preview');
+  await winner.getByText('Luna wins · 42', { exact: true }).waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+  await page.addInitScript(scene => {
     window.tiktools = {
       host: {}, actions: {}, options: {},
-      settings: { get: async () => ({}) },
+      settings: { get: async () => ({ scene }) },
       events: { subscribe: ([topic], callback) => {
         if (topic === 'plugin.event') window.publish = data => callback(topic, data);
         return () => {};
       } },
     };
-  });
+  }, exported.toString());
   await page.reload();
   await card.waitFor();
   await page.evaluate(() => {
@@ -54,6 +99,13 @@ try {
     emit('main');
   });
   await page.locator('article[data-stage="follow"]', { hasText: 'main' }).waitFor();
+  await page.evaluate(() => window.publish({
+    pluginId: 'tiktools.stage-alerts', eventType: 'overlay.alert',
+    event: { kind: 'winner', text: 'Kai · 10', document: 'main', durationMs: 2000, eventId: 'final' },
+  }));
+  await winner.getByText('Kai · 10', { exact: true }).waitFor();
+  assert.equal(await art.getAttribute('width'), '64');
+  assert.equal(await winner.getAttribute('data-position'), 'right');
   assert.deepEqual(errors, []);
   console.log('Stage editor, safe text, restore and broker routing passed');
 } finally {

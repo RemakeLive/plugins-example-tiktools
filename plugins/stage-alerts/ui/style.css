@@ -15,3 +15,15 @@ input:not([type=checkbox]), select, button { box-sizing: border-box; width: 100%
 button { cursor: pointer; font-weight: 600; }
 #save { background: #59e1d0; color: #081b20; border-color: transparent; }
 @media (max-width: 360px) { fieldset { grid-template-columns: minmax(0,1fr); } }
+
+article:not([hidden]) { display: flex; gap: .75rem; align-items: center; max-width: 100%; min-width: 0; box-sizing: border-box; }
+article[data-position=right] { flex-direction: row-reverse; }
+article[data-position=top] { flex-direction: column; text-align: center; }
+article > div, label, section, input { min-width: 0; }
+article img { flex: none; object-fit: contain; }
+input[type=file] { font-size: .875rem; }
+button:disabled { cursor: default; opacity: .55; }
+output { display: block; min-height: 1.5em; }
+details { border-top: 1px solid #858797; margin-top: .5rem; padding: .75rem 0; }
+details button { margin: .5rem 0; }
+summary { cursor: pointer; font-weight: 600; }

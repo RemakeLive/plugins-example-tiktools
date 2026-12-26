@@ -1,3 +1,4 @@
+import { projectWinner, winnerType } from '../shared/winner.ts';
 import { projectLive } from '@tiktools/overlay-sdk';
 
 // A display-only action. Never forward host metadata or an unprojected event.
@@ -17,12 +18,16 @@ export default {
     if (typeof document !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(document)) {
       throw new Error('Select a Stage document (1–64 letters, digits, _ or -)');
     }
+    const winner = projectWinner(event);
+    if (event?.type === winnerType && !winner) throw new Error('Invalid ranking winner');
     const live = projectLive({ topic: 'live.event', data: { event } })?.data.event;
     if (event?.type?.startsWith('live.') && !live) throw new Error('Expected a current LIVE event');
     if (typeof template !== 'string' || template.length > 512) throw new Error('Invalid alert template');
     // Resolve only the declared display paths, in a single pass. Never
     // expand tokens in a viewer's message or read globals, secrets or raw data.
     const text = template.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, path: string) => {
+      if (winner && path === 'event.data.winnerId') return winner.name;
+      if (winner && path === 'event.data.winnerScore') return winner.score;
       if (live) {
         if (path === 'event.user.nickname') return live.user.nickname.trim() || live.user.uniqueId;
         if (path === 'event.user.uniqueId') return live.user.uniqueId || live.user.nickname;
@@ -39,7 +44,7 @@ export default {
     }
     const eventId = event?.id;
     if (typeof eventId !== 'string' || !eventId.trim() || eventId.length > 256) throw new Error('Missing event identity');
-    const kind = event?.type === 'live.gift' ? 'gift' : event?.type === 'live.follow' ? 'follow' : 'chat';
+    const kind = winner ? 'winner' : event?.type === 'live.gift' ? 'gift' : event?.type === 'live.follow' ? 'follow' : 'chat';
     return {
       ...empty,
       summary: 'Sent to Stage document ' + document + ' (open it to view alerts)',

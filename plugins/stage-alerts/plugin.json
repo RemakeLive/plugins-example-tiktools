@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "id": "tiktools.stage-alerts",
   "name": "Stage Alerts",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "tiktools",
   "license": "MIT",
   "engines": {
@@ -244,6 +244,48 @@
         "trigger": "live.chat",
         "filters": []
       }
+    },
+    {
+      "templateVersion": 1,
+      "id": "winner-alert",
+      "title": {
+        "default": "Ranking winner on overlays",
+        "i18key": "tiktools.stage-alerts.templates.winner-alert.title"
+      },
+      "description": {
+        "default": "Send a message to an open Stage document.",
+        "i18key": "tiktools.stage-alerts.show-alert.description"
+      },
+      "icon": "network",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": {
+              "default": "Target document",
+              "i18key": "tiktools.stage-alerts.show-alert.document.label"
+            },
+            "default": "main"
+          }
+        }
+      },
+      "actions": [
+        {
+          "name": "Show alert",
+          "typeId": "overlay.show-alert",
+          "config": {
+            "text": "{{ event.data.winnerId }} · {{ event.data.winnerScore }}",
+            "document": "{{ params.document }}",
+            "durationMs": "5000"
+          }
+        }
+      ],
+      "event": {
+        "name": "Ranking winner on overlays",
+        "trigger": "competition.winner.selected",
+        "filters": []
+      }
     }
   ],
   "translations": {
@@ -256,7 +298,8 @@
       "tiktools.stage-alerts.alert.title": "Stage alert sent",
       "tiktools.stage-alerts.templates.gift-alert.title": "Gift alert on overlays",
       "tiktools.stage-alerts.templates.follow-alert.title": "Follow alert on overlays",
-      "tiktools.stage-alerts.templates.chat-alert.title": "Chat alert on overlays"
+      "tiktools.stage-alerts.templates.chat-alert.title": "Chat alert on overlays",
+      "tiktools.stage-alerts.templates.winner-alert.title": "Ranking winner on overlays"
     },
     "es": {
       "tiktools.stage-alerts.show-alert.title": "Overlays: Mostrar alerta",
@@ -267,7 +310,8 @@
       "tiktools.stage-alerts.alert.title": "Alerta de Stage enviada",
       "tiktools.stage-alerts.templates.gift-alert.title": "Alerta de regalo",
       "tiktools.stage-alerts.templates.follow-alert.title": "Alerta de seguidor",
-      "tiktools.stage-alerts.templates.chat-alert.title": "Alerta de chat"
+      "tiktools.stage-alerts.templates.chat-alert.title": "Alerta de chat",
+      "tiktools.stage-alerts.templates.winner-alert.title": "Ganador de la clasificación"
     },
     "pt": {
       "tiktools.stage-alerts.show-alert.title": "Overlays: Mostrar alerta",
@@ -278,7 +322,8 @@
       "tiktools.stage-alerts.alert.title": "Alerta do Stage enviada",
       "tiktools.stage-alerts.templates.gift-alert.title": "Alerta de presente",
       "tiktools.stage-alerts.templates.follow-alert.title": "Alerta de seguidor",
-      "tiktools.stage-alerts.templates.chat-alert.title": "Alerta de chat"
+      "tiktools.stage-alerts.templates.chat-alert.title": "Alerta de chat",
+      "tiktools.stage-alerts.templates.winner-alert.title": "Vencedor do ranking"
     },
     "fr": {
       "tiktools.stage-alerts.show-alert.title": "Overlays : Afficher une alerte",
@@ -289,7 +334,8 @@
       "tiktools.stage-alerts.alert.title": "Alerte Stage envoyée",
       "tiktools.stage-alerts.templates.gift-alert.title": "Alerte cadeau",
       "tiktools.stage-alerts.templates.follow-alert.title": "Alerte de suivi",
-      "tiktools.stage-alerts.templates.chat-alert.title": "Alerte de discussion"
+      "tiktools.stage-alerts.templates.chat-alert.title": "Alerte de discussion",
+      "tiktools.stage-alerts.templates.winner-alert.title": "Gagnant du classement"
     }
   },
   "settings": {

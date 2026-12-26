@@ -122,18 +122,28 @@ def exercise(host, env, call):
         if args.desktop and not args.inline:
             expect_visible(env, "Luna sent Rose", 20)
         action = result["imported"][0]["actions"][0]["id"]
-        with subprocess.Popen([*cli, "api", "events", "--topics", "plugin.event", "--max-events", "1",
-                               "--timeout", "10"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as watch:
-            time.sleep(0.5)
-            event = dict(type="live.gift", id="sample", user=dict(uniqueId="Milo"), data=dict(giftName="Sun"))
-            assert call("automation", "fire", "--trigger", "live.gift", "--event", json.dumps(event))["matched"] == 1
-            data = json.loads(watch.communicate(timeout=15)[0])["data"]
-            assert data["pluginId"] == plugin and data["eventType"] == "overlay.alert"
-            assert data["event"]["text"] == "Milo sent Sun" and data["event"]["document"] == target
-            if args.inline:
-                expect_text(preview, "Milo sent Sun")
-            elif args.desktop:
-                expect_visible(env, "Milo sent Sun", 4)
+        call("template", "import", "--from-catalog", plugin + "/winner-alert", "--param", "document=" + target)
+        cases = [
+            (dict(type="live.gift", id="sample", user=dict(uniqueId="Milo"), data=dict(giftName="Sun")),
+             "gift", "Milo sent Sun"),
+            (dict(type="competition.winner.selected", id="final", data=dict(winnerId="Luna", winnerScore=42,
+                   competitionId="demo", rankingId="top", creatorId="host", roomId="42", generation=1)),
+             "winner", "Luna · 42"),
+        ]
+        for event, kind, text in cases:
+            with subprocess.Popen([*cli, "api", "events", "--topics", "plugin.event", "--max-events", "1",
+                                   "--timeout", "10"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as watch:
+                time.sleep(0.5)
+                result = call("automation", "fire", "--trigger", event["type"], "--event", json.dumps(event))
+                assert result["matched"] == 1
+                data = json.loads(watch.communicate(timeout=15)[0])["data"]
+                assert data["pluginId"] == plugin and data["eventType"] == "overlay.alert"
+                assert data["event"]["kind"] == kind
+                assert data["event"]["text"] == text and data["event"]["document"] == target
+                if args.inline:
+                    expect_text(preview, text)
+                elif args.desktop:
+                    expect_visible(env, text, 4)
         call("plugin", "disable", plugin)
         assert action in json.dumps(call("automation", "list"))
         call("plugin", "uninstall", plugin)

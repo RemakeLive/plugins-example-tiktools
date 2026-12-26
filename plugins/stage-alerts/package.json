@@ -1,10 +1,15 @@
 {
   "name": "@tiktools/stage-alerts",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "private": true,
-  "files": ["shared/index.ts", "plugin.json"],
+  "files": [
+    "shared/index.ts",
+    "shared/winner.ts",
+    "shared/images.ts",
+    "plugin.json"
+  ],
   "exports": "./shared/index.ts",
   "dependencies": {
     "@remakelive/stage-engine": "https://github.com/RemakeLive/stage-engine/releases/download/stage-engine-v0.1.0/remakelive-stage-engine-0.1.0.tgz",

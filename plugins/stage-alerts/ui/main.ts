@@ -3,7 +3,7 @@ import './style.css';
 import { PluginBroker } from '@tiktools/plugin-ui';
 import { overlayAction } from '@tiktools/overlay-sdk';
 import { accents, defaults, durations, effects, fromAction, kinds, parseSettings, playStage,
-  pluginId, styledAlert, type AlertKind, type StyledAlert } from '../shared/index.ts';
+  pluginId, styledAlert, importImage, positions, sizes, volumes, winnerType, type AlertKind, type StyledAlert } from '../shared/index.ts';
 
 const broker = new PluginBroker();
 const standalone = broker.transport() === 'unavailable';
@@ -20,6 +20,11 @@ function field(id: string) {
   return node;
 }
 
+const artwork = document.querySelector<HTMLImageElement>('[data-stage-art]')!;
+const removeImage = document.querySelector<HTMLButtonElement>('#remove')!;
+const exportButton = document.querySelector<HTMLButtonElement>('#export')!;
+const importFile = field('import');
+const imageFile = field('image');
 const form = document.querySelector('fieldset')!;
 const card = document.querySelector('article')!;
 const status = document.querySelector('output')!;
@@ -40,12 +45,22 @@ const accent = options('accent', accents, value => { draft[kind].accent = value;
 const seconds = options('seconds', durations, value => { draft[kind].seconds = value; });
 const motion = options('motion', effects, value => { draft[kind].effect = value; });
 
+const position = options('position', positions, value => { draft[kind].position = value; });
+const size = options('image-size', sizes, value => { draft[kind].imageSize = value; });
+const volume = options('volume', volumes, value => { draft[kind].volume = value; });
+for (const option of volume.options) option.text += '%';
+for (const option of size.options) option.text += ' px';
+
 function render(alert: StyledAlert, still = false) {
   stop();
   clearTimeout(timer);
   card.hidden = false;
   card.dataset.accent = alert.accent;
   const label = card.querySelector('small')!;
+  artwork.hidden = !alert.image;
+  if (alert.image) artwork.src = alert.image;
+  else artwork.removeAttribute('src');
+  artwork.width = artwork.height = alert.imageSize;
   label.hidden = !alert.badge;
   label.textContent = alert.kind;
   card.querySelector('strong')!.textContent = alert.text;
@@ -54,6 +69,9 @@ function render(alert: StyledAlert, still = false) {
 }
 
 function sample() {
+  if (kind === 'winner') return styledAlert(draft, {
+    id: 'sample-winner', type: winnerType, data: { winnerId: 'Luna', winnerScore: 42 },
+  }, true);
   return styledAlert(draft, { id: 'sample-' + kind, type: 'live.' + kind,
     user: { nickname: 'Luna' }, data: { giftName: 'Rose', comment: 'Hello!' } }, true);
 }
@@ -80,14 +98,67 @@ function refresh() {
   accent.value = rule.accent;
   seconds.value = String(rule.seconds);
   motion.value = rule.effect;
+  position.value = rule.position;
+  size.value = String(rule.imageSize);
+  volume.value = String(rule.volume);
+  volume.disabled = !rule.sound;
+  size.disabled = position.disabled = removeImage.disabled = !rule.image;
+  imageFile.value = '';
+  document.getElementById('tokens')!.textContent = {
+    gift: '{name} · {gift}', follow: '{name}', chat: '{name} · {message}', winner: '{name} · {score}',
+  }[kind];
   preview(true);
 }
 
 function edit() {
+  volume.disabled = !sound.checked;
   draft.document = target.value;
   Object.assign(draft[kind], { message: message.value, badge: badge.checked, sound: sound.checked });
   preview(true);
 }
+
+function busy(value: boolean) {
+  form.disabled = exportButton.disabled = importFile.disabled = value;
+}
+
+removeImage.onclick = () => { draft[kind].image = ''; refresh(); };
+imageFile.onchange = async event => {
+  event.stopPropagation();
+  const file = imageFile.files?.[0];
+  if (!file) return;
+  busy(true);
+  try {
+    draft[kind].image = await importImage(file);
+    refresh();
+  } catch {
+    imageFile.value = '';
+    status.textContent = 'Select a static PNG up to 256 × 256 and 8 KiB.';
+  } finally { busy(false); }
+};
+exportButton.onclick = () => {
+  const scene = parseSettings(draft);
+  if (!scene) return preview(true);
+  const anchor = document.createElement('a');
+  const url = URL.createObjectURL(new Blob([JSON.stringify(scene)], { type: 'application/json' }));
+  anchor.href = url;
+  anchor.download = scene.document + '.json';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+importFile.onchange = async () => {
+  const file = importFile.files?.[0];
+  if (!file) return;
+  busy(true);
+  try {
+    if (file.size > 65536) throw Error();
+    const scene = parseSettings(JSON.parse(await file.text()));
+    if (!scene || scene.document !== draft.document) throw Error();
+    draft = scene;
+    refresh();
+    status.textContent = 'Draft opened · review and save to apply.';
+  } catch { status.textContent = 'Cannot open file. Check the version, document ID and images.'; }
+  finally { importFile.value = ''; busy(false); }
+};
 
 form.onchange = edit;
 message.oninput = edit;
@@ -96,7 +167,7 @@ document.getElementById('preview')!.onclick = () => preview(false);
 document.getElementById('save')!.onclick = async () => {
   const scene = parseSettings(draft);
   if (!scene || !sample()) return preview(true);
-  form.disabled = true;
+  busy(true);
   try {
     const json = JSON.stringify(scene);
     if (standalone) localStorage.setItem(storageKey, json);
@@ -106,7 +177,7 @@ document.getElementById('save')!.onclick = async () => {
   } catch {
     status.textContent = 'Save failed. Your draft is still open.';
   } finally {
-    form.disabled = false;
+    busy(false);
   }
 };
 
@@ -118,7 +189,7 @@ async function start() {
     saved = scene;
     draft = structuredClone(scene);
     refresh();
-    form.disabled = false;
+    busy(false);
   } catch {
     status.textContent = 'Cannot open this document. Check Stage settings before reopening.';
   }
