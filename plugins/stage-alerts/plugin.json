@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "id": "tiktools.stage-alerts",
   "name": "Stage Alerts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "tiktools",
   "license": "MIT",
   "engines": {
@@ -149,7 +149,7 @@
           "name": "Show alert",
           "typeId": "overlay.show-alert",
           "config": {
-            "text": "{{ event.user.uniqueId }} sent {{ event.data.giftName }}",
+            "text": "{{ event.user.nickname }} sent {{ event.data.giftName }}",
             "document": "{{ params.document }}",
             "durationMs": "5000"
           }
@@ -191,7 +191,7 @@
           "name": "Show alert",
           "typeId": "overlay.show-alert",
           "config": {
-            "text": "{{ event.user.uniqueId }} followed!",
+            "text": "{{ event.user.nickname }} followed!",
             "document": "{{ params.document }}",
             "durationMs": "5000"
           }
@@ -233,7 +233,7 @@
           "name": "Show alert",
           "typeId": "overlay.show-alert",
           "config": {
-            "text": "{{ event.user.uniqueId }}: {{ event.data.comment }}",
+            "text": "{{ event.user.nickname }}: {{ event.data.comment }}",
             "document": "{{ params.document }}",
             "durationMs": "5000"
           }
