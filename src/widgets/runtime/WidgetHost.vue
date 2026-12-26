@@ -127,7 +127,11 @@ function installBridge(): void {
 
 function stripFragment(): void {
   if (typeof window === 'undefined') return;
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  const url = new URL(window.location.href);
+  const fragment = new URLSearchParams({ doc: props.docId });
+  if (props.mode === 'preview') fragment.set('demo', '1');
+  url.hash = fragment.toString();
+  window.history.replaceState(null, '', url);
 }
 
 async function loadComponent(): Promise<void> {
@@ -147,7 +151,7 @@ async function loadComponent(): Promise<void> {
     else loadError.value = 'compiled template did not export a component';
   } catch (failure) {
     log.warn('template unavailable', failure);
-    loadError.value = 'Widget template unavailable. Refresh this browser source in OBS using its original URL.';
+    loadError.value = 'Widget template unavailable. Restore the document assets, then refresh this browser source.';
   }
 }
 

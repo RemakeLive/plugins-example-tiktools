@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { revisions, sources, setupSource } from '../../../scripts/widget-revisions.ts';
@@ -51,9 +51,13 @@ test('restores the original ID after restaging without replacing shared files', 
     expect(await readFile(join(docs, saved.js), 'utf8')).toBe('export default {}');
     expect(await readFile(join(docs, saved.css), 'utf8')).toBe('.test {}');
     expect(await readFile(join(docs, manifest.js), 'utf8')).toBe('newer widget');
+    await rename(docs, join(plugin, 'restaged-documents'));
+    await revisions(root, 'restore', 'scores', key, '--confirm');
+    expect(await revisions(root, 'check', 'scores', key)).toBe('scores');
+    const restored = JSON.parse(await readFile(path, 'utf8'));
     await writeFile(join(plugin, 'private-widget-revisions', 'scores', key), 'damaged');
     await expect(revisions(root, 'restore', 'scores', key, '--confirm')).rejects.toThrow('Damaged');
-    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual(saved);
+    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual(restored);
     await expect(revisions(root, 'delete', 'scores', key)).rejects.toThrow('confirm');
     await revisions(root, 'delete', 'scores', key, '--confirm');
     expect(await revisions(root, 'list', 'scores')).toEqual([]);

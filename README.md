@@ -122,9 +122,59 @@ and open the private URL on the same machine. Never share it.
 `bun run widgets` builds standalone renderers in `dist/widgets`. In a trusted WebView,
 dispatch canonical events as `tiktools:overlay`. For a separate loopback renderer,
 allow its exact origin as the final proxy argument, then supply the encoded private
-URL in the renderer fragment as `#doc=ID&source=ENCODED_URL`. Keep private files
-outside the web root. Ranking and competition snapshots require a WebView host. The offline source and revision tools take the document
-owner directory directly. Existing directories can be selected in place.
+URL in the renderer fragment as `#doc=ID&source=ENCODED_URL`. The proxy capability
+rotates on restart. The renderer removes the capability from the address bar.
+Reopen the original full private URL when reconnecting a renderer.
+
+### Recover a standalone widget
+
+Select the existing owner directory, with its `documents/` subdirectory, or
+create both directories for new widgets. Keep this directory outside
+`dist/widgets` so a rebuild preserves its contents. The optional loopback server
+mounts the published documents and keeps the revision and source directories
+private. Only mount widget code you trust. Keep the same port when restarting.
+
+```bash
+bun run widgets
+bun scripts/serve-widgets.ts --owner-dir "$owner" --port 18789
+```
+
+In a second terminal, setup reuses an exact subject binding or creates one after
+confirmation. Copy the printed URL from stdout into a browser or WebView. Add
+`&demo=1` for fictional preview data. Live ranking and competition reveal
+require a trusted WebView host that supplies the matching snapshots.
+
+```bash
+bun scripts/widget-revisions.ts "$owner" setup 18789 ranking "$ranking_id" --confirm
+bun scripts/widget-revisions.ts "$owner" setup 18789 reveal "$ranking_id" "$competition_id" --confirm
+```
+
+Use the ID after `#doc=` as `$document_id` below. Back up a complete publication
+while it is healthy and save the printed revision ID. Use `check` with that
+revision to diagnose missing or changed output. `read` exports a private copy
+of the archived manifest and assets to a new file in the owner directory. `restore` publishes the
+selected revision under the same document ID. Refresh the original browser
+URL after restore. Delete a selected revision only after checking that it is
+no longer needed.
+
+```bash
+bun scripts/widget-revisions.ts "$owner" backup "$document_id"
+bun scripts/widget-revisions.ts "$owner" list "$document_id"
+bun scripts/widget-revisions.ts "$owner" read "$document_id" "$revision" "$owner/review.json"
+bun scripts/widget-revisions.ts "$owner" check "$document_id" "$revision"
+bun scripts/widget-revisions.ts "$owner" restore "$document_id" "$revision" --confirm
+bun scripts/widget-revisions.ts "$owner" delete "$document_id" "$revision" --confirm
+```
+
+If the generated snapshot is unavailable and a private source revision exists,
+use `widget-source.ts "$owner" repair "$document_id" "$source_revision" --confirm`
+with the trusted compiler selected via `TIKTOOLS_TOOLCHAIN_BIN`.
+
+These revisions are local to the selected owner directory. The [minimal Cloud
+API](https://github.com/RemakeLive/RemakeBackend/tree/a1f9daa8903e1c482399cb72e758e5cb8731ce63/minimal)
+currently stores preferences, plugin selections, variables, notes and tasks.
+A Cloud overlay document contract and native editor integration are tracked in
+[TikTools #541](https://github.com/RemakeLive/TikTools-app/issues/541).
 
 ### Developing against a local TikTools checkout
 
