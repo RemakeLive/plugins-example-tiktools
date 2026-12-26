@@ -40,10 +40,13 @@ bunx tsc -p plugins/stage-alerts
 tiktools-plugin validate plugins/stage-alerts
 tiktools-plugin pack plugins/stage-alerts --out-dir dist/plugins
 python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.1.0.plugin
+# Linux with dbus-run-session, xvfb-run, xdotool and xclip
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.1.0.plugin --desktop /path/to/TikTools
 bun plugins/stage-alerts/tests/recovery.ts /path/to/minimal-cloud /path/to/minimal-cloud-cli
 (cd plugins/stage-alerts && bun pm pack --destination ../../dist/plugins)
 ```
 
+The optional desktop test launches a disposable copy of the Linux portable executable with a small main-window test page and the packaged plugin WebView. It compares the visible text in a private Xvfb clipboard before and after a synthetic gift.
 The IPC smoke test accepts an unsigned fixture only in its disposable home.
 The recovery test uses a disposable SQLite store on loopback. The browser
 package and plugin are separate GitHub release assets.

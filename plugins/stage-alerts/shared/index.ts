@@ -111,7 +111,8 @@ export function playStage(node: HTMLElement, alert: StyledAlert, still = false) 
   const director = new Director(sceneFor(alert));
   director.signal(alert.kind, { text: alert.text, kind: alert.kind }, alert.eventId);
   const run = director.runs[0];
-  const layer = run.scene.layers[0];
+  const layer = run?.scene.layers[0];
+  if (!run || !layer) throw Error('Stage did not start the selected alert layer');
   const tracks = createTracks(layer.motions ?? []).get('root');
   node.dataset.stage = run.scene.id;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -130,7 +131,7 @@ export function playStage(node: HTMLElement, alert: StyledAlert, still = false) 
     } catch { /* A blocked audio device must not prevent visual playback. */ }
   }
   const start = performance.now();
-  function draw(now: number) {
+  const draw = (now: number) => {
     director.advance(Math.max(0, now - start - run.time));
     const clock = layerClock(run, layer);
     if (!clock || !director.runs.length) {
@@ -142,8 +143,8 @@ export function playStage(node: HTMLElement, alert: StyledAlert, still = false) 
       node.style.transform = 'translateY(' + (sampleTracks(tracks.get('y') ?? [], clock) ?? 0) + 'px)';
     }
     frame = requestAnimationFrame(draw);
-  }
-  if (!still) draw(start);
+  };
+  if (!still && !reduced && tracks) draw(start);
   return () => {
     cancelAnimationFrame(frame);
     void audio?.close();

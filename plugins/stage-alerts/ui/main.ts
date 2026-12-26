@@ -8,7 +8,7 @@ import { accents, defaults, durations, effects, fromAction, kinds, parseSettings
 const broker = new PluginBroker();
 const standalone = broker.transport() === 'unavailable';
 const storageKey = pluginId + '.scene.1';
-let saved = defaults();
+let saved: ReturnType<typeof defaults> | undefined;
 let draft = defaults();
 let kind: AlertKind = 'gift';
 let stop = () => {};
@@ -128,6 +128,7 @@ if (!standalone) {
   broker.subscribe('plugin.event', data => {
     if (!data || typeof data !== 'object' || !('pluginId' in data) || data.pluginId !== pluginId
       || !('eventType' in data) || data.eventType !== 'overlay.alert' || !('event' in data)) return;
+    if (!saved) return;
     const alert = fromAction(saved, data.event);
     if (alert) render(alert);
     else status.textContent = 'Alert skipped. Check the target document in ' + overlayAction + '.';
