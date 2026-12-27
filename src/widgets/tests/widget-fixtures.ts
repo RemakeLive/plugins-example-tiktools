@@ -95,7 +95,8 @@ export default {
     const bonus = ref(2);
     animate({ v: 0 }, { v: 1, duration: 1 });
     if (window.__tiktools) {
-      window.__tiktools.on("tiktok.gift", () => { bonus.value += 1; });
+      window.__tiktools.on("live.follow", () => { bonus.value += 1; });
+      window.__tiktools.on("live.gift", () => { bonus.value += 1; });
     }
     return () => h("div", { class: "fixture-card" }, [
       h("p", props.name),

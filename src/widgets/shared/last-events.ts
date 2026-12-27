@@ -9,15 +9,14 @@
  * `replay`.
  */
 
-import { parseLiveEvent } from './event-parser.ts';
-import type { AutomationEventLike, DomainEventEnvelope } from './event-types.ts';
-
-function cloneEnvelope(envelope: DomainEventEnvelope): DomainEventEnvelope {
-  return structuredClone(envelope) as DomainEventEnvelope;
-}
+import { LIVE_EVENT_TOPIC } from './config.ts';
+import { isDomainEventEnvelope, isRecord, parseLiveEvent } from './event-parser.ts';
+import type { DomainEventEnvelope, LiveEventPayload } from './event-types.ts';
+import { NATIVE_PROVIDER, widgetTopic } from './widget-topic.ts';
 
 export class LastEventCache {
-  private readonly envelopes = new Map<string, DomainEventEnvelope>();
+  private readonly envelopes = new Map<string, LiveEventPayload>();
+  private sequence = 0;
 
   /** Event types with a recorded envelope, in first-seen order. */
   get types(): string[] {
@@ -33,15 +32,22 @@ export class LastEventCache {
    * and malformed frames are ignored (never throw).
    */
   record(value: unknown): void {
-    if (!isEnvelopeLike(value)) return;
+    if (!isDomainEventEnvelope(value)) return;
     const payload = parseLiveEvent(value);
     if (!payload) return;
-    this.envelopes.set(payload.eventType, cloneEnvelope(value));
+    this.envelopes.set(payload.eventType, structuredClone(payload));
   }
 
   /** True when a live envelope of this type was recorded. */
   has(eventType: string): boolean {
-    return this.envelopes.has(eventType);
+    return this.lookup(eventType) !== undefined;
+  }
+
+  private lookup(type: string): LiveEventPayload | undefined {
+    const key = widgetTopic(type);
+    const payload = this.envelopes.get(key);
+    if (key !== type && payload?.event.platform !== NATIVE_PROVIDER) return undefined;
+    return payload;
   }
 
   /**
@@ -50,26 +56,18 @@ export class LastEventCache {
    * protection. Returns null when nothing was recorded.
    */
   replay(eventType: string): DomainEventEnvelope | null {
-    const stored = this.envelopes.get(eventType);
+    const stored = this.lookup(eventType);
     if (!stored) return null;
-    const envelope = cloneEnvelope(stored);
-    const event = (envelope.data as { event: AutomationEventLike }).event;
-    event.id = `${event.id}-replay-${Date.now()}`;
+    const payload = structuredClone(stored);
+    const { event } = payload;
     event.timestamp = Date.now();
-    return envelope;
+    event.id = `${event.id}-replay-${event.timestamp}-${++this.sequence}`;
+    // Explicit playback needs a fresh identity even for upstream messages.
+    if (isRecord(event.data) && 'msgId' in event.data) event.data.msgId = '0';
+    return { topic: LIVE_EVENT_TOPIC, data: payload };
   }
 
   clear(): void {
     this.envelopes.clear();
   }
-}
-
-function isEnvelopeLike(value: unknown): value is DomainEventEnvelope {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    typeof (value as Record<string, unknown>)['topic'] === 'string' &&
-    'data' in value
-  );
 }

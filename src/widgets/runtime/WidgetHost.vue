@@ -9,7 +9,9 @@
  * CustomEvent and to `window.__tiktools.on(filter, handler)` listeners,
  * so future scripted templates can react without any network access.
  */
-import { computed, onBeforeUnmount, shallowRef, watch, type Component } from 'vue';
+import { projectLive } from '@tiktools/overlay-sdk';
+import { isDomainEventEnvelope, isRecord } from '../shared/event-parser.ts';
+import { computed, nextTick, onBeforeUnmount, shallowRef, watch, type Component } from 'vue';
 import { behaviorResetsOnDisconnect, behaviorTopics, type OverlayBehavior, type OverlayItemState } from './document.ts';
 import { createBehavior, type BehaviorInstance } from './behavior/factory.ts';
 import { samplesForBehavior } from './samples.ts';
@@ -78,11 +80,8 @@ let sampleTimers: number[] = [];
 
 type BridgeListener = { filter: string; handler: (detail: TikToolsBridgeDetail) => void };
 const bridgeListeners = new Set<BridgeListener>();
+let bridgeReady: Promise<void> | null = null;
 let bridgeReadyResolve: (() => void) | null = null;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function eventTypeOf(detail: TikToolsBridgeDetail): string | undefined {
   if (!isRecord(detail.data)) return undefined;
@@ -110,11 +109,11 @@ function dispatchBridge(topic: string, data: unknown): void {
 
 function installBridge(): void {
   if (typeof window === 'undefined' || window.__tiktools) return;
-  const ready = new Promise<void>((resolve) => {
+  bridgeReady = new Promise<void>((resolve) => {
     bridgeReadyResolve = resolve;
   });
   window.__tiktools = {
-    ready,
+    ready: bridgeReady,
     on: (filter, handler) => {
       const entry: BridgeListener = { filter, handler };
       bridgeListeners.add(entry);
@@ -134,9 +133,10 @@ function stripFragment(): void {
   window.history.replaceState(null, '', url);
 }
 
-async function loadComponent(): Promise<void> {
+async function loadComponent(owner: BehaviorInstance): Promise<void> {
   try {
     const loaded = await import(/* @vite-ignore */ props.componentUrl) as { default?: Component };
+    if (instance.value !== owner) return;
     const component = loaded.default;
     // Template-only compiler output reads fields from the Vue instance.
     // Undeclared inputs otherwise fall through to the root as DOM attributes.
@@ -150,6 +150,7 @@ async function loadComponent(): Promise<void> {
     } else if (component) loadedComponent.value = component;
     else loadError.value = 'compiled template did not export a component';
   } catch (failure) {
+    if (instance.value !== owner) return;
     log.warn('template unavailable', failure);
     loadError.value = 'Widget template unavailable. Restore the document assets, then refresh this browser source.';
   }
@@ -174,6 +175,13 @@ function stop(): void {
   instance.value = null;
   runtime?.stop();
   runtime = null;
+  lastEvents.clear();
+  bridgeListeners.clear();
+  if (bridgeReady && window.__tiktools?.ready === bridgeReady) {
+    delete window.__tiktools;
+    bridgeReadyResolve = null;
+    bridgeReady = null;
+  }
 }
 
 function start(): void {
@@ -214,23 +222,32 @@ function start(): void {
     return;
   }
 
+  generation.value += 1;
+  stripFragment();
   if (props.mode === 'preview') {
     const samples = props.samples ?? samplesForBehavior(props.behavior);
-    samples.forEach((sample, index) => {
-      sampleTimers.push(window.setTimeout(() => {
-        next.controller.handleEnvelope(sample as DomainEventEnvelope);
-      }, 100 + index * 150));
+    void loadComponent(next).then(() => {
+      if (instance.value !== next || !loadedComponent.value) return;
+      bridgeReadyResolve?.();
+      bridgeReadyResolve = null;
+      samples.forEach((sample, index) => {
+        if (!isDomainEventEnvelope(sample)) return;
+        sampleTimers.push(window.setTimeout(() => {
+          next.controller.handleEnvelope(sample);
+          // Alert components subscribe during their first render. Expose only
+          // the same public LIVE fields as the SDK delivers in connected mode.
+          const frame = projectLive(sample);
+          if (frame) void nextTick(() => {
+            if (instance.value === next) dispatchBridge(frame.topic, frame.data);
+          });
+        }, 100 + index * 150));
+      });
     });
-    generation.value += 1;
-    stripFragment();
-    void loadComponent();
     return;
   }
 
-  stripFragment();
   runtime.start();
-  void loadComponent();
-  generation.value += 1;
+  void loadComponent(next);
 }
 
 watch(() => [props.behavior, props.mode, props.componentUrl] as const, start, { immediate: true, deep: false });

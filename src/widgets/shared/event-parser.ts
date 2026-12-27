@@ -3,6 +3,7 @@
  * and is rejected (never throws) when malformed.
  */
 
+import { NATIVE_PROVIDER, widgetTopic } from './widget-topic.ts';
 import { EVENT_GAP_TOPIC, LIVE_EVENT_TOPIC } from './config.ts';
 import type {
   AutomationEventLike,
@@ -212,52 +213,55 @@ export function parseLiveEvent(envelope: DomainEventEnvelope): LiveEventPayload 
   if (!isRecord(envelope.data)) return null;
   const { eventType, event } = envelope.data;
   if (!isNonEmptyString(eventType)) return null;
-  if (!isAutomationEventLike(event)) return null;
-  return { eventType, event };
+  if (!isAutomationEventLike(event) || eventType !== event.type) return null;
+  const type = widgetTopic(eventType, isRecord(event.data) ? event.data.action : undefined);
+  if (type === eventType) return { eventType, event };
+  if (event.platform !== undefined && event.platform !== NATIVE_PROVIDER) return null;
+  return { eventType: type, event: { ...event, type, platform: NATIVE_PROVIDER } };
 }
 
 export function isFollowEvent(event: AutomationEventLike): event is FollowAutomationEvent {
-  return (event.type === 'tiktok.follow' || event.type === 'live.follow') && isSocialAutomationData(event.data);
+  return event.type === 'live.follow' && isSocialAutomationData(event.data);
 }
 
 export function isGiftEvent(event: AutomationEventLike): event is GiftAutomationEvent {
-  return (event.type === 'tiktok.gift' || event.type === 'live.gift') && isGiftAutomationData(event.data);
+  return event.type === 'live.gift' && isGiftAutomationData(event.data);
 }
 
 export function isChatEvent(event: AutomationEventLike): event is ChatAutomationEvent {
-  return (event.type === 'tiktok.chat' || event.type === 'live.chat') && isChatAutomationData(event.data);
+  return event.type === 'live.chat' && isChatAutomationData(event.data);
 }
 
 export function isEmoteChatEvent(event: AutomationEventLike): event is EmoteChatAutomationEvent {
-  return (event.type === 'tiktok.emote_chat' || event.type === 'live.emote_chat') && isEmoteChatAutomationData(event.data);
+  return event.type === 'live.emote_chat' && isEmoteChatAutomationData(event.data);
 }
 
 export function isShareEvent(event: AutomationEventLike): event is ShareAutomationEvent {
-  return (event.type === 'tiktok.share' || event.type === 'live.share') && isSocialAutomationData(event.data);
+  return event.type === 'live.share' && isSocialAutomationData(event.data);
 }
 
 export function isJoinEvent(event: AutomationEventLike): event is JoinAutomationEvent {
-  const member = event.type === 'tiktok.join' || event.type === 'live.join';
-  const subscription = event.type === 'tiktok.subscribe' || event.type === 'live.subscription';
+  const member = event.type === 'live.join';
+  const subscription = event.type === 'live.subscription';
   return (member || subscription) && isMemberAutomationData(event.data);
 }
 
 export function isLikeEvent(event: AutomationEventLike): event is LikeAutomationEvent {
-  return (event.type === 'tiktok.like' || event.type === 'live.like') && isLikeAutomationData(event.data);
+  return event.type === 'live.like' && isLikeAutomationData(event.data);
 }
 
 export function isSocialEvent(event: AutomationEventLike): event is SocialAutomationEvent {
-  return (event.type === 'tiktok.social' || event.type === 'live.social') && isSocialAutomationData(event.data);
+  return event.type === 'live.social' && isSocialAutomationData(event.data);
 }
 
 export function isRoomStatsEvent(event: AutomationEventLike): event is RoomStatsAutomationEvent {
-  return (event.type === 'tiktok.room_stats' || event.type === 'live.room_stats') && isRoomStatsAutomationData(event.data);
+  return event.type === 'live.room_stats' && isRoomStatsAutomationData(event.data);
 }
 
 export function isConnectionEvent(event: AutomationEventLike): event is ConnectionAutomationEvent {
   return (
-    (event.type === 'tiktok.connected' || event.type === 'live.connected' ||
-      event.type === 'tiktok.disconnected' || event.type === 'live.disconnected') &&
+    (event.type === 'live.connected' ||
+      event.type === 'live.disconnected') &&
     isConnectionAutomationData(event.data)
   );
 }

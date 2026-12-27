@@ -1,23 +1,19 @@
-/** Stable transport topic carrying normalized TikTok automation events. */
+/** Stable transport topic carrying normalized LIVE automation events. */
 export const LIVE_EVENT_TOPIC = 'live.event';
 /** Transport topic signalling skipped broadcast messages. Never replayed. */
 export const EVENT_GAP_TOPIC = 'event.gap';
 
 export const DEFAULT_TOPICS: readonly string[] = [LIVE_EVENT_TOPIC, EVENT_GAP_TOPIC];
 
-export const FOLLOW_EVENT_TYPE = 'tiktok.follow';
-export const GIFT_EVENT_TYPE = 'tiktok.gift';
-export const CHAT_EVENT_TYPE = 'tiktok.chat';
-export const EMOTE_CHAT_EVENT_TYPE = 'tiktok.emote_chat';
-export const SHARE_EVENT_TYPE = 'tiktok.share';
-export const JOIN_EVENT_TYPE = 'tiktok.join';
-export const LIKE_EVENT_TYPE = 'tiktok.like';
+export const FOLLOW_EVENT_TYPE = 'live.follow';
+export const GIFT_EVENT_TYPE = 'live.gift';
+export const CHAT_EVENT_TYPE = 'live.chat';
+export const EMOTE_CHAT_EVENT_TYPE = 'live.emote_chat';
+export const SHARE_EVENT_TYPE = 'live.share';
+export const JOIN_EVENT_TYPE = 'live.join';
+export const LIKE_EVENT_TYPE = 'live.like';
 
-/**
- * Proto `MemberMessageAction` for subscriptions: TikTok delivers a new
- * subscriber as a member event with `action == 3`, which the host forwards
- * as `tiktok.join`. The subscribe widget keys off this value.
- */
+/** Historical native member frames used action 3 for subscriptions. */
 export const SUBSCRIBE_MEMBER_ACTION = 3;
 
 /** Bounded alert queue capacity. Documented policy: drop-oldest. */

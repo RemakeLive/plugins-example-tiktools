@@ -1,3 +1,5 @@
+import { projectLive } from '@tiktools/overlay-sdk';
+import { routeLiveEvent } from '../../../../src/widgets/shared/event-router.ts';
 import { describe, expect, test } from 'bun:test';
 
 import {
@@ -29,7 +31,7 @@ import { propertyOf } from '../../support/json.ts';
 describe('extended test-event factories', () => {
   test('like envelopes validate as like events', () => {
     const payload = parseLiveEvent(makeTestLikeEnvelope({ count: 7, total: 42 }));
-    expect(payload?.eventType).toBe(EVENT_KIND.tiktokLike);
+    expect(payload?.eventType).toBe(EVENT_KIND.liveLike);
     expect(payload && isLikeEvent(payload.event)).toBe(true);
   });
 
@@ -50,13 +52,13 @@ describe('extended test-event factories', () => {
 
   test('room stats envelopes validate without a user', () => {
     const payload = parseLiveEvent(makeTestRoomStatsEnvelope({ viewers: 10 }));
-    expect(payload?.eventType).toBe('tiktok.room_stats');
+    expect(payload?.eventType).toBe('live.room_stats');
     expect(payload && isRoomStatsEvent(payload.event)).toBe(true);
     expect(payload?.event.user).toBeUndefined();
   });
 
   test('connection envelopes validate for both directions', () => {
-    for (const type of ['tiktok.connected', 'tiktok.disconnected'] as const) {
+    for (const type of ['live.connected', 'live.disconnected'] as const) {
       const payload = parseLiveEvent(makeTestConnectionEnvelope(type));
       expect(payload?.eventType).toBe(type);
       expect(payload && isConnectionEvent(payload.event)).toBe(true);
@@ -73,7 +75,7 @@ describe('extended test-event factories', () => {
 
 describe('makeTestEnvelopeFor', () => {
   test('covers every emulatable trigger', () => {
-    expect(TEST_EMULATABLE_TYPES).toHaveLength(13);
+    expect(TEST_EMULATABLE_TYPES).toHaveLength(14);
     for (const type of TEST_EMULATABLE_TYPES) {
       const payload = parseLiveEvent(makeTestEnvelopeFor(type));
       expect(payload?.eventType, type).toBe(type);
@@ -81,7 +83,7 @@ describe('makeTestEnvelopeFor', () => {
   });
 
   test('merges data overrides and honors identity overrides', () => {
-    const envelope = makeTestEnvelopeFor(EVENT_KIND.tiktokGift, {
+    const envelope = makeTestEnvelopeFor(EVENT_KIND.liveGift, {
       id: 'custom-1',
       user: { uniqueId: 'luna_dev' },
       data: { giftName: 'Galaxy', diamondCount: 1000 },
@@ -100,4 +102,14 @@ describe('makeTestEnvelopeFor', () => {
     expect(payload?.eventType).toBe('plugin.unknown');
     expect(payload?.event.data).toEqual({});
   });
+});
+
+test('the overlay SDK can deliver each sample used by a LIVE alert', () => {
+  for (const name of ['follow', 'share', 'subscription', 'gift', 'chat', 'like', 'emote_chat']) {
+    const type = 'live.' + name;
+    const frame = projectLive(makeTestEnvelopeFor(type));
+    expect(frame?.data.eventType, name).toBe(type);
+    const kind = name === 'subscription' ? 'subscribe' : name === 'emote_chat' ? 'chat' : name;
+    expect(routeLiveEvent(frame)?.kind, name).toBe(kind);
+  }
 });
