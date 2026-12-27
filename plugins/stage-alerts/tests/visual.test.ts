@@ -22,3 +22,17 @@ test('every portable starter compiles without external imports or message interp
     expect(scene.layers[0].props?.text).toEqual({ $from: 'text', default: settings[kind].message });
   }
 });
+
+test('the editable card respects disabled motion and fade-only transitions', () => {
+  const settings = defaults();
+  settings.gift.effect = 'none';
+  const still = alertProject(settings, 'gift', 'Gift').scenes[0].layers[0];
+  expect(still.props?.still).toBe(true);
+  expect(still.motions).toEqual([]);
+
+  settings.gift.effect = 'fade';
+  const fade = alertProject(settings, 'gift', 'Gift').scenes[0].layers[0];
+  expect(fade.props?.still).toBe(false);
+  expect(fade.props?.tracked).toBe(true);
+  expect(fade.motions?.[0].properties.y).toEqual([0, 0]);
+});

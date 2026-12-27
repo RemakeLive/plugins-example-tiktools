@@ -31,6 +31,10 @@ try {
   }
   await page.fill('#message', '<b>{name}</b> {gift}');
   assert(await canvas.evaluate(node => node.isConnected), 'typing must not create a new WebGL context');
+  await page.selectOption('#motion', 'none');
+  await page.click('#preview');
+  assert.equal(await page.locator('#display').evaluate(node => node.getAnimations({ subtree: true }).length), 0);
+  assert(await page.locator('.stage-gift.still').isVisible());
   await page.selectOption('#motion', 'fade');
   await page.click('#save');
   await page.locator('output', { hasText: 'Saved' }).waitFor();

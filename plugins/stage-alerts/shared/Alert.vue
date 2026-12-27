@@ -1,19 +1,19 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { onFrame } from '@remakelive/stage-engine/component'
+import { onFrame, useLayer } from '@remakelive/stage-engine/component'
 
 const props = defineProps({
   text: { type: String, default: '' }, kind: String, event: String,
-  object: String, mesh: String, accent: String, embedded: Boolean, still: Boolean,
+  object: String, mesh: String, accent: String, tracked: Boolean, still: Boolean,
   badge: { type: Boolean, default: true }, image: String, size: Number, position: String,
 })
 const canvas = ref()
 const ready = ref(false)
 const object = props.object || '__OBJECT__'
-const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
+const layer = useLayer()
 let draw, gl, time = 0
 onFrame(ms => {
-  time = motion && !props.still ? ms : 0
+  time = layer.reducedMotion || props.still ? 0 : ms
   draw?.(time)
 })
 onBeforeUnmount(() => {
@@ -103,7 +103,7 @@ function mesh() { return '__MESH__' }
 </script>
 
 <template>
-  <div class="stage-gift" :data-gift="object" :class="{ embedded, still }">
+  <div class="stage-gift" :data-gift="object" :class="{ tracked, still: still || layer.reducedMotion }">
     <article :data-stage="event" :data-accent="accent" :data-position="position" role="status">
       <img v-if="image" data-stage-art :src="image" alt="" :width="size" :height="size" />
       <div v-else class="token" aria-hidden="true">
@@ -168,7 +168,7 @@ small { display: block; font-size: max(11px, 2.75cqi); letter-spacing: .07em; co
 strong { display: block; overflow-wrap: anywhere; }
 .long { font-size: max(13px, 3cqi); }
 @media (prefers-reduced-motion: no-preference) {
-  .stage-gift:not(.embedded) article { animation: arrive .55s cubic-bezier(.2,.9,.35,1.3) both; }
+  .stage-gift:not(.tracked):not(.still) article { animation: arrive .55s cubic-bezier(.2,.9,.35,1.3) both; }
   .stage-gift:not(.still) .token { animation: lift 2s ease-in-out infinite alternate; }
 }
 @keyframes arrive { from { opacity: 0; transform: translateY(42px) scale(.7); } }

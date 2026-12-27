@@ -2,7 +2,7 @@ import { h, provide, render, shallowReactive } from 'vue';
 import type { StageDocument } from '@remakelive/stage-engine';
 import { layerKey } from '@remakelive/stage-engine/component';
 import Card, { source, gifts, css } from '../lib/compiled.js';
-import { playStage, sampleAlert, type AlertKind, type AlertSettings, type StyledAlert } from './index.ts';
+import { playStage, sampleAlert, sceneFor, type AlertKind, type AlertSettings, type StyledAlert } from './index.ts';
 
 export const alertStyles: string = css;
 const objects = { gift: 'rose', follow: 'heart', chat: 'bubble', winner: 'coin' } as const;
@@ -23,8 +23,10 @@ export function alertProject(settings: AlertSettings, kind: AlertKind, label: st
       id: kind, start: { signal: kind }, duration: alert.durationMs,
       layers: [{
         id: 'alert', component: 'Alert',
+        motions: sceneFor(alert).scenes[0].layers[0].motions,
         props: {
           event: kind, kind: label, accent: alert.accent, badge: alert.badge,
+          tracked: true, still: alert.effect === 'none',
           text: { $from: 'text', default: alert.text },
         },
       }],
@@ -58,7 +60,7 @@ export function createDisplay(node: HTMLElement) {
         key: alert.image ? 'image' : object, object, mesh: gifts[object],
         kind: label, text: alert.text, event: alert.kind, accent: alert.accent,
         badge: alert.badge, image: alert.image, size: alert.imageSize, position: alert.position,
-        embedded: true, still: !clock.playing,
+        tracked: true, still: !clock.playing,
       }), node);
       const card = node.querySelector('article');
       if (!card) throw Error('Stage card did not mount');
