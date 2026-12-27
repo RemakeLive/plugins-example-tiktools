@@ -117,7 +117,9 @@ def exercise(host, env, call):
             from inline_editor import configure, expect_text
             target = "stage-local"
             preview = configure(env, target)
-            assert target in json.dumps(call("plugin", "settings", "get", plugin))
+            settings = call("plugin", "settings", "get", plugin)["values"]
+            assert json.loads(settings["scene"])["document"] == target
+            assert [item["document"] for item in json.loads(settings["projects"])] == ["main"]
         result = call("template", "import", "--from-catalog", template, "--param", "document=" + target)
         if args.desktop and not args.inline:
             expect_visible(env, "Luna sent Rose", 20)

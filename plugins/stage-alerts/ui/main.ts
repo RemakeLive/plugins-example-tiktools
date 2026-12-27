@@ -5,6 +5,8 @@ import { createAlertAudio, overlayAction, webAlert } from '@tiktools/overlay-sdk
 import { pluginPort } from '@tiktools/plugin-sdk/web';
 import { stageApi, accents, defaults, durations, effects, fromAction, kinds, parseSettings, playStage,
   pluginId, styledAlert, importImage, positions, sizes, volumes, winnerType, type AlertKind, type StyledAlert } from '../shared/index.ts';
+import { packProjects, projectValues, readProjects, type ProjectValues } from '../shared/projects.ts';
+import { localize, text, choice } from './language.ts';
 
 const broker = new PluginBroker();
 const port = pluginPort();
@@ -14,6 +16,64 @@ const standalone = broker.transport() === 'unavailable';
 const storageKey = pluginId + '.scene.1';
 let saved: ReturnType<typeof defaults> | undefined;
 let draft = defaults();
+let snapshot: ProjectValues = { scene: '', projects: '' };
+let projects = readProjects(snapshot);
+let creating = false;
+const picker = document.querySelector<HTMLSelectElement>('#projects')!;
+const controls = document.querySelector<HTMLFieldSetElement>('#project-controls')!;
+const create = document.querySelector<HTMLButtonElement>('#new')!;
+const revert = document.querySelector<HTMLButtonElement>('#revert')!;
+const draftState = document.querySelector<HTMLElement>('#draft-state')!;
+controls.hidden = !!browser;
+
+async function readSettings() {
+  if (!standalone) return projectValues(await broker.getSettings());
+  const raw = localStorage.getItem(storageKey);
+  if (!raw) return projectValues({});
+  const stored = JSON.parse(raw);
+  // Standalone versions before 0.6 persisted a single unwrapped scene.
+  if (stored && typeof stored === 'object' && 'scene' in stored) return projectValues(stored);
+  return projectValues({ scene: raw });
+}
+
+function projectState() {
+  const dirty = creating || JSON.stringify(draft) !== JSON.stringify(saved);
+  picker.disabled = create.disabled = dirty;
+  revert.hidden = !dirty;
+  draftState.textContent = dirty ? text('Unsaved draft', 'Cambios sin guardar') : '';
+}
+
+function selectProject(scene: ReturnType<typeof defaults>) {
+  audio.stop();
+  creating = false;
+  saved = scene;
+  draft = structuredClone(scene);
+  picker.replaceChildren(...[...projects.keys()].map(id => new Option(id, id)));
+  if (!picker.length) picker.add(new Option(scene.document, scene.document));
+  picker.value = scene.document;
+  refresh();
+}
+
+picker.onchange = () => {
+  const item = projects.get(picker.value);
+  if (item) selectProject(item);
+};
+create.onclick = () => {
+  audio.stop();
+  let number = 1;
+  while (projects.has('alert-' + number)) number++;
+  creating = true;
+  picker.selectedIndex = -1;
+  draft = defaults();
+  draft.document = 'alert-' + number;
+  refresh();
+  target.focus();
+  target.select();
+};
+revert.onclick = () => {
+  if (saved) selectProject(saved);
+  picker.focus();
+};
 let kind: AlertKind = 'gift';
 let stop = () => {};
 let timer = 0;
@@ -29,7 +89,7 @@ const removeImage = document.querySelector<HTMLButtonElement>('#remove')!;
 const exportButton = document.querySelector<HTMLButtonElement>('#export')!;
 const importFile = field('import');
 const imageFile = field('image');
-const form = document.querySelector('fieldset')!;
+const form = document.querySelector<HTMLFieldSetElement>('#editor')!;
 const card = document.querySelector('article')!;
 const status = document.querySelector('output')!;
 const target = field('document');
@@ -43,7 +103,7 @@ listen.hidden = !browser;
 function enableAudio() {
   if (sound.checked && !browser) audio.unlock();
   else audio.stop();
-  audioStatus.textContent = sound.checked && browser ? 'The demo controls audio output. Enable sound on the landing page when embedded.' : '';
+  audioStatus.textContent = sound.checked && browser ? text('The demo controls audio output. Enable sound on the landing page when embedded.', 'Activa el sonido de la demo para escuchar la alerta.') : '';
 }
 sound.addEventListener('change', enableAudio);
 
@@ -76,11 +136,11 @@ function render(alert: StyledAlert, still = false) {
   else artwork.removeAttribute('src');
   artwork.width = artwork.height = alert.imageSize;
   label.hidden = !alert.badge;
-  label.textContent = alert.kind;
+  label.textContent = choice(alert.kind);
   card.querySelector('strong')!.textContent = alert.text;
   stop = playStage(card, alert, still);
   if (!still && !browser && alert.sound) {
-    audioStatus.textContent = audio.play(alert.volume) ? '' : 'Press Play preview to enable audio.';
+    audioStatus.textContent = audio.play(alert.volume) ? '' : text('Press Play preview to enable audio.', 'Pulsa Probar para activar el sonido.');
   }
   if (!still) timer = window.setTimeout(() => { stop(); card.hidden = true; }, alert.durationMs);
 }
@@ -94,18 +154,19 @@ function sample() {
 }
 
 function preview(still: boolean, savedDocument = false) {
+  projectState();
   const alert = sample();
   if (alert && parseSettings(draft)) {
     render(alert, still);
-    status.textContent = still ? '' : (savedDocument ? 'Saved · ' : 'Preview · ') + draft.document;
+    status.textContent = still ? '' : (savedDocument ? text('Saved · ', 'Guardado · ') : text('Preview · ', 'Prueba · ')) + draft.document;
     const display = webAlert(alert);
     if (!still && display && browser) {
-      void browser.call('preview', display).catch(() => { status.textContent = (savedDocument ? 'Saved. ' : '') + 'Preview unavailable.'; });
+      void browser.call('preview', display).catch(() => { status.textContent = (savedDocument ? text('Saved. ', 'Guardado. ') : '') + text('Preview unavailable.', 'No se pudo reproducir la alerta.'); });
     }
   } else {
     stop();
     card.hidden = true;
-    status.textContent = 'Check the document ID and messages for every event.';
+    status.textContent = text('Check the document ID and messages for every event.', 'Revisa el ID del proyecto y los mensajes de cada evento.');
   }
 }
 
@@ -116,7 +177,7 @@ function refresh() {
   badge.checked = rule.badge;
   sound.checked = rule.sound;
   enabled.checked = rule.enabled;
-  audioStatus.textContent = sound.checked && browser ? 'The demo controls audio output. Enable sound on the landing page when embedded.' : '';
+  audioStatus.textContent = sound.checked && browser ? text('The demo controls audio output. Enable sound on the landing page when embedded.', 'Activa el sonido de la demo para escuchar la alerta.') : '';
   trigger.value = kind;
   accent.value = rule.accent;
   seconds.value = String(rule.seconds);
@@ -141,7 +202,7 @@ function edit() {
 }
 
 function busy(value: boolean) {
-  form.disabled = exportButton.disabled = importFile.disabled = value;
+  controls.disabled = form.disabled = exportButton.disabled = importFile.disabled = value;
 }
 
 removeImage.onclick = () => { draft[kind].image = ''; refresh(); };
@@ -155,7 +216,7 @@ imageFile.onchange = async event => {
     refresh();
   } catch {
     imageFile.value = '';
-    status.textContent = 'Select a static PNG up to 256 × 256 and 8 KiB.';
+    status.textContent = text('Select a static PNG up to 256 × 256 and 8 KiB.', 'Selecciona un PNG estático de hasta 256 × 256 y 8 KiB.');
   } finally { busy(false); }
 };
 exportButton.onclick = event => {
@@ -164,7 +225,7 @@ exportButton.onclick = event => {
   if (browser) {
     if (!event.isTrusted || !navigator.userActivation?.isActive) return;
     void browser.call('exportDocument', scene).catch(() => {
-      status.textContent = 'Could not export the document.';
+      status.textContent = text('Could not export the document.', 'No se pudo exportar el proyecto.');
     });
     return;
   }
@@ -185,8 +246,8 @@ importFile.onchange = async () => {
     if (!scene || scene.document !== draft.document) throw Error();
     draft = scene;
     refresh();
-    status.textContent = 'Draft opened · review and save to apply.';
-  } catch { status.textContent = 'Cannot open file. Check the version, document ID and images.'; }
+    status.textContent = text('Draft opened · review and save to apply.', 'Borrador abierto. Revísalo y guarda los cambios.');
+  } catch { status.textContent = text('Cannot open file. Check the version, document ID and images.', 'Revisa la versión, el ID y las imágenes del archivo.'); }
   finally { importFile.value = ''; busy(false); }
 };
 
@@ -202,15 +263,34 @@ document.getElementById('save')!.onclick = async () => {
   if (!scene || !sample()) return preview(true);
   busy(true);
   try {
-    const json = JSON.stringify(scene);
-    if (browser) await browser.call('save', scene);
-    else if (standalone) localStorage.setItem(storageKey, json);
-    else await broker.setSettings({ scene: json });
-    saved = scene;
-    status.textContent = 'Saved · ' + scene.document;
+    if (browser) {
+      await browser.call('save', scene);
+      saved = scene;
+      draft = structuredClone(scene);
+      refresh();
+    } else {
+      const next = packProjects(projects, creating ? undefined : saved?.document, scene);
+      if (typeof next === 'string') {
+        status.textContent = next === 'duplicate'
+          ? text('That project already exists. Choose a new ID or revert this draft to switch projects.', 'Ese ID ya existe. Elige otro o descarta los cambios para cambiar de proyecto.')
+          : text('Project storage is full. Export your draft or reduce the image size.', 'Almacenamiento lleno. Exporta el borrador o reduce el tamaño de las imágenes.');
+        return;
+      }
+      const latest = await readSettings();
+      if (latest.scene !== snapshot.scene || latest.projects !== snapshot.projects) {
+        status.textContent = text('Projects changed in another window. Export this draft before reopening.', 'Los proyectos han cambiado en otra ventana. Exporta este borrador antes de volver a abrirlo.');
+        return;
+      }
+      if (standalone) localStorage.setItem(storageKey, JSON.stringify(next));
+      else await broker.setSettings(next);
+      snapshot = next;
+      projects = readProjects(next);
+      selectProject(scene);
+    }
+    status.textContent = text('Saved · ', 'Guardado · ') + scene.document;
     if (browser) preview(false, true);
   } catch {
-    status.textContent = 'Save failed. Your draft is still open.';
+    status.textContent = text('Save failed. Your draft is still open.', 'No se pudo guardar. Tu borrador sigue abierto.');
   } finally {
     busy(false);
   }
@@ -218,24 +298,26 @@ document.getElementById('save')!.onclick = async () => {
 
 async function start() {
   try {
-    const raw = browser ? JSON.stringify(await browser.call('load', null)) : standalone ? localStorage.getItem(storageKey) : (await broker.getSettings()).scene;
-    const scene = raw == null || raw === '' ? defaults() : typeof raw === 'string' && parseSettings(JSON.parse(raw));
-    if (!scene) throw new Error('Invalid document');
-    saved = scene;
-    draft = structuredClone(scene);
-    if (browser) await browser.call('ready', null);
-    refresh();
+    if (browser) {
+      const scene = await browser.call('load', null);
+      await browser.call('ready', null);
+      selectProject(scene);
+    } else {
+      snapshot = await readSettings();
+      projects = readProjects(snapshot);
+      selectProject(projects.values().next().value ?? defaults());
+    }
     busy(false);
   } catch {
-    status.textContent = 'Cannot open this document. Check Stage settings before reopening.';
+    status.textContent = text('Cannot open this document. Check Stage settings before reopening.', 'No se pudo abrir el proyecto. Revisa los ajustes de Stage Alerts.');
   }
 }
 
 function receive(event: unknown) {
-  if (!saved) return;
+  if (!saved || creating || draft.document !== saved.document) return;
   const alert = fromAction(saved, event);
   if (alert) render(alert);
-  else status.textContent = 'Alert skipped. Check the target document in ' + overlayAction + '.';
+  else status.textContent = text('Alert skipped. Check the target document in ', 'Alerta omitida. Revisa el ID del proyecto en ') + overlayAction + '.';
 }
 if (browser) {
   browser.on('alert', receive);
@@ -250,4 +332,6 @@ if (browser) {
   });
 }
 window.addEventListener('pagehide', () => { stop(); clearTimeout(timer); audio.dispose(); browser?.dispose(); broker.dispose(); }, { once: true });
+localize(navigator.language);
+if (!standalone && !browser) broker.watchLocale(localize);
 void start();

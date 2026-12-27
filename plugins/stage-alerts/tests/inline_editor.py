@@ -55,6 +55,10 @@ def configure(env, document):
     preview = find("landmark", "Stage preview")
     activate("button", "Play preview")
     expect_text(preview, "Luna sent Rose")
+    editor = find("document web", "tiktools.stage-alerts")
+    activate("button", "Save document")
+    expect_text(editor, "Saved · main")
+    activate("button", "New project")
     target = find("entry", "Target document")
     # WebKitGTK exposes Text but may omit EditableText for a web input.
     window = subprocess.check_output(
