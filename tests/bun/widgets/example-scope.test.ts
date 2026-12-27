@@ -1,5 +1,22 @@
 import { expect, test } from 'bun:test';
 
+for (const [plugin, templates] of [
+  ['tts', { 'chat-command-tts': 'live.chat' }],
+  ['sonicboom', { 'chat-tts': 'live.chat', 'gift-tts': 'live.gift' }],
+] as const) {
+  test(`${plugin} ships LIVE templates only to hosts that stamp the TikTok provider ID`, async () => {
+    const manifest = await Bun.file(`plugins/${plugin}/plugin.json`).json();
+    expect(Bun.semver.satisfies('4.7.0', manifest.engines.tiktools)).toBe(false);
+    expect(Bun.semver.satisfies('4.8.0', manifest.engines.tiktools)).toBe(true);
+    for (const [id, trigger] of Object.entries(templates)) {
+      expect(manifest.templates).toContainEqual(expect.objectContaining({
+        id,
+        event: expect.objectContaining({ trigger }),
+      }));
+    }
+  });
+}
+
 test('TikTok example templates keep their source restriction under canonical LIVE triggers', async () => {
   const files = [
     ...new Bun.Glob('examples/{templates,profiles}/*.json').scanSync('.'),
