@@ -20,41 +20,56 @@
   </head>
   <body>
     <main>
-      <header><h1>Stage Alerts</h1><p>Keep this page open to see alerts from your automations.</p></header>
-      <section aria-label="Stage preview">
-        <article hidden role="status">
-          <img hidden data-stage-art alt="" />
-          <div><small></small><strong></strong></div>
-        </article>
-      </section>
-      <fieldset disabled>
-        <label>Target document<input id="document" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required /></label>
-        <label>Preview event<select id="trigger"></select></label>
-        <label class="full">Preview message<input id="message" maxlength="100" required />
-          <small id="tokens"></small> <small>Automation text and duration come from the action.</small>
-        </label>
-        <label>Accent<select id="accent"></select></label>
-        <label>Motion<select id="motion"></select></label>
-        <label>Seconds<select id="seconds"></select></label>
-        <div><label><input type="checkbox" id="badge" /> Event label</label>
-          <label><input type="checkbox" id="sound" /> Play sound</label></div>
-        <label id="listen" hidden><input type="checkbox" id="enabled" /> Listen during demo playback</label>
-        <label>Sound level<select id="volume"></select></label>
-        <label>Image position<select id="position"></select></label>
-        <label>Image size<select id="image-size"></select></label>
-        <label>Image layer<input id="image" type="file" accept="image/png" />
-          <small>Static PNG · up to 256 × 256 and 8 KiB. Use artwork you can share.</small>
-        </label>
-        <button id="remove" type="button" disabled>Remove image</button>
-        <button id="preview">Play preview</button><button id="save">Save document</button>
-      </fieldset>
-      <output aria-live="polite"></output>
-      <small id="audio-status" role="status"></small>
+      <header>
+        <h1>Stage Alerts</h1>
+        <fieldset id="project-controls" disabled hidden>
+          <select id="projects" class="tk-select" aria-label="Projects"></select>
+          <button type="button" id="new"><span data-es="Nuevo proyecto">New project</span></button>
+          <button type="button" id="revert" hidden><span data-es="Descartar cambios">Revert draft</span></button>
+        </fieldset>
+      </header>
+      <div class="workspace">
+        <div class="monitor">
+          <section aria-label="Stage preview">
+            <article hidden role="status">
+              <img hidden data-stage-art alt="" />
+              <div><small></small><strong></strong></div>
+            </article>
+          </section>
+          <p><span data-es="Mantén esta pestaña abierta para recibir las alertas de tus automatizaciones.">Keep this page open to see alerts from your automations.</span></p>
+        </div>
+        <fieldset id="editor" disabled>
+          <label><span data-es="ID del proyecto">Target document</span><input id="document" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required /></label>
+          <label><span data-es="Evento de prueba">Preview event</span><select id="trigger"></select></label>
+          <label class="full"><span data-es="Mensaje de prueba">Preview message</span><input id="message" maxlength="100" required />
+            <small id="tokens"></small> <small><span data-es="La acción define el texto y la duración de cada alerta.">Automation text and duration come from the action.</span></small>
+          </label>
+          <div class="actions full"><button id="preview"><span data-es="Probar">Play preview</span></button><button id="save"><span data-es="Guardar proyecto">Save document</span></button></div>
+          <div class="feedback full">
+            <span id="draft-state"></span>
+            <output aria-live="polite"></output>
+            <small id="audio-status" role="status"></small>
+          </div>
+          <label><span data-es="Color">Accent</span><select id="accent"></select></label>
+          <label><span data-es="Movimiento">Motion</span><select id="motion"></select></label>
+          <label><span data-es="Segundos">Seconds</span><select id="seconds"></select></label>
+          <div><label><input type="checkbox" id="badge" /> <span data-es="Mostrar evento">Event label</span></label>
+            <label><input type="checkbox" id="sound" /> <span data-es="Reproducir sonido">Play sound</span></label></div>
+          <label id="listen" hidden><input type="checkbox" id="enabled" /> <span data-es="Escuchar durante la demo">Listen during demo playback</span></label>
+          <label><span data-es="Volumen">Sound level</span><select id="volume"></select></label>
+          <label><span data-es="Posición de imagen">Image position</span><select id="position"></select></label>
+          <label><span data-es="Tamaño de imagen">Image size</span><select id="image-size"></select></label>
+          <label><span data-es="Imagen">Image layer</span><input id="image" type="file" accept="image/png" />
+            <small><span data-es="PNG estático de hasta 256 × 256 y 8 KiB. Usa imágenes que puedas compartir.">Static PNG · up to 256 × 256 and 8 KiB. Use artwork you can share.</span></small>
+          </label>
+          <button id="remove" type="button" disabled><span data-es="Quitar imagen">Remove image</span></button>
+        </fieldset>
+      </div>
       <details>
-        <summary>Move this document</summary>
-        <p>Export includes your images. Opening a file replaces the draft for this document ID. Review it before saving.</p>
-        <button type="button" id="export" disabled>Export JSON</button>
-        <label>Open JSON<input type="file" id="import" accept="application/json,.json" disabled /></label>
+        <summary><span data-es="Importar o exportar">Move this document</span></summary>
+        <p><span data-es="La exportación incluye las imágenes. Al abrir un archivo se reemplaza el borrador de este ID. Revísalo antes de guardar.">Export includes your images. Opening a file replaces the draft for this document ID. Review it before saving.</span></p>
+        <button type="button" id="export" disabled><span data-es="Exportar JSON">Export JSON</span></button>
+        <label><span data-es="Abrir JSON">Open JSON</span><input type="file" id="import" accept="application/json,.json" disabled /></label>
       </details>
     </main>
     <script type="module" src="./main.ts"></script>

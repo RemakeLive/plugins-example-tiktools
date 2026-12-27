@@ -41,7 +41,11 @@ try {
   ], { input: JSON.stringify(input), encoding: 'utf8' }));
   const settings = { pluginId: 'tiktools.stage-alerts', values: { scene: JSON.stringify(original) } };
   assert.deepEqual(adapt('export', settings), { id, document });
-  assert.deepEqual(adapt('export', settings), { id, document });
+  const second = { ...defaults(), document: 'second' };
+  const otherSettings = { pluginId: settings.pluginId, values: {
+    scene: JSON.stringify(second), projects: JSON.stringify([original]),
+  } };
+  assert.deepEqual(adapt('export', otherSettings), { id, document });
   const first = cli({ op: 'put', id, write: { expected_revision: 0, document } });
   const backup = cli({ op: 'export' });
   const next = cli({ op: 'put', id, write: { expected_revision: first.revision, document: portable(defaults()) } });

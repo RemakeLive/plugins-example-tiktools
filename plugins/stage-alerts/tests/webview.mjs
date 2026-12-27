@@ -5,10 +5,10 @@ import { readFile } from 'node:fs/promises';
 
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 360, height: 720 } });
+  const page = await browser.newPage({ locale: 'en-US', viewport: { width: 360, height: 720 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.route('**/*', async route => {
+  async function serveAsset(route) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost' || !/^\/(?:index.html|assets\/[\w.-]+)$/.test(url.pathname)) {
       return route.abort();
@@ -16,7 +16,8 @@ try {
     const body = await readFile(new URL('../ui/dist' + url.pathname, import.meta.url));
     const type = url.pathname.endsWith('js') ? 'text/javascript' : url.pathname.endsWith('css') ? 'text/css' : 'text/html';
     await route.fulfill({ body, contentType: type });
-  });
+  }
+  await page.route('**/*', serveAsset);
   page.setDefaultTimeout(5000);
   await page.goto('http://localhost/index.html');
   await page.fill('#message', '<b>{name}</b> {gift}');
@@ -77,10 +78,57 @@ try {
   await winner.getByText('Luna wins · 42', { exact: true }).waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
+  // The local editor keeps an independent saved document per target.
+  await page.click('#new');
+  assert.equal(await page.inputValue('#document'), 'alert-1');
+  assert(await page.isDisabled('#projects'));
+  await page.fill('#document', 'main');
+  await page.click('#save');
+  await page.locator('output', { hasText: 'already exists' }).waitFor();
+  await page.fill('#document', 'concert');
+  await page.fill('#message', 'Encore {name}');
+  await page.click('#save');
+  await page.locator('output', { hasText: 'Saved · concert' }).waitFor();
+  await page.reload();
+  await page.locator('#projects option[value="main"]').waitFor({ state: 'attached' });
+  assert.equal(await page.inputValue('#document'), 'concert');
+  await page.selectOption('#trigger', 'winner');
+  await winner.getByText('Encore Luna').waitFor();
+  assert.equal(await art.isVisible(), false);
+  await page.selectOption('#projects', 'main');
+  await winner.getByText('Luna wins · 42', { exact: true }).waitFor();
+  await art.waitFor();
+  await page.fill('#message', 'Unsaved');
+  assert(await page.isDisabled('#projects'));
+  await page.click('#revert');
+  assert.equal(await page.inputValue('#message'), '{name} wins · {score}');
+  await page.selectOption('#projects', 'concert');
+  await page.fill('#document', 'x'.repeat(64));
+  await page.click('#save');
+  await page.locator('output', { hasText: 'Saved' }).waitFor();
+  for (const width of [320, 360, 768, 800, 1440]) {
+    await page.setViewportSize({ width, height: 700 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow at ' + width);
+    assert(await page.evaluate(() => {
+      const preview = document.querySelector('section').getBoundingClientRect();
+      const action = document.querySelector('#preview').getBoundingClientRect();
+      return action.left >= preview.right || action.top >= preview.bottom;
+    }));
+  }
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.evaluate(() => localStorage.clear());
+  await page.fill('#message', 'Draft during another save');
+  await page.click('#save');
+  await page.locator('output', { hasText: 'another window' }).waitFor();
+  assert.equal(await page.inputValue('#message'), 'Draft during another save');
+
   await page.addInitScript(scene => {
     window.tiktools = {
       host: {}, actions: {}, options: {},
-      settings: { get: async () => ({ scene }), set: async () => {} },
+      settings: {
+        get: async () => window.stored ?? { scene },
+        set: async values => { window.stored = values; },
+      },
       events: { subscribe: ([topic], callback) => {
         if (topic === 'plugin.event') window.publish = data => callback(topic, data);
         return () => {};
@@ -106,6 +154,27 @@ try {
   await winner.getByText('Kai · 10', { exact: true }).waitFor();
   assert.equal(await art.getAttribute('width'), '64');
   assert.equal(await winner.getAttribute('data-position'), 'right');
+  await page.click('#new');
+  await page.fill('#document', 'second');
+  await page.selectOption('#accent', 'pink');
+  await page.click('#save');
+  await page.locator('output', { hasText: 'Saved · second' }).waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(window.stored.projects)[0].document), 'main');
+  async function sendGift(target) {
+    await page.evaluate(document => window.publish({
+      pluginId: 'tiktools.stage-alerts', eventType: 'overlay.alert',
+      event: { kind: 'gift', text: 'Only ' + document, document, durationMs: 2000, eventId: 'gift' },
+    }), target);
+  }
+  await sendGift('second');
+  await card.getByText('Only second').waitFor();
+  assert.equal(await card.getAttribute('data-accent'), 'pink');
+  await page.selectOption('#projects', 'main');
+  await sendGift('main');
+  await sendGift('second');
+  await card.getByText('Only main').waitFor();
+  assert.equal(await card.getAttribute('data-accent'), 'gold');
+
   await page.addInitScript(scene => {
     window.displays = [];
     const channel = new MessageChannel();
@@ -119,6 +188,7 @@ try {
   }, JSON.parse(exported.toString()));
   await page.reload();
   await page.selectOption('#trigger', 'winner');
+  assert(await page.isHidden('#project-controls'));
   await page.uncheck('#enabled');
   assert.equal(await page.evaluate(() => window.displays.length), 0);
   await page.click('#preview');
@@ -135,6 +205,18 @@ try {
   await page.click('#export');
   await page.waitForFunction(() => window.exportedScene);
   assert.equal(await page.evaluate(() => window.exportedScene.winner.enabled), false);
+  const spanish = await browser.newPage({ locale: 'es-PE', viewport: { width: 320, height: 640 } });
+  spanish.on('pageerror', error => errors.push(error.message));
+  await spanish.route('**/*', serveAsset);
+  await spanish.goto('http://localhost/index.html');
+  await spanish.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await spanish.locator('#document').fill('gift');
+  await spanish.getByRole('button', { name: 'Guardar proyecto' }).click();
+  await spanish.getByText('Guardado · gift').waitFor();
+  assert.equal(await spanish.locator('#projects option:checked').textContent(), 'gift');
+  assert.equal(await spanish.locator('#trigger option:checked').textContent(), 'Regalo');
+  assert(await spanish.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await spanish.close();
   assert.deepEqual(errors, []);
   console.log('Stage editor, safe text, restore and broker routing passed');
 } finally {

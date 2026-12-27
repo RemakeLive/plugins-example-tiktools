@@ -2,6 +2,7 @@
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pluginId } from '../plugins/stage-alerts/shared/index.ts';
+import { projectValues, readProjects, storageLimit } from '../plugins/stage-alerts/shared/projects.ts';
 import { portable, restore } from '../plugins/stage-alerts/shared/portable.ts';
 
 const [command, record, local, assets] = process.argv.slice(2);
@@ -28,12 +29,12 @@ function write(hash: string, data: Uint8Array) {
 }
 
 const raw = await Bun.stdin.text();
-if (raw.length > 65536) throw Error('Stage input too large');
+if (raw.length > (command === 'export' ? storageLimit + 65536 : 65536)) throw Error('Stage input too large');
 try {
   const input = JSON.parse(raw);
   if (command === 'export' && input.pluginId === pluginId) {
-    const scene = JSON.parse(input.values.scene);
-    if (scene.document !== local) throw Error();
+    const scene = readProjects(projectValues(input.values)).get(local);
+    if (!scene) throw Error();
     const document = portable(scene, write);
     if (document.local_id !== local) throw Error();
     console.log(JSON.stringify({ id: record, document }));

@@ -3,6 +3,7 @@ import { command, definePluginApi } from '@tiktools/plugin-sdk/web';
 import { parseAlert, webAlert, toSignal, type OverlayAlert, type OverlaySignal } from '@tiktools/overlay-sdk';
 import { projectWinner } from './winner.js';
 import { imageBytes } from './images.js';
+export { projectStageAction, type StageEvent } from './action.ts';
 export { winnerType, projectWinner } from './winner.js';
 export { importImage } from './images.js';
 import { encodeStage, decodeStage } from './document.ts';
