@@ -1,0 +1,152 @@
+name: Verify LIVE processor release
+
+on:
+  workflow_dispatch:
+    inputs:
+      linux_sha256:
+        description: Reviewed SHA-256 of the public TikTools x86_64 DEB
+        required: true
+        type: string
+      windows_sha256:
+        description: Reviewed SHA-256 of the public TikTools x86_64 NSIS installer
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  DESKTOP_VERSION: 4.8.0-alpha.6
+  RUSTUP_TOOLCHAIN: 1.100.1
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  verify:
+    if: github.repository == 'RemakeLive/plugins-example-tiktools' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # live-processors-v1.1.0, draft 499814962. Pin the bytes independently
+        # of the download path and never accept an archive rebuilt from main.
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x64
+            target: linux-x64-gnu
+            installer: linux-x86_64-installer.deb
+            textintel_asset: 953504394
+            textintel_sha256: 67aa69b7e38f10f76900e72be67a1fc080577cb804ef7778157674e28b758e0c
+            moderation_asset: 953504395
+            moderation_sha256: ca66b7d6520c462b58189931289f3cc53e995099844a94c9ca8388333925beeb
+          - os: windows-2025
+            platform: windows-x64
+            target: win32-x64-msvc
+            installer: windows-x86_64-installer.exe
+            textintel_asset: 953504397
+            textintel_sha256: d75404fb6a962ff729f1518465ae38f246d22ae46c2e13d6c2d6dfcf0dc22016
+            moderation_asset: 953504402
+            moderation_sha256: 782241019abd7091e9e27712cbcaf167720b4f8cafe8daa82b07f504852b0182
+    env:
+      TEXTINTEL: textintel-0.5.0-${{ matrix.target }}.plugin
+      MODERATION: moderation-0.3.0-${{ matrix.target }}.plugin
+      INSTALLER: ${{ matrix.installer }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Verify the public installer
+        env:
+          LINUX_SHA256: ${{ inputs.linux_sha256 }}
+          WINDOWS_SHA256: ${{ inputs.windows_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$LINUX_SHA256" =~ ^[0-9a-f]{64}$ && "$WINDOWS_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          digest=$LINUX_SHA256
+          if [[ $RUNNER_OS == Windows ]]; then digest=$WINDOWS_SHA256; fi
+          url="https://github.com/RemakeLive/TikTools-app/releases/download/v$DESKTOP_VERSION"
+          curl --fail --location --proto '=https' --retry 3 "$url/TikTools-$DESKTOP_VERSION-$INSTALLER" --output "$INSTALLER"
+          printf '%s  %s\n' "$digest" "$INSTALLER" | sha256sum --check --strict
+
+      - name: Fetch and verify the exact processor archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir packed
+          fetch_asset() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$1" -H 'Accept: application/octet-stream' > "packed/$2"
+          }
+          # Draft access can require push permission. The release job uploaded
+          # the same files from this run, readable with just actions:read.
+          if ! fetch_asset ${{ matrix.textintel_asset }} "$TEXTINTEL" ||
+             ! fetch_asset ${{ matrix.moderation_asset }} "$MODERATION"; then
+            echo 'Trying the original packaging run for both archives'
+            gh run download 52142696893 --repo "$GITHUB_REPOSITORY" --name 'plugins-${{ matrix.platform }}' --dir original
+            cp "original/$TEXTINTEL" "original/$MODERATION" packed/
+          fi
+          printf '%s  %s\n' \
+            '${{ matrix.textintel_sha256 }}' "packed/$TEXTINTEL" \
+            '${{ matrix.moderation_sha256 }}' "packed/$MODERATION" | sha256sum --check --strict
+
+      - name: Install the verified DEB and test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends "./$INSTALLER" xvfb xauth dbus-x11 libasound2-dev libssl-dev
+
+      - name: Install the verified NSIS package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP 'desktop'
+          $process = Start-Process ".\$env:INSTALLER" -ArgumentList "/S /NS /D=$path" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "NSIS failed with exit code $($process.ExitCode)" }
+          "CARGO_HOME=D:\c" >> $env:GITHUB_ENV
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: RemakeLive/tiktools-plugin-runtime
+          ref: 9b5eb30d95b4c503a0114a2f578b92932d694875
+          path: runtime
+          persist-credentials: false
+      - name: Run the existing Prebind installation and process probes
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          examples=runtime/crates/tiktools-plugin-installer/examples
+          mkdir -p "$examples"
+          cp scripts/prebind-install-smoke.rs "$examples/prebind_install_smoke.rs"
+          (cd runtime && cargo build --locked -p tiktools-plugin-installer --example prebind_install_smoke)
+          smoke=runtime/target/debug/examples/prebind_install_smoke
+          "$smoke" "packed/$TEXTINTEL" textintel
+          "$smoke" "packed/$MODERATION" moderation
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: RemakeLive/TikTools-app
+          ref: refs/tags/v${{ env.DESKTOP_VERSION }}
+          path: host
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.5.0
+      - name: Build the matching IPC client
+        working-directory: host
+        run: |
+          set -euo pipefail
+          bun ci
+          cargo build --locked -p tiktools-cli --no-default-features --features tls-ring
+      - name: Install both packages and verify processor activation in the released desktop
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            dbus-run-session -- xvfb-run -a bun scripts/verify-live-processors.ts
+          else
+            bun scripts/verify-live-processors.ts
+          fi
