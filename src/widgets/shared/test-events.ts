@@ -1,9 +1,10 @@
 /**
  * Development-only fake event factories plus the page test hook. Production
  * widget behavior never depends on this API; the hook exists so tests and
- * manual previews can inject envelopes without a TikTok connection.
+ * manual previews can inject envelopes without a provider connection.
  */
 
+import { widgetTopic } from './widget-topic.ts';
 import type { JsonValue } from '../../shared/json.ts';
 import { EVENT_GAP_TOPIC, LIVE_EVENT_TOPIC, SUBSCRIBE_MEMBER_ACTION } from './config.ts';
 import type {
@@ -61,8 +62,8 @@ export interface TestFollowOverrides {
 
 export function makeTestFollowEvent(overrides: TestFollowOverrides = {}): FollowAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-follow'),
-    type: 'tiktok.follow',
+    id: overrides.id ?? nextId('live-follow'),
+    type: 'live.follow',
     timestamp: Date.now(),
     user: overrides.user === null ? null : makeTestUser(overrides.user),
     data: {
@@ -94,8 +95,8 @@ export interface TestGiftOverrides {
 
 export function makeTestGiftEvent(overrides: TestGiftOverrides = {}): GiftAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-gift'),
-    type: 'tiktok.gift',
+    id: overrides.id ?? nextId('live-gift'),
+    type: 'live.gift',
     timestamp: Date.now(),
     user: overrides.user === null ? null : makeTestUser(overrides.user),
     data: {
@@ -125,8 +126,8 @@ export interface TestChatOverrides {
 
 export function makeTestChatEvent(overrides: TestChatOverrides = {}): ChatAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-chat'),
-    type: 'tiktok.chat',
+    id: overrides.id ?? nextId('live-chat'),
+    type: 'live.chat',
     timestamp: Date.now(),
     user: overrides.user === null ? null : makeTestUser(overrides.user),
     data: {
@@ -142,8 +143,8 @@ export function makeTestEmoteChatEvent(
   overrides: Pick<TestChatOverrides, 'id' | 'user' | 'msgId' | 'isHistory'> = {},
 ): EmoteChatAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-emote-chat'),
-    type: 'tiktok.emote_chat',
+    id: overrides.id ?? nextId('live-emote-chat'),
+    type: 'live.emote_chat',
     timestamp: Date.now(),
     user: overrides.user === null ? null : makeTestUser(overrides.user),
     data: {
@@ -172,8 +173,8 @@ export interface TestShareOverrides {
 
 export function makeTestShareEvent(overrides: TestShareOverrides = {}): ShareAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-share'),
-    type: 'tiktok.share',
+    id: overrides.id ?? nextId('live-share'),
+    type: 'live.share',
     timestamp: Date.now(),
     user: overrides.user === null ? null : makeTestUser(overrides.user),
     data: {
@@ -198,8 +199,8 @@ export interface TestSubscribeOverrides {
 
 export function makeTestSubscribeEvent(overrides: TestSubscribeOverrides = {}): JoinAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-subscribe'),
-    type: 'tiktok.join',
+    id: overrides.id ?? nextId('live-subscribe'),
+    type: 'live.subscription',
     timestamp: Date.now(),
     user: overrides.user === null ? null : makeTestUser(overrides.user),
     data: {
@@ -253,8 +254,8 @@ export interface TestLikeOverrides {
 
 export function makeTestLikeEvent(overrides: TestLikeOverrides = {}): LikeAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-like'),
-    type: 'tiktok.like',
+    id: overrides.id ?? nextId('live-like'),
+    type: 'live.like',
     timestamp: Date.now(),
     user: overrides.user === null ? null : makeTestUser(overrides.user),
     data: {
@@ -281,8 +282,8 @@ export interface TestSocialOverrides {
 
 export function makeTestSocialEvent(overrides: TestSocialOverrides = {}): SocialAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-social'),
-    type: 'tiktok.social',
+    id: overrides.id ?? nextId('live-social'),
+    type: 'live.social',
     timestamp: Date.now(),
     user: overrides.user === null ? null : makeTestUser(overrides.user),
     data: {
@@ -311,8 +312,8 @@ export interface TestJoinOverrides {
 /** Plain room join (member action 0); subscribes use {@link makeTestSubscribeEvent}. */
 export function makeTestJoinEvent(overrides: TestJoinOverrides = {}): JoinAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-join'),
-    type: 'tiktok.join',
+    id: overrides.id ?? nextId('live-join'),
+    type: 'live.join',
     timestamp: Date.now(),
     user: overrides.user === null ? null : makeTestUser(overrides.user),
     data: {
@@ -341,8 +342,8 @@ export interface TestRoomStatsOverrides {
 
 export function makeTestRoomStatsEvent(overrides: TestRoomStatsOverrides = {}): RoomStatsAutomationEvent {
   return {
-    id: overrides.id ?? nextId('tiktok-room-stats'),
-    type: 'tiktok.room_stats',
+    id: overrides.id ?? nextId('live-room-stats'),
+    type: 'live.room_stats',
     timestamp: Date.now(),
     data: {
       viewers: overrides.viewers ?? 128,
@@ -367,7 +368,7 @@ export interface TestConnectionOverrides {
 }
 
 export function makeTestConnectionEvent(
-  type: 'tiktok.connected' | 'tiktok.disconnected',
+  type: 'live.connected' | 'live.disconnected',
   overrides: TestConnectionOverrides = {},
 ): ConnectionAutomationEvent {
   return {
@@ -382,7 +383,7 @@ export function makeTestConnectionEvent(
 }
 
 export function makeTestConnectionEnvelope(
-  type: 'tiktok.connected' | 'tiktok.disconnected' = 'tiktok.connected',
+  type: 'live.connected' | 'live.disconnected' = 'live.connected',
   overrides?: TestConnectionOverrides,
 ): DomainEventEnvelope {
   return toLiveEnvelope(makeTestConnectionEvent(type, overrides));
@@ -450,17 +451,18 @@ export function makeTestPluginEmitEnvelope(overrides?: TestPluginEmitOverrides):
 
 /** Every built-in trigger the test hook can emulate. */
 export const TEST_EMULATABLE_TYPES = [
-  'tiktok.chat',
-  'tiktok.emote_chat',
-  'tiktok.gift',
-  'tiktok.like',
-  'tiktok.follow',
-  'tiktok.share',
-  'tiktok.social',
-  'tiktok.join',
-  'tiktok.room_stats',
-  'tiktok.connected',
-  'tiktok.disconnected',
+  'live.chat',
+  'live.emote_chat',
+  'live.gift',
+  'live.like',
+  'live.follow',
+  'live.share',
+  'live.social',
+  'live.join',
+  'live.subscription',
+  'live.room_stats',
+  'live.connected',
+  'live.disconnected',
   'points.awarded',
   'plugin.emit',
 ] as const;
@@ -486,37 +488,41 @@ export function makeTestEnvelopeFor(
 ): DomainEventEnvelope {
   const identity = { id: overrides.id, user: overrides.user };
   let envelope: DomainEventEnvelope;
-  switch (type) {
-    case 'tiktok.follow':
+  const topic = widgetTopic(type, overrides.data?.action);
+  switch (topic) {
+    case 'live.follow':
       envelope = makeTestFollowEnvelope(identity);
       break;
-    case 'tiktok.gift':
+    case 'live.gift':
       envelope = makeTestGiftEnvelope(identity);
       break;
-    case 'tiktok.chat':
+    case 'live.chat':
       envelope = makeTestChatEnvelope(identity);
       break;
-    case 'tiktok.emote_chat':
+    case 'live.emote_chat':
       envelope = makeTestEmoteChatEnvelope(identity);
       break;
-    case 'tiktok.share':
+    case 'live.share':
       envelope = makeTestShareEnvelope(identity);
       break;
-    case 'tiktok.join':
+    case 'live.subscription':
+      envelope = makeTestSubscribeEnvelope(identity);
+      break;
+    case 'live.join':
       envelope = makeTestJoinEnvelope(identity);
       break;
-    case 'tiktok.like':
+    case 'live.like':
       envelope = makeTestLikeEnvelope(identity);
       break;
-    case 'tiktok.social':
+    case 'live.social':
       envelope = makeTestSocialEnvelope(identity);
       break;
-    case 'tiktok.room_stats':
+    case 'live.room_stats':
       envelope = makeTestRoomStatsEnvelope({ id: overrides.id });
       break;
-    case 'tiktok.connected':
-    case 'tiktok.disconnected':
-      envelope = makeTestConnectionEnvelope(type, { id: overrides.id });
+    case 'live.connected':
+    case 'live.disconnected':
+      envelope = makeTestConnectionEnvelope(topic, { id: overrides.id });
       break;
     case 'points.awarded':
       envelope = makeTestPointsAwardedEnvelope({ id: overrides.id });

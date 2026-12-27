@@ -18,13 +18,13 @@ describe('event router', () => {
     const follow = routeLiveEvent(makeTestFollowEnvelope());
     expect(follow?.kind).toBe('follow');
     if (follow?.kind === 'follow') {
-      expect(follow.event.type).toBe(EVENT_KIND.tiktokFollow);
+      expect(follow.event.type).toBe(EVENT_KIND.liveFollow);
       expect(follow.event.data.action).toBe(1);
     }
     const gift = routeLiveEvent(makeTestGiftEnvelope());
     expect(gift?.kind).toBe('gift');
     if (gift?.kind === 'gift') {
-      expect(gift.event.type).toBe(EVENT_KIND.tiktokGift);
+      expect(gift.event.type).toBe(EVENT_KIND.liveGift);
       expect(gift.event.data.streakable).toBe(false);
     }
   });
@@ -33,20 +33,20 @@ describe('event router', () => {
     const chat = routeLiveEvent(makeTestChatEnvelope({ comment: 'hello' }));
     expect(chat?.kind).toBe('chat');
     if (chat?.kind === 'chat') {
-      expect(chat.event.type).toBe(EVENT_KIND.tiktokChat);
-      if (chat.event.type === EVENT_KIND.tiktokChat) {
+      expect(chat.event.type).toBe(EVENT_KIND.liveChat);
+      if (chat.event.type === EVENT_KIND.liveChat) {
         expect(chat.event.data.comment).toBe('hello');
       }
     }
     const share = routeLiveEvent(makeTestShareEnvelope());
     expect(share?.kind).toBe('share');
     if (share?.kind === 'share') {
-      expect(share.event.type).toBe(EVENT_KIND.tiktokShare);
+      expect(share.event.type).toBe(EVENT_KIND.liveShare);
     }
     const subscribe = routeLiveEvent(makeTestSubscribeEnvelope());
     expect(subscribe?.kind).toBe('subscribe');
     if (subscribe?.kind === 'subscribe') {
-      expect(subscribe.event.type).toBe('tiktok.join');
+      expect(subscribe.event.type).toBe('live.subscription');
       expect(subscribe.event.data.action).toBe(3);
     }
   });
@@ -55,7 +55,7 @@ describe('event router', () => {
     const like = routeLiveEvent(makeTestLikeEnvelope({ count: 7 }));
     expect(like?.kind).toBe('like');
     if (like?.kind === 'like') {
-      expect(like.event.type).toBe(EVENT_KIND.tiktokLike);
+      expect(like.event.type).toBe(EVENT_KIND.liveLike);
       expect(like.event.data.count).toBe(7);
     }
   });
@@ -67,7 +67,7 @@ describe('event router', () => {
 
   test('ignores gaps, unknown types, and malformed frames', () => {
     expect(routeLiveEvent(makeTestGapEnvelope())).toBeNull();
-    expect(routeLiveEvent({ topic: TOPIC.liveEvent, data: { eventType: EVENT_KIND.tiktokChat, event: null } })).toBeNull();
+    expect(routeLiveEvent({ topic: TOPIC.liveEvent, data: { eventType: EVENT_KIND.liveChat, event: null } })).toBeNull();
     expect(routeLiveEvent({ topic: TOPIC.liveEvent, data: {} })).toBeNull();
     expect(routeLiveEvent(null)).toBeNull();
     expect(routeLiveEvent({ type: 'pong' })).toBeNull();
@@ -103,5 +103,6 @@ test('a canonical join cannot grant a subscription even with the legacy member a
     return routeLiveEvent({ topic: TOPIC.liveEvent, data: { eventType: type, event } });
   }
   expect(route('live.join')).toBeNull();
+  expect(route('tiktok.join')?.kind).toBe('subscribe');
   expect(route('tiktok.subscribe')?.kind).toBe('subscribe');
 });

@@ -122,3 +122,14 @@ test('a WebView gift reaches the compiled template through the SDK', async ({ pa
   await expect(card).toContainText('Rose');
   await expect(card).toContainText('×2');
 });
+
+test('scripted preview receives its first follow and subsequent gift through the bridge', async ({ page }) => {
+  await page.goto('/overlay/#doc=fixture-scripted&demo=1');
+  await expect(page.locator('.fixture-card')).toContainText('bonus 3');
+  await page.evaluate(async () => {
+    if (!window.__tiktools || !window.__tiktoolsWidgetTest) throw Error('Missing widget bridge');
+    await window.__tiktools.ready;
+    window.__tiktoolsWidgetTest.emitSample('live.gift');
+  });
+  await expect(page.locator('.fixture-card')).toContainText('bonus 4');
+});

@@ -82,112 +82,63 @@ export function eventIdentity(event: AutomationEventLike): string {
   return event.platform ? JSON.stringify([event.platform, identity]) : identity;
 }
 
-export interface FollowAutomationEvent {
-  id: string;
-  type: 'tiktok.follow' | 'live.follow';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface FollowAutomationEvent extends AutomationEventLike {
+  type: 'live.follow';
   data: SocialAutomationData;
 }
 
-export interface GiftAutomationEvent {
-  platform?: string;
-  id: string;
-  type: 'tiktok.gift' | 'live.gift';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface GiftAutomationEvent extends AutomationEventLike {
+  type: 'live.gift';
   data: GiftAutomationData;
 }
 
-export interface ChatAutomationEvent {
-  id: string;
-  type: 'tiktok.chat' | 'live.chat';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface ChatAutomationEvent extends AutomationEventLike {
+  type: 'live.chat';
   data: ChatAutomationData;
 }
 
-export interface EmoteChatAutomationEvent {
-  id: string;
-  type: 'tiktok.emote_chat' | 'live.emote_chat';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface EmoteChatAutomationEvent extends AutomationEventLike {
+  type: 'live.emote_chat';
   data: EmoteChatAutomationData;
 }
 
-export interface ShareAutomationEvent {
-  id: string;
-  type: 'tiktok.share' | 'live.share';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface ShareAutomationEvent extends AutomationEventLike {
+  type: 'live.share';
   data: SocialAutomationData;
 }
 
-export interface JoinAutomationEvent {
-  id: string;
-  type: 'tiktok.join' | 'live.join' | 'tiktok.subscribe' | 'live.subscription';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface JoinAutomationEvent extends AutomationEventLike {
+  type: 'live.join' | 'live.subscription';
   data: MemberAutomationData;
 }
 
-export interface LikeAutomationEvent {
-  id: string;
-  type: 'tiktok.like' | 'live.like';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface LikeAutomationEvent extends AutomationEventLike {
+  type: 'live.like';
   data: LikeAutomationData;
 }
 
-export interface SocialAutomationEvent {
-  id: string;
-  type: 'tiktok.social' | 'live.social';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface SocialAutomationEvent extends AutomationEventLike {
+  type: 'live.social';
   data: SocialAutomationData;
 }
 
-export interface RoomStatsAutomationEvent {
-  id: string;
-  type: 'tiktok.room_stats' | 'live.room_stats';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface RoomStatsAutomationEvent extends AutomationEventLike {
+  type: 'live.room_stats';
   data: RoomStatsAutomationData;
 }
 
-export interface ConnectionAutomationEvent {
-  id: string;
-  type: 'tiktok.connected' | 'live.connected' | 'tiktok.disconnected' | 'live.disconnected';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
+export interface ConnectionAutomationEvent extends AutomationEventLike {
+  type: 'live.connected' | 'live.disconnected';
   data: ConnectionAutomationData;
 }
 
-export interface PointsAwardedAutomationEvent {
-  id: string;
+export interface PointsAwardedAutomationEvent extends AutomationEventLike {
   type: 'points.awarded';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
   data: PointsAwardedAutomationData;
 }
 
-export interface PluginEmitAutomationEvent {
-  id: string;
+export interface PluginEmitAutomationEvent extends AutomationEventLike {
   type: 'plugin.emit';
-  timestamp: number;
-  creator?: AutomationCreatorLike | null;
-  user?: AutomationUser | null;
   data: PluginEmitAutomationData;
 }
 

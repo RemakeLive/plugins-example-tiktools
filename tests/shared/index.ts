@@ -6,12 +6,12 @@ export const TOPIC = {
   "eventGap": "event.gap"
 } as const;
 export const EVENT_KIND = {
-  "tiktokChat": "tiktok.chat",
-  "tiktokGift": "tiktok.gift",
-  "tiktokLike": "tiktok.like",
-  "tiktokShare": "tiktok.share",
-  "tiktokFollow": "tiktok.follow",
-  "tiktokEmoteChat": "tiktok.emote_chat"
+  "liveChat": "live.chat",
+  "liveGift": "live.gift",
+  "liveLike": "live.like",
+  "liveShare": "live.share",
+  "liveFollow": "live.follow",
+  "liveEmoteChat": "live.emote_chat"
 } as const;
 export const FIXTURE_ID = {
   "room1": "room-1",

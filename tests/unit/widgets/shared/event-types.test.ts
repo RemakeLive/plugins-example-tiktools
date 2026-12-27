@@ -8,7 +8,7 @@ function event(overrides: Partial<AutomationEventLike> & { msgId?: string } = {}
   const { msgId, ...rest } = overrides;
   return {
     id: rest.id ?? 'envelope-1',
-    type: rest.type ?? EVENT_KIND.tiktokShare,
+    type: rest.type ?? EVENT_KIND.liveShare,
     timestamp: rest.timestamp ?? 1,
     creator: rest.creator,
     user: rest.user ?? null,
@@ -18,7 +18,7 @@ function event(overrides: Partial<AutomationEventLike> & { msgId?: string } = {}
 
 describe('eventIdentity', () => {
   test('keys on the upstream message id, not the minted envelope id', () => {
-    expect(eventIdentity(event({ msgId: '9007199254740993' }))).toBe(JSON.stringify(['', '', EVENT_KIND.tiktokShare, '9007199254740993']));
+    expect(eventIdentity(event({ msgId: '9007199254740993' }))).toBe(JSON.stringify(['', '', EVENT_KIND.liveShare, '9007199254740993']));
   });
 
   test('two emissions of the same message share one identity', () => {
@@ -36,14 +36,14 @@ describe('eventIdentity', () => {
   test('the room scopes the identity so two rooms cannot collide', () => {
     const roomA = event({ msgId: 'msg-5', creator: { uniqueId: 'c', roomId: FIXTURE_ID.roomA } });
     const roomB = event({ msgId: 'msg-5', creator: { uniqueId: 'c', roomId: 'room-b' } });
-    expect(eventIdentity(roomA)).toBe(JSON.stringify(['c', FIXTURE_ID.roomA, EVENT_KIND.tiktokShare, 'msg-5']));
-    expect(eventIdentity(roomB)).toBe(JSON.stringify(['c', 'room-b', EVENT_KIND.tiktokShare, 'msg-5']));
+    expect(eventIdentity(roomA)).toBe(JSON.stringify(['c', FIXTURE_ID.roomA, EVENT_KIND.liveShare, 'msg-5']));
+    expect(eventIdentity(roomB)).toBe(JSON.stringify(['c', 'room-b', EVENT_KIND.liveShare, 'msg-5']));
     expect(eventIdentity(roomA)).not.toBe(eventIdentity(roomB));
   });
 
   test('the same id on different event types stays distinct', () => {
-    const chat = event({ msgId: '42', type: EVENT_KIND.tiktokChat });
-    const emote = event({ msgId: '42', type: EVENT_KIND.tiktokEmoteChat });
+    const chat = event({ msgId: '42', type: EVENT_KIND.liveChat });
+    const emote = event({ msgId: '42', type: EVENT_KIND.liveEmoteChat });
     expect(eventIdentity(chat)).not.toBe(eventIdentity(emote));
   });
 
