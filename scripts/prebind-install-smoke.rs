@@ -311,12 +311,11 @@ fn main() {
     let root = root.path();
     let empty_bin = root.join("empty-bin");
 
-    // Remote-control declares a real minimum host feature level; every
-    // other fixture accepts the synthetic 0.4.0 compatibility floor.
-    let host = if mode == "remote-control" {
-        semver::Version::new(4, 2, 3)
-    } else {
-        semver::Version::new(0, 4, 0)
+    // Exercise each consumer at its declared minimum host feature level.
+    let host = match mode.as_str() {
+        "textintel" | "moderation" => semver::Version::new(4, 8, 0),
+        "remote-control" => semver::Version::new(4, 2, 3),
+        _ => semver::Version::new(0, 4, 0),
     };
     let installer = Installer::new(
         InstallerConfig {
@@ -452,35 +451,36 @@ fn main() {
                 status, "ready",
                 "textintel warmup must reach ready, got `{status}`: {message}"
             );
-            let enrich = serde_json::json!({
-                "type": "enrich",
-                "request": {
-                    "processorId": "textintel.analyze",
-                    "event": {
-                        "type": "tiktok.chat",
-                        "data": {"comment": "Hola como estas amigo"},
-                        "user": {"uniqueId": "viewer1", "nickname": "Viewer One"},
+            // Exercise the packaged process, including the mapping from
+            // the host envelope to the repetition window on cache hits.
+            for (call_id, platform, source, count) in [
+                ("first", "example.one", "1", 1),
+                ("other", "example.two", "2", 1),
+                ("retry", "example.one", "1", 1),
+                ("repeat", "example.one", "2", 2),
+                ("late-retry", "example.one", "1", 1),
+            ] {
+                let enrich = serde_json::json!({
+                    "type": "enrich",
+                    "request": {
+                        "processorId": "textintel.analyze",
+                        "event": {
+                            "type": "live.chat",
+                            "platform": platform,
+                            "id": call_id,
+                            "sourceEventId": source,
+                            "data": {"comment": "Hola como estas amigo"},
+                            "user": {"uniqueId": "viewer1", "nickname": "Viewer One"},
+                        },
                     },
-                },
-            });
-            let response = call(&mut driver, "enrich-1", enrich);
-            assert_eq!(
-                response.get("ok").and_then(|v| v.as_bool()),
-                Some(true),
-                "enrich failed: {response}"
-            );
-            let annotations = response
-                .pointer("/result/annotations")
-                .cloned()
-                .unwrap_or_default();
-            assert!(
-                !annotations
-                    .as_object()
-                    .map(|o| o.is_empty())
-                    .unwrap_or(true),
-                "annotations must be nonempty engine output: {annotations}"
-            );
-            println!("textintel enrich annotations present (attention evidence verified)");
+                });
+                let response = call(&mut driver, call_id, enrich);
+                assert_eq!(response["ok"], true, "enrich failed: {response}");
+                let evidence = &response["result"]["annotations"]["comment"]["repetition"];
+                assert_eq!(evidence["count"], count, "{call_id}: {response}");
+                assert_eq!(evidence["repeated"], count > 1, "{call_id}: {response}");
+            }
+            println!("textintel chat isolation and retry evidence verified");
             drop(driver);
 
             // Negative leg: one mutated provider byte must be refused with an

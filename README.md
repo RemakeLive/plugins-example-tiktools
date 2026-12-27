@@ -11,6 +11,7 @@ ships without any of them, and installs them like any other plugin (registry,
 | `plugins/sonicboom` | `sonicboom.server` | process + WebView UI | SonicBoom TTS: Rust backend (`backend/`), no-build Vue UI (`ui/`), UI-confined shared TS policy (`ui/src/shared/`) |
 | `plugins/tts` | `tts` | process | CLI-first local TTS embedded directly in the plugin; no server, HTTP, WebSocket, or auth |
 | `plugins/audio-process` | `audio.play.process` | process | Minimal Rust process plugin |
+| `plugins/moderation` | `moderation` | process | Neural chat moderation for LIVE providers |
 | `plugins/textintel` | `textintel` | process | Pre-filter event processor (local text intelligence) |
 | `plugins/hotkeys` | `hotkeys` | napi-vm | Global hotkeys through the `rdev-node` native addon |
 | `plugins/sonora` | `sonora` | process | Sonora music player: search and play, play, pause, next, previous |
@@ -214,14 +215,9 @@ clipboard copy and open the copied URL in headed Chromium.
 
 ### Developing against a local TikTools checkout
 
-To build the Rust plugins against unmerged SDK changes, override the git
-dependency without editing `Cargo.toml`:
-
-```bash
-cargo build --workspace \
-  --config 'patch."https://github.com/RemakeLive/tiktools-plugin-sdk.git".tiktools-plugin-sdk.path="../tiktools-plugin-sdk/crates/tiktools-plugin-sdk"' \
-  --config 'patch."https://github.com/RemakeLive/tiktools-plugin-sdk.git".tiktools-plugin-api.path="../tiktools-plugin-sdk/crates/tiktools-plugin-api"'
-```
+Make SDK changes in the SDK repository first. After they land, update both
+workspace pins and their lockfiles together. Use the same revision for
+provider builds and consumer tests.
 
 The SonicBoom host/plugin interop suite (`plugins/sonicboom/ui/tests/interop.spec.ts`)
 bundles the real TikTools WebView host shim; it runs when `TIKTOOLS_APP_DIR`
@@ -327,28 +323,14 @@ bun run bump -- patch vad --dry-run              # preview only
 ```
 
 A bump rewrites only the plugin's `plugin.json` version and its Rust test
-assertions (formatting-preserving). Afterwards: run `bun run check`,
-sync TikTools' fixtures (`bun scripts/sync-plugin-fixtures.ts` in the
-TikTools checkout), commit, then dispatch the workflow above with a new
-tag. The git tag remains only a container — bump the tag for every
-release that changes any plugin.
+assertions (formatting-preserving). Run the checks above, commit the
+changes, and dispatch the Release plugins workflow with a fresh tag.
 
-### Should artifacts be mirrored into TikTools-app?
+### Testing packaged plugins in TikTools
 
-No — mirror manifests, not binaries. TikTools already installs these
-plugins directly from this repository's GitHub releases (Plugins →
-Explore: type `owner/repo`; downloads are verified against
-`SHA256SUMS.txt`, releases merge by semver per plugin). Copying `.plugin`
-archives into the TikTools git tree would duplicate every release binary
-into history, drift from the published checksums, and add a second
-publication path to keep in sync for zero user benefit.
-
-What TikTools does mirror today is exactly the right layer: byte-exact
-copies of eight `plugin.json` manifests under `tests/fixtures/plugins/`,
-pins what host tests exercise, and is kept honest by
-`sync-plugin-fixtures.ts --check` in CI. If a future host test needs a
-packaged binary, fetch the pinned release asset (tag + checksum) in CI
-instead of committing it.
+Keep manifests and implementation tests in this repository. When a host
+test needs an existing package, use the release archive and verify its
+checksum before installation. Keep the downloaded files outside Git.
 
 ### Installing from GitHub
 

@@ -5,6 +5,10 @@ as **low**, **medium** or **high** severity in one local forward pass of the
 [d1-omni-600M decision model](https://huggingface.co/onnx-community/d1-omni-600M-ONNX),
 with no generated tokens and no network inference.
 
+Version 0.3 subscribes to `live.chat` on TikTools 4.8 and later. The
+configured moderation policy applies to every connected LIVE provider.
+Review the feed and speech settings before upgrading from version 0.2.
+
 ## How it works
 
 The plugin is the **decision middleware** of the text-intelligence pipeline.

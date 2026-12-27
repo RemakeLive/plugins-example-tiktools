@@ -17,9 +17,8 @@
  *      plugin's Rust tests.
  *
  * Plugin discovery is by directory scan (`plugins/<dir>/plugin.json`), so
- * adding a plugin needs no list edit here. After bumping, commit, sync the
- * TikTools fixtures (`bun scripts/sync-plugin-fixtures.ts` in TikTools),
- * then dispatch the Release plugins workflow with a fresh tag.
+ * adding a plugin needs no list edit here. After validation and merge,
+ * dispatch the Release plugins workflow with a fresh tag.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -187,7 +186,7 @@ async function main(argv: string[]): Promise<number> {
   }
   if (!dryRun) {
     console.log('next: bun run check && bun run test && cargo test --workspace --locked');
-    console.log('then: sync TikTools fixtures (bun scripts/sync-plugin-fixtures.ts in TikTools), commit, and dispatch the Release plugins workflow with a new tag.');
+    console.log('After merge, dispatch the Release plugins workflow with a new tag.');
   }
   return 0;
 }

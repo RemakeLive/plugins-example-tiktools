@@ -14,8 +14,62 @@ use tiktools_plugin_api::{DecisionActor, DecisionTarget, EventDecision};
 const MAX_TRACKED_COMMENTS: usize = 128;
 const PATTERN_COVERAGE_THRESHOLD: f64 = 0.6;
 
+/// Match the identity stamped on the automation envelope. Payload fields
+/// such as data.platform and user names cannot select another chat's window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Chat {
+    platform: String,
+    session: String,
+    connection: String,
+    creator: String,
+    room: String,
+}
+
+impl Chat {
+    fn from_event(event: &Value) -> Self {
+        let field = |path| {
+            event
+                .pointer(path)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        Self {
+            platform: field("/platform"),
+            session: field("/sessionId"),
+            connection: field("/connectionId"),
+            creator: field("/creator/uniqueId"),
+            room: field("/creator/roomId"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Observation {
+    Source(String),
+    Host(String),
+}
+
+impl Observation {
+    fn from_event(event: &Value) -> Option<Self> {
+        let id = |field: &str| {
+            event
+                .get(field)
+                .and_then(Value::as_str)
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_owned)
+        };
+        id("sourceEventId")
+            .map(Self::Source)
+            .or_else(|| id("id").map(Self::Host))
+    }
+}
+
 #[derive(Debug, Clone)]
 struct RecentComment {
+    chat: Chat,
+    observation: Option<Observation>,
+    assessment: RepetitionAssessment,
     key: String,
     user: String,
     at: Instant,
@@ -41,6 +95,17 @@ impl RepetitionTracker {
         window_seconds: u64,
         minimum_count: u64,
     ) -> RepetitionAssessment {
+        self.observe_event(&Value::Null, text, unique_id, window_seconds, minimum_count)
+    }
+
+    pub(crate) fn observe_event(
+        &mut self,
+        event: &Value,
+        text: &str,
+        unique_id: &str,
+        window_seconds: u64,
+        minimum_count: u64,
+    ) -> RepetitionAssessment {
         let now = Instant::now();
         let window = Duration::from_secs(window_seconds.max(1));
         while self
@@ -50,24 +115,42 @@ impl RepetitionTracker {
         {
             self.recent.pop_front();
         }
+        let chat = Chat::from_event(event);
+        let observation = Observation::from_event(event);
         let key = normalized_key(text);
         let user = unique_id.trim().to_owned();
-        let total_count = self.recent.iter().filter(|entry| entry.key == key).count() as u64 + 1;
-        let same_user_count = self
-            .recent
-            .iter()
-            .filter(|entry| entry.key == key && entry.user == user)
-            .count() as u64
-            + 1;
-        self.recent.push_back(RecentComment { key, user, at: now });
+        let mut total_count = 1;
+        let mut same_user_count = 1;
+        for entry in self.recent.iter().filter(|entry| entry.chat == chat) {
+            if observation.is_some() && entry.observation == observation {
+                // A retry must neither extend the window nor reinterpret the
+                // first message using evidence from later messages.
+                return entry.assessment;
+            }
+            if entry.key == key {
+                total_count += 1;
+                if entry.user == user {
+                    same_user_count += 1;
+                }
+            }
+        }
+        let assessment = RepetitionAssessment {
+            total_count,
+            same_user_count,
+            repeated: total_count >= minimum_count.max(2),
+        };
+        self.recent.push_back(RecentComment {
+            chat,
+            observation,
+            assessment,
+            key,
+            user,
+            at: now,
+        });
         while self.recent.len() > MAX_TRACKED_COMMENTS {
             self.recent.pop_front();
         }
-        RepetitionAssessment {
-            total_count,
-            same_user_count,
-            repeated: total_count.max(same_user_count) >= minimum_count.max(2),
-        }
+        assessment
     }
 }
 
@@ -210,7 +293,8 @@ pub fn repetition_tts_decision(event: &Value, enabled: bool) -> Option<EventDeci
         vec![DecisionTarget::Tts],
     );
     decision.reasons = reasons;
-    decision.evidence_refs = vec!["event.intel.providers.textintel.comment.repetitionEvidence".to_owned()];
+    decision.evidence_refs =
+        vec!["event.intel.providers.textintel.comment.repetitionEvidence".to_owned()];
     decision.confidence = Some(if repeated {
         0.9
     } else {
@@ -239,6 +323,86 @@ mod tests {
         assert_eq!(second.same_user_count, 1);
         let third = tracker.observe("hola hola", "user", 120, 2);
         assert_eq!(third.same_user_count, 2);
+    }
+
+    #[test]
+    fn each_chat_keeps_its_own_window_even_when_user_and_message_match() {
+        let mut tracker = RepetitionTracker::default();
+        let base = json!({
+            "platform": "a", "sessionId": "s", "connectionId": "c",
+            "creator": {"uniqueId": "creator", "roomId": "room"},
+            "sourceEventId": "1",
+        });
+        let mut record = |event: &Value| tracker.observe_event(event, "Hello", "viewer", 120, 2);
+        assert_eq!(record(&base).total_count, 1);
+        for field in [
+            "/platform",
+            "/connectionId",
+            "/sessionId",
+            "/creator/roomId",
+            "/creator/uniqueId",
+        ] {
+            let mut other = base.clone();
+            *other.pointer_mut(field).unwrap() = json!("b");
+            other["sourceEventId"] = json!("2");
+            let evidence = record(&other);
+            assert_eq!(evidence.total_count, 1, "{field}");
+            assert_eq!(evidence.same_user_count, 1, "{field}");
+        }
+
+        let mut second = base.clone();
+        second["sourceEventId"] = json!("2");
+        second["data"] = json!({"platform": "b", "roomId": "other"});
+        let evidence = record(&second);
+        assert_eq!(evidence.same_user_count, 2);
+        assert!(evidence.repeated);
+    }
+
+    #[test]
+    fn retries_preserve_the_original_assessment_and_do_not_use_another_slot() {
+        let mut tracker = RepetitionTracker::default();
+        let mut observe = |event| tracker.observe_event(&event, "Hello", "viewer", 120, 2);
+        let first = json!({"id":"one", "sourceEventId":"first"});
+        assert_eq!(observe(first.clone()).total_count, 1);
+        assert_eq!(
+            observe(json!({"id":"two", "sourceEventId":"first"})).total_count,
+            1
+        );
+        assert_eq!(
+            observe(json!({"id":"one", "sourceEventId":"second"})).total_count,
+            2
+        );
+        assert!(!observe(first).repeated);
+        // Host and source identifiers use separate namespaces.
+        assert_eq!(observe(json!({"id":"first"})).total_count, 3);
+        assert_eq!(
+            observe(json!({"id":"first", "sourceEventId":""})).total_count,
+            3
+        );
+        assert_eq!(tracker.recent.len(), 3);
+        tracker.clear();
+        assert_eq!(
+            tracker
+                .observe_event(&json!({"id":"first"}), "Hello", "viewer", 120, 2)
+                .total_count,
+            1
+        );
+    }
+
+    #[test]
+    fn the_history_limit_is_shared_by_all_streams() {
+        let mut tracker = RepetitionTracker::default();
+        for id in 0..MAX_TRACKED_COMMENTS + 1 {
+            let event = json!({"platform": id.to_string(), "id":"message"});
+            tracker.observe_event(&event, "Hello", "viewer", 120, 2);
+        }
+        assert_eq!(tracker.recent.len(), MAX_TRACKED_COMMENTS);
+        let expired = json!({"platform":"0", "id":"new"});
+        assert!(
+            !tracker
+                .observe_event(&expired, "Hello", "viewer", 120, 2)
+                .repeated
+        );
     }
 
     #[test]

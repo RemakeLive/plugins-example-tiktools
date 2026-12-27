@@ -130,7 +130,8 @@ impl Plugin for TextIntelPlugin {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let mut logs = Vec::new();
-        let (annotations, views) = self.processor.enrich_texts(
+        let (annotations, views) = self.processor.enrich_event(
+            &request.event,
             &request.settings,
             comment,
             nickname,
@@ -163,7 +164,7 @@ mod tests {
         let manifest = tiktools_plugin_api::manifest::PluginManifest::from_json_str(&source)
             .unwrap_or_else(|error| panic!("manifest should parse: {error}"));
         assert_eq!(manifest.id, "textintel");
-        assert_eq!(manifest.version.to_string(), "0.4.0");
+        assert_eq!(manifest.version.to_string(), "0.5.0");
         assert_eq!(manifest.processor_types.len(), 2);
         assert!(manifest
             .capabilities
@@ -178,6 +179,7 @@ mod tests {
             .iter()
             .any(|capability| capability == "ui.progress"));
         for processor in &manifest.processor_types {
+            assert_eq!(processor["eventTypes"], serde_json::json!(["live.chat"]));
             tiktools_plugin_api::manifest::validate_processor_type(processor)
                 .unwrap_or_else(|error| panic!("processor should validate: {error}"));
         }
