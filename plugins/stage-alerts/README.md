@@ -46,6 +46,16 @@ document, duration and event ID through `overlay.alert`. No network, filesystem,
 input hooks, native addons or account access are required. Never treat chat
 or saved settings as markup, component source or host commands.
 
+The plugin owns the portable 3D card in `shared/Alert.vue`. The WebView
+precompiles this reviewed component at build time. The `@tiktools/stage-alerts/visual`
+entry exports `createDisplay` and `alertStyles` for fixed browser displays and
+`alertProject(settings, kind, label)` for the editable Stage Engine document.
+The latter embeds just the selected mesh from the pinned Stage Gifts release.
+Local artwork overrides the built-in object on fixed displays. It stays in
+the local asset store and is never injected into editable source. A static
+symbol appears if WebGL 2 or decompression is unavailable. Hosts must call
+`clear()` on teardown and treat user-authored components as sandbox-only.
+
 The shared package contains the manifest and typed display adapter. The
 demo consumes it without the guest. The renderer uses Stage Engine's validated
 scene, Director, layer clock and motion tracks. The reviewed layers support text, a badge and a local static PNG up to
@@ -62,16 +72,17 @@ From this repository root with the pinned Bun and Chromium installed, run
 
 ```sh
 bun install --frozen-lockfile
+bun run build:stage-api
 bun run e2e:stage
 bun test plugins/stage-alerts/tests
 bunx tsc -p plugins/stage-alerts
 tiktools-plugin validate plugins/stage-alerts
 tiktools-plugin pack plugins/stage-alerts --out-dir dist/plugins
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.6.0.plugin
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.0.plugin
 # Linux with dbus-run-session, xvfb-run, xdotool and xclip
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.6.0.plugin --desktop /path/to/TikTools
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.0.plugin --desktop /path/to/TikTools
 # Linux with dbus-run-session, xvfb-run, xdotool, at-spi2-core, PyGObject and the Atspi 2.0 typelib
-/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.6.0.plugin --desktop /path/to/TikTools --inline
+/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.0.plugin --desktop /path/to/TikTools --inline
 bun plugins/stage-alerts/tests/recovery.ts /path/to/minimal-cloud /path/to/minimal-cloud-cli
 (cd plugins/stage-alerts && bun pm pack --destination ../../dist/plugins)
 ```

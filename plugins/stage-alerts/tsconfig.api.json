@@ -10,5 +10,5 @@
     "rewriteRelativeImportExtensions": true,
     "types": []
   },
-  "include": ["shared/index.ts"]
+  "include": ["shared/index.ts", "shared/visual.ts", "shared/compiled.d.ts"]
 }

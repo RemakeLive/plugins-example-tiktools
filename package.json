@@ -13,8 +13,8 @@
     "bump": "bun scripts/bump-plugins.ts",
     "widgets": "bun scripts/build-widgets.ts",
     "e2e:stage": "bun run build:stage && node plugins/stage-alerts/tests/webview.mjs",
-    "build:stage-api": "node node_modules/ts-native/bin/tsc -p plugins/stage-alerts/tsconfig.api.json && bun build plugins/stage-alerts/shared/index.ts --target=browser --packages=external --outfile=plugins/stage-alerts/lib/index.js",
-    "build:stage": "bun build plugins/stage-alerts/src/index.ts --target=browser --outdir=plugins/stage-alerts/dist && vite build --config plugins/stage-alerts/ui/vite.config.ts"
+    "build:stage-api": "bun scripts/build-stage-card.ts && node node_modules/ts-native/bin/tsc -p plugins/stage-alerts/tsconfig.api.json && bun build plugins/stage-alerts/shared/index.ts --target=browser --packages=external --outfile=plugins/stage-alerts/lib/index.js && bun build plugins/stage-alerts/shared/visual.ts --target=browser --packages=external --outfile=plugins/stage-alerts/lib/visual.js",
+    "build:stage": "bun scripts/build-stage-card.ts && bun build plugins/stage-alerts/src/index.ts --target=browser --outdir=plugins/stage-alerts/dist && vite build --config plugins/stage-alerts/ui/vite.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
@@ -31,6 +31,7 @@
     "vite": "^8.4.2",
     "animejs": "^5.0.1",
     "@vizejs/vite-plugin": "https://github.com/nglmercer/vize/releases/download/tiktools-vite-plugin-0.924.0-15027.1/vizejs-vite-plugin-0.924.0-tiktools.15027.1.tgz",
-    "@remakelive/stage-engine": "https://github.com/RemakeLive/stage-engine/releases/download/stage-engine-v0.1.1/remakelive-stage-engine-0.1.1.tgz"
+    "@remakelive/stage-engine": "https://github.com/RemakeLive/stage-engine/releases/download/stage-engine-v0.1.1/remakelive-stage-engine-0.1.1.tgz",
+    "@tiktools/stage-gifts": "https://github.com/RemakeLive/TikTools-site/releases/download/stage-gifts-v1.0.0/tiktools-stage-gifts-1.0.0.tgz"
   }
 }

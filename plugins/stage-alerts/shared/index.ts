@@ -1,7 +1,7 @@
 import { Director, createTracks, layerClock, sampleTracks, validateDocument, type Motion } from '@remakelive/stage-engine';
 import { command, definePluginApi } from '@tiktools/plugin-sdk/web';
 import { parseAlert, webAlert, toSignal, type OverlayAlert, type OverlaySignal } from '@tiktools/overlay-sdk';
-import { projectWinner } from './winner.js';
+import { winnerType, projectWinner } from './winner.js';
 import { imageBytes } from './images.js';
 export { projectStageAction, type StageEvent } from './action.ts';
 export { winnerType, projectWinner } from './winner.js';
@@ -102,6 +102,13 @@ export function styledAlert(settings: AlertSettings, event: unknown, preview = f
   if (signal) return alertFromSignal(settings, signal, preview);
 }
 
+export function sampleAlert(settings: AlertSettings, kind: AlertKind) {
+  const event = kind === 'winner'
+    ? { type: winnerType, data: { winnerId: 'Luna', winnerScore: 42 } }
+    : { type: 'live.' + kind, user: { nickname: 'Luna' }, data: { giftName: 'Rose', comment: 'Hello!' } };
+  return styledAlert(settings, { id: 'sample-' + kind, ...event }, true);
+}
+
 function style(kind: AlertKind, { accent, effect, badge, sound, volume, imageSize, position, image }: Presentation, alert: OverlayAlert): StyledAlert {
   return { ...alert, kind, accent, effect, badge, sound, volume, imageSize, position, image };
 }
@@ -149,7 +156,7 @@ export function sceneFor(alert: StyledAlert) {
   });
 }
 
-export function playStage(node: HTMLElement, alert: StyledAlert, still = false) {
+export function playStage(node: HTMLElement, alert: StyledAlert, still = false, onFrame?: (time: number) => void) {
   const director = new Director(sceneFor(alert));
   director.signal(alert.kind, { text: alert.text, kind: alert.kind, image: alert.image }, alert.eventId);
   const run = director.runs[0];
@@ -171,6 +178,7 @@ export function playStage(node: HTMLElement, alert: StyledAlert, still = false) 
       node.style.opacity = '0';
       return;
     }
+    onFrame?.(clock.time);
     if (!reduced && tracks) {
       node.style.opacity = String(sampleTracks(tracks.get('opacity') ?? [], clock) ?? 1);
       node.style.transform = 'translateY(' + (sampleTracks(tracks.get('y') ?? [], clock) ?? 0) + 'px)';
