@@ -270,6 +270,24 @@ Provider builds are online by default because the first ORT build must
 download its prebuilt runtime binaries; set `PREBIND_PROVIDER_OFFLINE=1`
 only for deliberate fully-cached rebuild verification.
 
+## Verify a LIVE processor release
+
+After publishing the matching desktop alpha, run **Verify LIVE processor
+release** from `main` with the lowercase SHA-256 digests of the reviewed
+Linux DEB and Windows NSIS installers. Use the values verified during the
+desktop release. Both jobs check the installer and the two native packages
+before installing anything. They run the existing Prebind probes, then start
+the installed desktop in an empty profile and check both workers and all
+four `live.chat` registrations over local IPC. No account or moderation model
+is needed. The workflow cannot publish a release.
+
+For a new candidate, update the desktop version, package names, asset IDs,
+SHA-256 pins and original packaging run in
+[`verify-live-processors.yml`](.github/workflows/verify-live-processors.yml).
+If the read-only token cannot access a draft, the original release artifacts
+must still be available and match the same digests. Run the check before
+they expire.
+
 ## Releases
 
 The **Release plugins** workflow (`.github/workflows/release.yml`) is manual:
