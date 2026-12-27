@@ -1,5 +1,10 @@
 # SonicBoom plugin
 
+Starting with version 1.1, the chat and gift templates use `live.chat`
+and `live.gift`. TikTools 4.8 supplies the provider ID that keeps both
+templates scoped to TikTok. Installing the update leaves your saved
+rules unchanged.
+
 ## Architecture
 
 The backend binary is a thin host adapter: the entire observer worker (speech

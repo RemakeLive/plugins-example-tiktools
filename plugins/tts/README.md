@@ -2,6 +2,11 @@
 
 A clean, CLI-first local text-to-speech plugin for TikTools.
 
+Starting with version 0.4, the chat command template uses `live.chat`
+and requires the provider ID that TikTools 4.8 adds to each event.
+New rules from this template only speak TikTok chat. Installing the
+update leaves your saved rules unchanged.
+
 This package implements the local Supertonic speech pipeline directly inside a
 TikTools process plugin. It is self-contained: installing TikTools and this
 `.plugin` package is enough, with no separate TTS application, server project,

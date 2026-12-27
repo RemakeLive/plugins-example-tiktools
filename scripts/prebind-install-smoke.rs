@@ -313,7 +313,7 @@ fn main() {
 
     // Exercise each consumer at its declared minimum host feature level.
     let host = match mode.as_str() {
-        "textintel" | "moderation" => semver::Version::new(4, 8, 0),
+        "textintel" | "moderation" | "tts" | "sonicboom" => semver::Version::new(4, 8, 0),
         "remote-control" => semver::Version::new(4, 2, 3),
         _ => semver::Version::new(0, 4, 0),
     };
