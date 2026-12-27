@@ -145,3 +145,32 @@ test('old three-scene checkpoints upgrade without accepting mixed components or 
   doc.stage.scenes[0] = doc.stage.scenes[1];
   expect(() => restore(doc, 'main')).toThrow();
 });
+
+test('browser documents round-trip through the native adapter without account data', async () => {
+  const { stageDocument, restoreStageDocument } = await import('../shared/index.ts');
+  const { portable, restore } = await import('../shared/portable.ts');
+  const settings = defaults();
+  settings.document = 'session-a';
+  settings.follow.message = 'Hola, {name}!';
+  settings.chat.seconds = 10;
+  const draft = { ...settings, privateField: 'host-only' };
+  const value = stageDocument(draft);
+  expect(value).toEqual(portable(settings));
+  expect(JSON.stringify(value)).not.toContain('host-only');
+  expect(restore(value, settings.document)).toEqual(settings);
+  expect(restoreStageDocument(portable(settings), settings.document)).toEqual(settings);
+  expect(() => restoreStageDocument(value, 'session-b')).toThrow();
+  settings.gift.message = ' ';
+  expect(() => stageDocument(settings)).toThrow();
+});
+
+test('browser interchange rejects artwork instead of losing it on the next save', async () => {
+  const { stageDocument, restoreStageDocument } = await import('../shared/index.ts');
+  const { portable } = await import('../shared/portable.ts');
+  const { pixel } = await import('./pixel.ts');
+  const settings = defaults();
+  settings.winner.image = pixel;
+  const value = portable(settings, () => {});
+  expect(() => stageDocument(settings)).toThrow('local asset store');
+  expect(() => restoreStageDocument(value, 'main')).toThrow('local asset store');
+});

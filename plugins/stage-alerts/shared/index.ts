@@ -5,6 +5,7 @@ import { projectWinner } from './winner.js';
 import { imageBytes } from './images.js';
 export { winnerType, projectWinner } from './winner.js';
 export { importImage } from './images.js';
+import { encodeStage, decodeStage } from './document.ts';
 import manifest from '../plugin.json';
 
 export const stageManifest = manifest;
@@ -211,3 +212,13 @@ export const stageApi = definePluginApi({
   },
   events: { alert: readEvent },
 });
+
+/** Portable overlay/v1 data for hosts without a local artwork store. */
+export function stageDocument(settings: AlertSettings) {
+  return encodeStage(settings);
+}
+
+/** Reject incompatible documents and references the browser cannot resolve. */
+export function restoreStageDocument(input: unknown, localId: string): AlertSettings {
+  return decodeStage(input, localId);
+}
