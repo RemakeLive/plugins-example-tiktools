@@ -2,11 +2,11 @@
   "schemaVersion": 2,
   "id": "textintel",
   "name": "Text Intelligence",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "tiktools",
   "license": "MIT",
   "engines": {
-    "tiktools": ">=0.3.3, <5.0.0"
+    "tiktools": ">=4.8.0, <5.0.0"
   },
   "categories": [
     "ai",

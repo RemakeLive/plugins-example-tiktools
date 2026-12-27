@@ -518,9 +518,10 @@ mod tests {
         let manifest = tiktools_plugin_api::manifest::PluginManifest::from_json_str(&source)
             .unwrap_or_else(|error| panic!("manifest should parse: {error}"));
         assert_eq!(manifest.id, "moderation");
-        assert_eq!(manifest.version.to_string(), "0.2.0");
+        assert_eq!(manifest.version.to_string(), "0.3.0");
         assert_eq!(manifest.processor_types.len(), 2);
         for processor in &manifest.processor_types {
+            assert_eq!(processor["eventTypes"], serde_json::json!(["live.chat"]));
             tiktools_plugin_api::manifest::validate_processor_type(processor)
                 .unwrap_or_else(|error| panic!("processor should validate: {error}"));
         }

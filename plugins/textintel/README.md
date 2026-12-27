@@ -89,6 +89,15 @@ which targets TTS and leaves feed/automation/points untouched. Its structured
 evidence is exposed at
 `event.intel.providers.textintel.comment.repetitionEvidence`.
 
+### Chat identity
+
+Text Intelligence 0.5 subscribes to `live.chat` on TikTools 4.8 and later.
+The repetition filter groups comments by platform, connection, session,
+creator and room. A retry within the window reuses the first assessment
+for that source event ID, falling back to the host event ID when the
+source omits one. Two different messages with identical text still count.
+The window holds up to 128 messages in total. Changing settings clears it.
+
 ## Failure semantics
 
 Processor failure, timeout, overload or invalid output fails open for the raw
@@ -99,14 +108,14 @@ than treating the message as allowed.
 
 ## Development
 
-Build and test against a local TikTools checkout containing the decision
-contract:
+Use the [pinned Prebind CLI](../../README.md) and run these commands at
+the repository root.
 
 ```bash
-cargo test --manifest-path plugins/textintel/Cargo.toml --lib \
-  --config 'patch."https://github.com/RemakeLive/tiktools-plugin-sdk.git".tiktools-plugin-sdk.path="/path/to/tiktools-plugin-sdk/crates/tiktools-plugin-sdk"' \
-  --config 'patch."https://github.com/RemakeLive/tiktools-plugin-sdk.git".tiktools-plugin-api.path="/path/to/tiktools-plugin-sdk/crates/tiktools-plugin-api"'
+bun scripts/providers.ts build textintel-engine
+bun scripts/providers.ts install textintel-engine
+cargo test --locked -p tiktools-textintel-plugin
 ```
 
-The upstream `textintel` revision is pinned deliberately in `Cargo.toml`.
-Review upstream diffs and repeat latency measurements before bumping it.
+The upstream `textintel` revision is pinned in the provider workspace.
+Review upstream changes and repeat latency measurements before bumping it.

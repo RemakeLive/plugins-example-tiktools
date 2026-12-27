@@ -305,6 +305,27 @@ impl TextIntelProcessor {
         unique_id: &str,
         logs: &mut Vec<String>,
     ) -> PluginResult<(Map<String, Value>, BTreeMap<String, TextView>)> {
+        self.enrich_event(
+            &Value::Null,
+            settings_value,
+            comment,
+            nickname,
+            unique_id,
+            logs,
+        )
+    }
+
+    /// Use the host envelope for repetition history, keeping the expensive
+    /// text analysis cache independent of the stream.
+    pub fn enrich_event(
+        &mut self,
+        event: &Value,
+        settings_value: &Value,
+        comment: &str,
+        nickname: &str,
+        unique_id: &str,
+        logs: &mut Vec<String>,
+    ) -> PluginResult<(Map<String, Value>, BTreeMap<String, TextView>)> {
         let settings = TextIntelSettings::from_value(settings_value);
         let digest = settings.digest();
         if self.settings_digest.as_deref() != Some(digest.as_str()) {
@@ -358,7 +379,8 @@ impl TextIntelProcessor {
                 .pointer("/obfuscation/repetitionScore")
                 .and_then(Value::as_f64)
                 .unwrap_or(0.0);
-            let assessment = self.repetition_tracker.observe(
+            let assessment = self.repetition_tracker.observe_event(
+                event,
                 &input,
                 unique_id,
                 settings.repetition_window_seconds,
@@ -637,6 +659,33 @@ mod tests {
                 &mut logs,
             )
             .unwrap();
+        assert_eq!(processor.comment_cache.len(), 1);
+    }
+
+    #[test]
+    fn cached_text_only_suppresses_speech_on_a_second_observation_in_the_same_chat() {
+        let mut processor = processor();
+        let mut suppresses = |platform, id| {
+            let event = json!({"platform":platform, "sourceEventId":id});
+            let (annotations, _) = processor
+                .enrich_event(
+                    &event,
+                    &settings_json(),
+                    "hola comunidad",
+                    "Viewer",
+                    "viewer",
+                    &mut Vec::new(),
+                )
+                .unwrap();
+            let enriched = json!({"intel":{"providers":{"textintel":annotations["provider"]}}});
+            crate::repetition_tts_decision(&enriched, true).is_some()
+        };
+        assert!(!suppresses("one", "a"));
+        assert!(!suppresses("two", "a"));
+        assert!(!suppresses("one", "a"));
+        assert!(suppresses("one", "b"));
+        assert!(!suppresses("two", "a"));
+        assert!(suppresses("two", "b"));
         assert_eq!(processor.comment_cache.len(), 1);
     }
 
