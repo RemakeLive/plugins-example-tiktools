@@ -20,7 +20,21 @@ try {
   await page.route('**/*', serveAsset);
   page.setDefaultTimeout(5000);
   await page.goto('http://localhost/index.html');
+  const rose = page.locator('[data-gift="rose"] canvas');
+  await rose.waitFor();
+  assert.equal(await page.locator('[data-stage]').count(), 1);
+  const canvas = await rose.elementHandle();
+  if (await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))) {
+    await page.locator('[data-gift="rose"] canvas[data-rendered="true"]').waitFor();
+  } else {
+    await page.locator('[data-gift="rose"] .token span').waitFor();
+  }
   await page.fill('#message', '<b>{name}</b> {gift}');
+  assert(await canvas.evaluate(node => node.isConnected), 'typing must not create a new WebGL context');
+  await page.selectOption('#motion', 'none');
+  await page.click('#preview');
+  assert.equal(await page.locator('#display').evaluate(node => node.getAnimations({ subtree: true }).length), 0);
+  assert(await page.locator('.stage-gift.still').isVisible());
   await page.selectOption('#motion', 'fade');
   await page.click('#save');
   await page.locator('output', { hasText: 'Saved' }).waitFor();
@@ -47,6 +61,7 @@ try {
   await page.setInputFiles('#image', { name: 'badge.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') });
   const art = winner.locator('img');
   await art.waitFor();
+  assert.equal(await winner.locator('canvas').count(), 0);
   await page.selectOption('#position', 'right');
   await page.selectOption('#image-size', '64');
   await page.check('#sound');
@@ -62,6 +77,7 @@ try {
   assert.equal(JSON.parse(exported).winner.volume, 25);
   await page.click('#remove');
   await art.waitFor({ state: 'hidden' });
+  await page.locator('[data-gift="coin"] canvas').waitFor();
   const file = { name: 'main.json', mimeType: 'application/json', buffer: exported };
   await page.setInputFiles('#import', { ...file, buffer: Buffer.from(JSON.stringify({
     ...JSON.parse(exported), document: 'wrong',

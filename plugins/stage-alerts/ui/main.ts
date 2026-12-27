@@ -3,9 +3,10 @@ import './style.css';
 import { PluginBroker } from '@tiktools/plugin-ui';
 import { createAlertAudio, overlayAction, webAlert } from '@tiktools/overlay-sdk';
 import { pluginPort } from '@tiktools/plugin-sdk/web';
-import { stageApi, accents, defaults, durations, effects, fromAction, kinds, parseSettings, playStage,
-  pluginId, styledAlert, importImage, positions, sizes, volumes, winnerType, type AlertKind, type StyledAlert } from '../shared/index.ts';
+import { stageApi, accents, defaults, durations, effects, fromAction, kinds, parseSettings,
+  pluginId, sampleAlert, importImage, positions, sizes, volumes, type AlertKind, type StyledAlert } from '../shared/index.ts';
 import { packProjects, projectValues, readProjects, type ProjectValues } from '../shared/projects.ts';
+import { alertStyles, createDisplay } from '../shared/visual.ts';
 import { localize, text, choice } from './language.ts';
 
 const broker = new PluginBroker();
@@ -75,7 +76,6 @@ revert.onclick = () => {
   picker.focus();
 };
 let kind: AlertKind = 'gift';
-let stop = () => {};
 let timer = 0;
 
 function field(id: string) {
@@ -84,13 +84,15 @@ function field(id: string) {
   return node;
 }
 
-const artwork = document.querySelector<HTMLImageElement>('[data-stage-art]')!;
+const sheet = document.createElement('style');
+sheet.textContent = alertStyles;
+document.head.append(sheet);
 const removeImage = document.querySelector<HTMLButtonElement>('#remove')!;
 const exportButton = document.querySelector<HTMLButtonElement>('#export')!;
 const importFile = field('import');
 const imageFile = field('image');
 const form = document.querySelector<HTMLFieldSetElement>('#editor')!;
-const card = document.querySelector('article')!;
+const display = createDisplay(document.querySelector<HTMLElement>('#display')!);
 const status = document.querySelector('output')!;
 const target = field('document');
 const message = field('message');
@@ -126,46 +128,26 @@ for (const option of volume.options) option.text += '%';
 for (const option of size.options) option.text += ' px';
 
 function render(alert: StyledAlert, still = false) {
-  stop();
   clearTimeout(timer);
-  card.hidden = false;
-  card.dataset.accent = alert.accent;
-  const label = card.querySelector('small')!;
-  artwork.hidden = !alert.image;
-  if (alert.image) artwork.src = alert.image;
-  else artwork.removeAttribute('src');
-  artwork.width = artwork.height = alert.imageSize;
-  label.hidden = !alert.badge;
-  label.textContent = choice(alert.kind);
-  card.querySelector('strong')!.textContent = alert.text;
-  stop = playStage(card, alert, still);
+  display.show(alert, choice(alert.kind), still);
   if (!still && !browser && alert.sound) {
     audioStatus.textContent = audio.play(alert.volume) ? '' : text('Press Play preview to enable audio.', 'Pulsa Probar para activar el sonido.');
   }
-  if (!still) timer = window.setTimeout(() => { stop(); card.hidden = true; }, alert.durationMs);
-}
-
-function sample() {
-  if (kind === 'winner') return styledAlert(draft, {
-    id: 'sample-winner', type: winnerType, data: { winnerId: 'Luna', winnerScore: 42 },
-  }, true);
-  return styledAlert(draft, { id: 'sample-' + kind, type: 'live.' + kind,
-    user: { nickname: 'Luna' }, data: { giftName: 'Rose', comment: 'Hello!' } }, true);
+  if (!still) timer = window.setTimeout(() => { display.clear(); }, alert.durationMs);
 }
 
 function preview(still: boolean, savedDocument = false) {
   projectState();
-  const alert = sample();
+  const alert = sampleAlert(draft, kind);
   if (alert && parseSettings(draft)) {
     render(alert, still);
     status.textContent = still ? '' : (savedDocument ? text('Saved · ', 'Guardado · ') : text('Preview · ', 'Prueba · ')) + draft.document;
-    const display = webAlert(alert);
-    if (!still && display && browser) {
-      void browser.call('preview', display).catch(() => { status.textContent = (savedDocument ? text('Saved. ', 'Guardado. ') : '') + text('Preview unavailable.', 'No se pudo reproducir la alerta.'); });
+    const projected = webAlert(alert);
+    if (!still && projected && browser) {
+      void browser.call('preview', projected).catch(() => { status.textContent = (savedDocument ? text('Saved. ', 'Guardado. ') : '') + text('Preview unavailable.', 'No se pudo reproducir la alerta.'); });
     }
   } else {
-    stop();
-    card.hidden = true;
+    display.clear();
     status.textContent = text('Check the document ID and messages for every event.', 'Revisa el ID del proyecto y los mensajes de cada evento.');
   }
 }
@@ -260,7 +242,7 @@ document.getElementById('preview')!.onclick = () => {
 };
 document.getElementById('save')!.onclick = async () => {
   const scene = parseSettings(draft);
-  if (!scene || !sample()) return preview(true);
+  if (!scene || !sampleAlert(draft, kind)) return preview(true);
   busy(true);
   try {
     if (browser) {
@@ -331,7 +313,7 @@ if (browser) {
     receive(data.event);
   });
 }
-window.addEventListener('pagehide', () => { stop(); clearTimeout(timer); audio.dispose(); browser?.dispose(); broker.dispose(); }, { once: true });
+window.addEventListener('pagehide', () => { display.clear(); clearTimeout(timer); audio.dispose(); browser?.dispose(); broker.dispose(); }, { once: true });
 localize(navigator.language);
 if (!standalone && !browser) broker.watchLocale(localize);
 void start();

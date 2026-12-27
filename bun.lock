@@ -11,6 +11,7 @@
         "@tiktools/plugin-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/plugin-sdk-v4.1.0/tiktools-plugin-sdk-4.1.0.tgz",
         "@tiktools/plugin-ui": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-sdk-v4.0.6-ui-v4.4.8/tiktools-plugin-ui-4.4.8.tgz",
         "@tiktools/plugin-ui-host": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-host-v4.4.8/tiktools-plugin-ui-host-4.4.8.tgz",
+        "@tiktools/stage-gifts": "https://github.com/RemakeLive/TikTools-site/releases/download/stage-gifts-v1.0.0/tiktools-stage-gifts-1.0.0.tgz",
         "@types/bun": "1.4.4",
         "@types/node": "^26.6.6",
         "@vizejs/vite-plugin": "https://github.com/nglmercer/vize/releases/download/tiktools-vite-plugin-0.924.0-15027.1/vizejs-vite-plugin-0.924.0-tiktools.15027.1.tgz",
@@ -129,6 +130,8 @@
     "@tiktools/plugin-ui": ["@tiktools/plugin-ui@https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-sdk-v4.0.6-ui-v4.4.8/tiktools-plugin-ui-4.4.8.tgz", { "dependencies": { "@remakelive/tour-engine": "https://github.com/RemakeLive/tour-engine/releases/download/v0.2.1/remakelive-tour-engine-0.2.1.tgz" }, "peerDependencies": { "vue": ">=3.4.0" } }, "sha512-R0F1IiaOR5dURi6d4Z1Y0ho4P0PA2jgS+jEamMqczee8ABLnaRTvEET6hmd0uWOAjkQMcCzFLueQWSnx7nXLjg=="],
 
     "@tiktools/plugin-ui-host": ["@tiktools/plugin-ui-host@https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-host-v4.4.8/tiktools-plugin-ui-host-4.4.8.tgz", {}, "sha512-87gL2cfDlNcr0C/mzbAz8+Wa+nFSId7BN8BUJT4zP9EP5Bf4nz7H+F1rU+TOmAIdKQoTYkFdXUEKVvnAP3ZifQ=="],
+
+    "@tiktools/stage-gifts": ["@tiktools/stage-gifts@https://github.com/RemakeLive/TikTools-site/releases/download/stage-gifts-v1.0.0/tiktools-stage-gifts-1.0.0.tgz", {}, "sha512-EtOTntxcPb9p6rf/doHoo/lE1tadEMdD3L0fLTgM5/abupM1zk7zqck9svxMBNGObXwwL2iqoao+vch3PFctFA=="],
 
     "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
 
