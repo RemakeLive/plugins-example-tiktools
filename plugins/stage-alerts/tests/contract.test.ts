@@ -10,6 +10,32 @@ const call = (config: Record<string, unknown>) => guest.call({
 });
 
 describe('Stage browser and guest contract', () => {
+  test('saved native rules project the same alert as current rules without rewriting the input', async () => {
+    for (const kind of ['gift', 'follow', 'chat'] as const) {
+      const source = {
+        ...event, type: 'tiktok.' + kind, platform: 'org.remakelive.tiktok',
+        match: { gift: 'Rose' }, data: { ...event.data, repeatCount: 4, comment: 'Hola' },
+      };
+      const config = { text: kind === 'gift' ? '{{match.gift}} × {{event.data.repeatCount}}' : '{{event.user.nickname}}' };
+      const result = await guest.call({ type: 'action', action: { typeId: overlayAction, config }, event: source });
+      expect(result.events).toEqual([{ type: 'overlay.alert',
+        data: projectStageAction(config, { ...source, type: 'live.' + kind }) }]);
+      expect(result.events[0].data.kind).toBe(kind);
+      expect(source.type).toBe('tiktok.' + kind);
+    }
+  });
+
+  test('historical topics require the native stamp and current SDK display data', () => {
+    const gift = { ...event, type: 'tiktok.gift' };
+    const config = { text: 'Gift' };
+    for (const platform of [undefined, null, 'org.remakelive.twitch']) {
+      expect(() => projectStageAction(config, { ...gift, platform })).toThrow('native TikTok');
+    }
+    expect(() => projectStageAction(config, {
+      ...gift, platform: 'org.remakelive.tiktok', data: { ...event.data, isHistory: true },
+    })).toThrow('current LIVE');
+  });
+
   for (const template of templates) {
     test(template.id + ' delivers only display data to the selected document', async () => {
       for (const locale of Object.values(translations)) {
