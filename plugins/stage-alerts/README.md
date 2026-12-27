@@ -36,7 +36,12 @@ saved action to the display name, use `{{ event.user.nickname }}`.
 
 The manifest is the source of actions, triggers, fields, localized templates
 and the output event. The guest resolves the declared viewer, gift and chat
-display paths once using the SDK projection. It publishes only the kind, text,
+display paths once using the SDK projection. Browser hosts can call the same pure `projectStageAction(config, event)`
+function to validate a preview without executing a guest. Gift messages support
+`{{ event.data.repeatCount }}`. The `{{ match.gift }}` shortcut only accepts a
+capture identical to the projected gift name. Other captures, globals and
+undeclared fields are rejected. Omitting the target selects `main`, while an
+explicitly empty ID is invalid. The guest publishes only the kind, text,
 document, duration and event ID through `overlay.alert`. No network, filesystem,
 input hooks, native addons or account access are required. Never treat chat
 or saved settings as markup, component source or host commands.

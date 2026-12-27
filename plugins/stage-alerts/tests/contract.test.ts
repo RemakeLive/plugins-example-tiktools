@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { Director, createTracks, layerClock, sampleTracks } from '@remakelive/stage-engine';
 import { overlayAction } from '@tiktools/overlay-sdk';
 import guest from '../src/index.ts';
-import { winnerType, defaults, fromAction, parseSettings, sceneFor, styledAlert, templates, translations } from '../shared/index.ts';
+import { projectStageAction, winnerType, defaults, fromAction, parseSettings, sceneFor, styledAlert, templates, translations } from '../shared/index.ts';
 
 const event = { type: 'live.gift', id: 'gift-42', user: { uniqueId: 'Luna' }, data: { giftName: 'Rose' } };
 const call = (config: Record<string, unknown>) => guest.call({
@@ -23,6 +23,7 @@ describe('Stage browser and guest contract', () => {
         action: { ...action, config: { ...action.config, document: 'main' } } });
       const output = result.events[0];
       expect(output.type).toBe('overlay.alert');
+      expect(projectStageAction({ ...action.config, document: 'main' }, source)).toEqual(output.data);
       expect(JSON.stringify(output.data)).not.toContain('never forwarded');
       expect(fromAction({ ...defaults(), document: 'another' }, output.data)).toBeUndefined();
       const alert = fromAction(defaults(), output.data);
@@ -62,9 +63,21 @@ describe('Stage browser and guest contract', () => {
     expect(saved.events[0].data.text).toBe(user.uniqueId);
   });
 
+  test('shares only the projected gift count and a matching public gift label with previews', async () => {
+    const config = { text: '{{match.gift}} × {{event.data.repeatCount}}' };
+    const source = { ...event, data: { ...event.data, repeatCount: 4 }, match: { gift: 'Rose' } };
+    const preview = projectStageAction(config, source);
+    expect(preview).toMatchObject({ text: 'Rose × 4', document: 'main', durationMs: 5000 });
+    const result = await guest.call({ type: 'action', event: source, action: { typeId: overlayAction, config } });
+    expect(result.events[0].data).toEqual(preview);
+    expect(() => projectStageAction(config, { ...source, match: { gift: 'private' } })).toThrow();
+    expect(() => projectStageAction({ text: '{{match.other}}' }, source)).toThrow();
+  });
+
   test('rejects unsupported fields, targets, durations and oversized UTF-8 text', async () => {
     for (const bad of [{ document: '../other' }, { text: '🌹'.repeat(129) },
       { durationMs: '0' }, { durationMs: 60001 }, { text: '{{ globals.private }}' }]) {
+      expect(() => projectStageAction({ text: 'hello', ...bad }, event)).toThrow();
       await expect(call({ text: 'hello', ...bad })).rejects.toThrow();
     }
   });
