@@ -4,9 +4,18 @@ import { projectLive } from '@tiktools/overlay-sdk';
 export interface StageEvent {
   id?: string;
   type?: string;
+  platform?: unknown;
   user?: unknown;
   data?: unknown;
   match?: unknown;
+}
+
+// Older saved rules retain their spelling for filters and captures. Only
+// translate the host-stamped display input, never the rule or its identity.
+function displayEvent(event?: StageEvent) {
+  if (!event?.type?.startsWith('tiktok.')) return event;
+  if (event.platform !== 'org.remakelive.tiktok') throw new Error('Expected a native TikTok event');
+  return { ...event, type: event.type.replace(/^tiktok\./, 'live.') };
 }
 
 // Pure projection shared by browser previews and the guest. No host effects.
@@ -18,8 +27,9 @@ export function projectStageAction(config: Record<string, unknown>, event?: Stag
   }
   const winner = projectWinner(event);
   if (event?.type === winnerType && !winner) throw new Error('Invalid ranking winner');
-  const live = projectLive({ topic: 'live.event', data: { event } })?.data.event;
-  if (event?.type?.startsWith('live.') && !live) throw new Error('Expected a current LIVE event');
+  const display = displayEvent(event);
+  const live = projectLive({ topic: 'live.event', data: { event: display } })?.data.event;
+  if (display?.type?.startsWith('live.') && !live) throw new Error('Expected a current LIVE event');
   if (typeof template !== 'string' || template.length > 512) throw new Error('Invalid alert template');
   // Resolve only the declared display paths, in a single pass. Never
   // expand tokens in a viewer's message or read globals, secrets or raw data.
@@ -49,6 +59,6 @@ export function projectStageAction(config: Record<string, unknown>, event?: Stag
   }
   const eventId = event?.id;
   if (typeof eventId !== 'string' || !eventId.trim() || eventId.length > 256) throw new Error('Missing event identity');
-  const kind = winner ? 'winner' : event?.type === 'live.gift' ? 'gift' : event?.type === 'live.follow' ? 'follow' : 'chat';
+  const kind = winner ? 'winner' : live?.type === 'live.gift' ? 'gift' : live?.type === 'live.follow' ? 'follow' : 'chat';
   return { document, text: text.trim(), eventId, durationMs: duration, kind } as const;
 }

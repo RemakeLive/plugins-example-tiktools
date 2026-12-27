@@ -30,6 +30,11 @@ Closing a page stops playback. Disabled plugins leave existing rules in place.
 
 ## Contract
 
+Saved TikTok rules can retain their historical gift, follow and chat triggers.
+Stage accepts those inputs with the native provider stamp and applies the
+same SDK display checks as for current LIVE events. Existing filters and
+captures stay in the host.
+
 New templates display the viewer nickname when available. Previously saved
 `{{ event.user.uniqueId }}` fields still request the identifier. To switch a
 saved action to the display name, use `{{ event.user.nickname }}`.
@@ -78,11 +83,11 @@ bun test plugins/stage-alerts/tests
 bunx tsc -p plugins/stage-alerts
 tiktools-plugin validate plugins/stage-alerts
 tiktools-plugin pack plugins/stage-alerts --out-dir dist/plugins
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.0.plugin
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.1.plugin
 # Linux with dbus-run-session, xvfb-run, xdotool and xclip
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.0.plugin --desktop /path/to/TikTools
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.1.plugin --desktop /path/to/TikTools
 # Linux with dbus-run-session, xvfb-run, xdotool, at-spi2-core, PyGObject and the Atspi 2.0 typelib
-/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.0.plugin --desktop /path/to/TikTools --inline
+/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.1.plugin --desktop /path/to/TikTools --inline
 bun plugins/stage-alerts/tests/recovery.ts /path/to/minimal-cloud /path/to/minimal-cloud-cli
 (cd plugins/stage-alerts && bun pm pack --destination ../../dist/plugins)
 ```
