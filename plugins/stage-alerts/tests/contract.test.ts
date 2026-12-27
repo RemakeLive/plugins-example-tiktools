@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { Director, createTracks, layerClock, sampleTracks } from '@remakelive/stage-engine';
 import { overlayAction } from '@tiktools/overlay-sdk';
+import { NATIVE_PROVIDER, widgetTopic } from '../../../src/widgets/shared/widget-topic.ts';
+import { displayEvent } from '../shared/action.ts';
 import guest from '../src/index.ts';
 import { projectStageAction, winnerType, defaults, fromAction, parseSettings, sceneFor, styledAlert, templates, translations } from '../shared/index.ts';
 
@@ -10,6 +12,46 @@ const call = (config: Record<string, unknown>) => guest.call({
 });
 
 describe('Stage browser and guest contract', () => {
+  test('the browser package and guest advertise the same version', async () => {
+    const manifest = await Bun.file(import.meta.dir + '/../plugin.json').json();
+    const pkg = await Bun.file(import.meta.dir + '/../package.json').json();
+    expect(pkg.version).toBe(manifest.version);
+  });
+
+  test('historical member and viewer events share the widget projection in the browser and guest', async () => {
+    const config = { text: '{{ event.user.nickname }}' };
+    for (const [type, action] of [
+      ['tiktok.subscribe', 0], ['tiktok.join', 3], ['tiktok.join', 0],
+      ['tiktok.like', 0], ['tiktok.share', 0], ['tiktok.emote_chat', 0],
+    ] as const) {
+      const source = { ...event, platform: NATIVE_PROVIDER, type, data: { action } };
+      const canonical = { ...source, platform: 'other.provider', type: widgetTopic(type, action) };
+      expect(displayEvent(source)?.type).toBe(canonical.type);
+      expect(displayEvent(canonical)).toBe(canonical);
+      const expected = projectStageAction(config, canonical);
+      expect(expected.text).toBe('Luna');
+      expect(projectStageAction(config, source)).toEqual(expected);
+      const result = await guest.call({ type: 'action', action: { typeId: overlayAction, config }, event: source });
+      expect(result.events).toEqual([{ type: 'overlay.alert', data: expected }]);
+      expect(source.type).toBe(type);
+      expect(() => projectStageAction(config, { ...source, platform: 'other.provider' })).toThrow('native TikTok');
+    }
+  });
+
+  test('reserved event names cannot invent aliases or turn a plugin event into a viewer', async () => {
+    const config = { text: 'Ready' };
+    for (const type of ['tiktok.subscription', 'tiktok.chat.extra', 'tiktok.connected', 'live.subscribe']) {
+      const source = { ...event, type, platform: NATIVE_PROVIDER };
+      expect(() => projectStageAction(config, source)).toThrow('LIVE event');
+      await expect(guest.call({ type: 'action', action: { typeId: overlayAction, config }, event: source }))
+        .rejects.toThrow('LIVE event');
+    }
+    const custom = { ...event, type: 'example.tiktok.chat' };
+    expect(displayEvent(custom)).toBe(custom);
+    expect(projectStageAction(config, custom).text).toBe('Ready');
+    expect(() => projectStageAction({ text: '{{ event.user.nickname }}' }, custom)).toThrow('Unsupported display field');
+  });
+
   test('saved native rules project the same alert as current rules without rewriting the input', async () => {
     for (const kind of ['gift', 'follow', 'chat'] as const) {
       const source = {

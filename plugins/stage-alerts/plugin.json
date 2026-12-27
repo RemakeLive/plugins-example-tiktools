@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "id": "tiktools.stage-alerts",
   "name": "Stage Alerts",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "publisher": "tiktools",
   "license": "MIT",
   "engines": {

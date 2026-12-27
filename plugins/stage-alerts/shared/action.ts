@@ -10,12 +10,29 @@ export interface StageEvent {
   match?: unknown;
 }
 
-// Older saved rules retain their spelling for filters and captures. Only
-// translate the host-stamped display input, never the rule or its identity.
-function displayEvent(event?: StageEvent) {
+// Only historical topics with an overlay SDK projection are display inputs.
+// A similar suffix alone does not establish a historical event name.
+const nativeTopics = new Map([
+  ['tiktok.chat', 'live.chat'],
+  ['tiktok.emote_chat', 'live.emote_chat'],
+  ['tiktok.gift', 'live.gift'],
+  ['tiktok.like', 'live.like'],
+  ['tiktok.follow', 'live.follow'],
+  ['tiktok.share', 'live.share'],
+  ['tiktok.join', 'live.join'],
+  ['tiktok.subscribe', 'live.subscription'],
+]);
+
+// Older saved rules retain their spelling for filters and captures.
+export function displayEvent(event?: StageEvent) {
   if (!event?.type?.startsWith('tiktok.')) return event;
   if (event.platform !== 'org.remakelive.tiktok') throw new Error('Expected a native TikTok event');
-  return { ...event, type: event.type.replace(/^tiktok\./, 'live.') };
+  const type = nativeTopics.get(event.type);
+  if (!type) throw new Error('Unsupported historical LIVE event');
+  const { data } = event;
+  // Early TikTok member frames carried a subscription as join action 3.
+  const subscribed = type === 'live.join' && data && typeof data === 'object' && 'action' in data && data.action === 3;
+  return { ...event, type: subscribed ? 'live.subscription' : type };
 }
 
 // Pure projection shared by browser previews and the guest. No host effects.
