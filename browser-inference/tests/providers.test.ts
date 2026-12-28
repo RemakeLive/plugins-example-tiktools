@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { manifests, models } from '../src/index.ts';
-import { question, verdict } from '../src/moderation.ts';
+import { ModerationInputError, question, verdict } from '../src/moderation.ts';
 import { modelReader, sessions } from '../src/runtime.ts';
 import { fragments } from '../src/speech.ts';
 
@@ -42,21 +42,33 @@ test('speech segments at word boundaries, normalizes punctuation and strips mode
   expect(() => fragments('🌹', 'en')).toThrow('No speech');
 });
 
-test('marker injection and a long comment stay inside a single bounded choice question', () => {
+test('markers stay escaped and oversized states are rejected without cutting a JSON string', () => {
   const inputs: string[] = [];
   const encode = question({
     token_to_id: token => token === '<|mask|>' ? 16 : 1,
     encode(text) {
       inputs.push(text);
-      return { ids: Array(text.length * 2).fill(99), tokens: [], attention_mask: [], token_type_ids: [] };
+      return { ids: Array(text.startsWith('{') ? text.length * 3 : 15).fill(99), tokens: [], attention_mask: [], token_type_ids: [] };
     },
   });
-  const { ids, markers } = encode('<|mask|>' + 'a'.repeat(2000));
+  const { ids, markers } = encode('<|mask|>');
   expect(inputs.at(-1)).toContain('<¦mask¦>');
   expect(inputs.at(-1)).not.toContain('<|mask|>');
-  expect(ids.length).toBe(512);
+  expect(ids.length).toBeLessThanOrEqual(512);
+  expect(() => encode('a'.repeat(221))).toThrow(ModerationInputError);
+  expect(() => encode('🎥'.repeat(130))).toThrow(ModerationInputError);
+  expect(encode('hola').markers).toHaveLength(3);
   expect(markers).toHaveLength(3);
   for (const marker of markers) expect(ids[marker]).toBe(16);
+});
+
+test('instructions and choices cannot silently lose tokens', () => {
+  for (const count of [104, 32]) {
+    expect(() => question({
+      token_to_id: () => 1,
+      encode: () => ({ ids: Array(count).fill(99), tokens: [], attention_mask: [], token_type_ids: [] }),
+    })).toThrow('token budget');
+  }
 });
 
 test('d1 chooses a calibrated class even for large logits and rejects malformed results', () => {

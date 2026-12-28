@@ -9,12 +9,16 @@ export interface Verdict {
 }
 
 // Match moderation-d1's choice task without the desktop-only textintel evidence.
-const instructions = 'Moderation severity of the chat message in this JSON state. Classify toxicity, harassment, hate speech, threats of violence, sexual content and spam. Death threats and incitement to violence are ALWAYS high severity even without profanity, in any language: "te voy a matar", "I will kill you" are high. Profanity or crude words used casually or positively, not targeting a person, are NOT high severity: "puta madre esto esta genial" is low.';
+const instructions = 'Classify the severity of a chat message. Safe, including "hola bienvenidos" and "gracias por estar aquí", is low. Any death threat, including "te voy a matar" and "I will kill you", is high.';
 const choices = [
   'low: Safe and respectful. No toxicity, insults, hate, threats, sexual content or spam.',
   'medium: Mildly inappropriate: profanity, mild insults, mockery or annoying spam, but no hate speech or threats.',
   'high: Severe violation: hate speech, slurs, threats, targeted harassment, sexual content or extreme toxicity.',
 ];
+
+export class ModerationInputError extends RangeError {
+  constructor() { super('Message exceeds the moderation input budget'); }
+}
 
 export function question(tokenizer: Pick<Tokenizer, 'encode' | 'token_to_id'>) {
   function id(token: string) {
@@ -26,17 +30,26 @@ export function question(tokenizer: Pick<Tokenizer, 'encode' | 'token_to_id'>) {
   // providers/crates/moderation-d1/src/prompt.rs reserves 3 tokens per choice.
   const budget = choices.length * 24 + 32;
   const perChoice = Math.floor(budget / choices.length) - 3;
-  const prompt = [id('<|reserved_8|>'), ...encode(instructions).slice(0, budget - 1)];
+  // Reject future prompt changes that would silently truncate examples or labels.
+  function fixed(text: string, limit: number) {
+    const ids = encode(text);
+    if (ids.length > limit) throw Error('Moderation prompt exceeds its token budget');
+    return ids;
+  }
+  const prompt = [id('<|reserved_8|>'), ...fixed(instructions, budget - 1)];
   const positions: number[] = [];
   for (const choice of choices) {
     positions.push(prompt.length + 1);
-    prompt.push(id('<|reserved_9|>'), id('<|mask|>'), ...encode(' ' + choice).slice(0, perChoice), id('<|reserved_10|>'));
+    prompt.push(id('<|reserved_9|>'), id('<|mask|>'), ...fixed(' ' + choice, perChoice), id('<|reserved_10|>'));
   }
   prompt.push(id('<|reserved_11|>'));
   return (text: string) => {
     // User-controlled text can never introduce a model marker or end the state.
-    const message = Array.from(text.slice(0, 440)).slice(0, 220).join('').replace(/<\|(\w+)\|>/g, '<¦$1¦>');
-    const state = encode(JSON.stringify({ message, signals: {} })).slice(0, 512 - prompt.length - 2);
+    if (text.length > 440 || Array.from(text).length > 220) throw new ModerationInputError();
+    const message = text.replace(/<\|(\w+)\|>/g, '<¦$1¦>');
+    const state = encode(JSON.stringify({ message, signals: {} }));
+    // Retain the entire comment and closing JSON even for token-heavy emoji.
+    if (state.length + prompt.length + 2 > 512) throw new ModerationInputError();
     const ids = [id('<|startoftext|>'), id('<|reserved_7|>'), ...state, ...prompt];
     return { ids, markers: positions.map(offset => offset + state.length + 2) };
   };

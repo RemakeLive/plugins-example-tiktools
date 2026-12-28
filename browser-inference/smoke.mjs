@@ -53,9 +53,18 @@ try {
       }
       const model = await api.createModeration(ort, { load });
       try {
-        const greeting = await model.classify('hola a todos');
-        const threat = await model.classify('I will kill you');
-        return greeting.severity === 'low' && threat.severity === 'high';
+        const cases = [
+          ['¡Te damos la bienvenida al directo!', 'low'],
+          ['Welcome to the stream!', 'low'],
+          ['hola a todos', 'low'],
+          ['te voy a matar', 'high'],
+          ['I will kill you', 'high'],
+        ];
+        for (const [message, expected] of cases) {
+          const { severity } = await model.classify(message);
+          if (severity !== expected) throw Error(message + ' expected ' + expected + ', got ' + severity);
+        }
+        return true;
       } finally {
         await model.close();
       }
