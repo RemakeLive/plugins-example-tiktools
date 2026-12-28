@@ -5,8 +5,8 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "check": "bun scripts/check.ts",
-    "test": "bun run build:stage && bun test plugins/stage-alerts/tests && bun test plugins/sonicboom/ui/src plugins/remote-control/ui/src plugins/hotkeys/tests scripts/release scripts/bump-plugins.test.ts && bun test tests/unit/widgets tests/bun/widgets && bun run widgets",
-    "typecheck": "vue-tsc --noEmit -p plugins/sonicboom/ui/tsconfig.json && vue-tsc --noEmit -p plugins/remote-control/ui/tsconfig.json && tsc --noEmit -p plugins/hotkeys/tsconfig.json && vue-tsc --noEmit -p plugins/tts/ui/tsconfig.json && vue-tsc -p src/widgets/tsconfig.json && node node_modules/ts-native/bin/tsc -p plugins/stage-alerts && bun run build:stage-api",
+    "test": "bun run build:stage && bun test browser-inference/tests plugins/stage-alerts/tests && bun test plugins/sonicboom/ui/src plugins/remote-control/ui/src plugins/hotkeys/tests scripts/release scripts/bump-plugins.test.ts && bun test tests/unit/widgets tests/bun/widgets && bun run widgets",
+    "typecheck": "vue-tsc --noEmit -p plugins/sonicboom/ui/tsconfig.json && vue-tsc --noEmit -p plugins/remote-control/ui/tsconfig.json && tsc --noEmit -p plugins/hotkeys/tsconfig.json && vue-tsc --noEmit -p plugins/tts/ui/tsconfig.json && vue-tsc -p src/widgets/tsconfig.json && node node_modules/ts-native/bin/tsc -p plugins/stage-alerts && bun run build:stage-api && bun run build:inference",
     "test:local": "bun run check && bun run test && bun run typecheck && bun run e2e:sonicboom && cargo test --workspace --locked",
     "build:hotkeys": "tsc -p plugins/hotkeys/tsconfig.json",
     "e2e:sonicboom": "bun plugins/sonicboom/ui/tests/prepare-stage.ts && playwright test --config plugins/sonicboom/ui/playwright.config.ts",
@@ -14,9 +14,11 @@
     "widgets": "bun scripts/build-widgets.ts",
     "e2e:stage": "bun run build:stage && node plugins/stage-alerts/tests/webview.mjs",
     "build:stage-api": "bun scripts/build-stage-card.ts && node node_modules/ts-native/bin/tsc -p plugins/stage-alerts/tsconfig.api.json && bun build plugins/stage-alerts/shared/index.ts --target=browser --packages=external --outfile=plugins/stage-alerts/lib/index.js && bun build plugins/stage-alerts/shared/visual.ts --target=browser --packages=external --outfile=plugins/stage-alerts/lib/visual.js",
-    "build:stage": "bun scripts/build-stage-card.ts && bun build plugins/stage-alerts/src/index.ts --target=browser --outdir=plugins/stage-alerts/dist && vite build --config plugins/stage-alerts/ui/vite.config.ts"
+    "build:stage": "bun scripts/build-stage-card.ts && bun build plugins/stage-alerts/src/index.ts --target=browser --outdir=plugins/stage-alerts/dist && vite build --config plugins/stage-alerts/ui/vite.config.ts",
+    "build:inference": "node node_modules/ts-native/bin/tsc -p browser-inference && bun build browser-inference/src/index.ts browser-inference/src/models.ts --target=browser --packages=external --outdir=browser-inference/lib --splitting"
   },
   "devDependencies": {
+    "@huggingface/tokenizers": "0.3.0",
     "@playwright/test": "1.64.1",
     "@tiktools/plugin-ui-host": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-host-v4.4.8/tiktools-plugin-ui-host-4.4.8.tgz",
     "@tiktools/overlay-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.2.0/tiktools-overlay-sdk-0.2.0.tgz",
