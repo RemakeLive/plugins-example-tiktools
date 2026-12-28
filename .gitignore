@@ -20,3 +20,4 @@ providers/target/
 providers/dist/
 plugins/stage-alerts/dist/
 plugins/stage-alerts/lib/
+browser-inference/lib/

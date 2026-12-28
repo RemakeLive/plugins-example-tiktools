@@ -1,0 +1,25 @@
+{
+  "name": "@tiktools/browser-inference",
+  "version": "0.1.0",
+  "description": "Browser adapters for the TikTools Local TTS and Neural Moderation ONNX providers",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "files": [
+    "lib",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./models": {
+      "types": "./lib/models.d.ts",
+      "import": "./lib/models.js"
+    }
+  },
+  "dependencies": {
+    "@huggingface/tokenizers": "0.3.0"
+  }
+}

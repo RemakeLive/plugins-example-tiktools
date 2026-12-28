@@ -19,6 +19,8 @@ ships without any of them, and installs them like any other plugin (registry,
 | `plugins/peak-game` | `peak.game` | declarative | PEAK game integration |
 | `plugins/repo-game` | `repo.game` | declarative | R.E.P.O. game integration |
 
+The [browser inference package](browser-inference/) reuses the desktop TTS and moderation model files with ONNX Runtime Web.
+
 `examples/` holds sample rule profiles and templates for these plugins, plus
 `sonicboom-server-declarative`, the earlier manifest-only SonicBoom package kept
 for reference (same id as `plugins/sonicboom`, so it is not staged).

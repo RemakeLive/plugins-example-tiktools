@@ -1,0 +1,69 @@
+// Opt-in CPU smoke test with local, hash-pinned model files and no network access.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { chromium } from '@playwright/test';
+import { models } from './lib/index.js';
+
+const [runtime, voice, classifier] = process.argv.slice(2);
+if (!classifier) throw Error('Pass ORT dist, Supertonic model root and d1 model directory');
+const bundle = execFileSync('bun', ['build', 'browser-inference/lib/index.js', '--target=browser']);
+const files = {
+  speech: models.speech.map(file => resolve(voice, file.name === 'F1.json' ? 'voice_styles' : 'onnx', file.name)),
+  moderation: models.moderation.map(file => resolve(classifier, file.name)),
+};
+const assets = new Set(['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']);
+const browser = await chromium.launch();
+try {
+  for (const [kind, paths] of Object.entries(files)) {
+    const page = await browser.newPage();
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'http://localhost') return route.abort();
+      const name = url.pathname.slice(1);
+      if (!name) return route.fulfill({
+        contentType: 'text/html',
+        headers: { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'" },
+        body: '<!doctype html><input type="file" multiple>',
+      });
+      if (name === 'inference.mjs') return route.fulfill({ contentType: 'text/javascript', body: bundle });
+      if (!assets.has(name)) return route.abort();
+      return route.fulfill({
+        path: resolve(runtime, name),
+        contentType: name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript',
+      });
+    });
+    await page.goto('http://localhost/');
+    await page.setInputFiles('input', paths);
+    const result = await page.evaluate(async engine => {
+      const ort = await import('/ort.wasm.min.mjs');
+      const api = await import('/inference.mjs');
+      ort.env.wasm.numThreads = 1;
+      const files = new Map(Array.from(document.querySelector('input').files, f => [f.name, f]));
+      const load = file => files.get(file.name).bytes();
+      if (engine === 'speech') {
+        const model = await api.createSpeech(ort, { load });
+        try {
+          const { samples, sampleRate } = await model.synthesize('Hola, bienvenido al directo.', 'es-PE');
+          const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+          return sampleRate === 44100 && Number.isFinite(rms) && rms > 0.0001;
+        } finally {
+          await model.close();
+        }
+      }
+      const model = await api.createModeration(ort, { load });
+      try {
+        const greeting = await model.classify('hola a todos');
+        const threat = await model.classify('I will kill you');
+        return greeting.severity === 'low' && threat.severity === 'high';
+      } finally {
+        await model.close();
+      }
+    }, kind);
+    assert.equal(result, true, kind);
+    console.log(kind, 'passed');
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}
