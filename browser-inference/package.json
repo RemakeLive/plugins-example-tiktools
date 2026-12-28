@@ -1,6 +1,6 @@
 {
   "name": "@tiktools/browser-inference",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Browser adapters for the TikTools Local TTS and Neural Moderation ONNX providers",
   "license": "MIT",
   "private": true,
