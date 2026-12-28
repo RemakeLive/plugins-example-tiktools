@@ -11,7 +11,7 @@ const pins = {
 
 const repositories = {
   prebind: 'https://github.com/RemakeLive/prebind',
-  packer: 'https://github.com/RemakeLive/tiktools-toolchain',
+  packer: 'https://github.com/RemakeLive/remakelive-studio-toolchain',
 };
 
 function fail(message: string): never {

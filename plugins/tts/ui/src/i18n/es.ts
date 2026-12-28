@@ -3,7 +3,7 @@ import type { TranslationKey } from './en.ts';
 export const spanish: Record<TranslationKey, string> = {
   appTitle: 'TTS local',
   appLead: 'Síntesis de voz en el dispositivo. Prepara un modelo, clona una voz con una referencia corta y pruébalo todo aquí.',
-  transportOffline: 'El puente con el host no está disponible. Abre esta página desde las páginas de plugins de TikTools.',
+  transportOffline: 'El puente con el host no está disponible. Abre esta página desde las páginas de plugins de RemakeLive Studio.',
   refresh: 'Actualizar',
 
   engineTitle: 'Motor de voz',

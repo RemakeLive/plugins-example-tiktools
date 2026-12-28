@@ -1,7 +1,7 @@
 # SonicBoom plugin
 
 Starting with version 1.1, the chat and gift templates use `live.chat`
-and `live.gift`. TikTools 4.8 supplies the provider ID that keeps both
+and `live.gift`. RemakeLive Studio 4.8 supplies the provider ID that keeps both
 templates scoped to TikTok. Installing the update leaves your saved
 rules unchanged.
 
@@ -32,15 +32,15 @@ cargo test -p sonicboom-backend --locked
 bun run e2e:sonicboom
 ```
 
-The browser suite needs Playwright Chromium and a TikTools checkout. It stages
+The browser suite needs Playwright Chromium and a RemakeLive Studio checkout. It stages
 the plugin through `tiktools-plugin dev stage`, so the tests exercise the same
 install-time Vue/TypeScript compilation the host performs; there is no Vite UI
-build. Its host interop cases use `TIKTOOLS_APP_DIR` or a sibling TikTools
+build. Its host interop cases use `TIKTOOLS_APP_DIR` or a sibling RemakeLive Studio
 checkout and skip when none exists.
-In the **TikTools checkout**, `bun run start` builds the backend and stages the
+In the **RemakeLive Studio checkout**, `bun run start` builds the backend and stages the
 no-build UI into `.dev-plugins/sonicboom.server`. Use `bun scripts/task.ts prepare-plugins` to
 prepare without launching, or `bun scripts/task.ts plugins --plugin sonicboom`
-to create an archive in TikTools' `dist/plugins/`. TikTools finds this repository
+to create an archive in RemakeLive Studio's `dist/plugins/`. RemakeLive Studio finds this repository
 beside it or through `TIKTOOLS_PLUGINS_REPO`.
 
 ## Provider selection and voice reload
@@ -132,11 +132,11 @@ Both implementations are pinned by shared fixtures in
 `shared/tts/sanitizer.test.ts` (TypeScript) and `backend/src/sanitizer.rs`
 (Rust). The catalog token list is a hypothesis pending verification against
 captured LIVE traffic. The original design remains in the
-[TikTools emote archive](https://github.com/RemakeLive/TikTools-app/blob/remake/docs/internal/archive/docs/EMOTES.md).
+[RemakeLive Studio emote archive](https://github.com/RemakeLive/remakelive-studio/blob/14f98a60c0883ad9c0d23ab76853a4bbabf1b97d/docs/internal/archive/docs/EMOTES.md).
 
 ## Historical validation (2026-10-16, before repository extraction)
 
-The following results describe the original integration in TikTools, not the
+The following results describe the original integration in RemakeLive Studio, not the
 current checkout. Use the build commands above for current verification;
 the original command record is preserved in the linked validation JSON.
 
@@ -166,13 +166,13 @@ work makes no new speech-quality claims and changes no inference engines.
 ## Connect SonicBoom
 
 1. Start SonicBoom and finish its initial setup.
-2. In TikTools, open the SonicBoom connection page and select **Connect SonicBoom**.
-3. If SonicBoom requires authorization, sign in with its administrator account. TikTools creates and saves the API credential; the administrator password is not stored. No token needs to be copied. Manual entry remains available under **Advanced settings**.
+2. In RemakeLive Studio, open the SonicBoom connection page and select **Connect SonicBoom**.
+3. If SonicBoom requires authorization, sign in with its administrator account. RemakeLive Studio creates and saves the API credential; the administrator password is not stored. No token needs to be copied. Manual entry remains available under **Advanced settings**.
 
 New settings use `http://127.0.0.1:17842`, which avoids ambiguity between IPv4 and IPv6 localhost on Windows. Existing addresses are preserved. If SonicBoom uses another address or port, edit the server URL.
 
 Discovery uses `/api/info` and verifies access through the protected, model-independent provider catalog. Downloading/loading a model does not mean the connection failed. The page refreshes model progress while it is open and reports builds without audio playback separately.
 
-A server already configured with SonicBoom's `local` or `none` authentication mode connects on this computer without a token. TikTools does not disable authentication or change SonicBoom configuration automatically. Remote connections retain the host's network permission, private-network and credential requirements; disabling authentication remotely does not bypass that policy.
+A server already configured with SonicBoom's `local` or `none` authentication mode connects on this computer without a token. RemakeLive Studio does not disable authentication or change SonicBoom configuration automatically. Remote connections retain the host's network permission, private-network and credential requirements; disabling authentication remotely does not bypass that policy.
 
 Administration responses from current Vue-based servers, older HTML servers and API-only servers are supported. This uses SonicBoom's existing login and token APIs; it does not add a browser-approval pairing endpoint to SonicBoom.

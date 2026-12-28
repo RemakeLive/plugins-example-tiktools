@@ -3,7 +3,7 @@ import type { TranslationKey } from './en.ts';
 export const japanese: Record<TranslationKey, string> = {
   appTitle: 'ローカル TTS',
   appLead: 'オンデバイス音声合成。モデルを準備し、短いリファレンスから声をクローンして、ここですべてをテストできます。',
-  transportOffline: 'ホストブリッジが利用できません。TikTools のプラグインページからこのページを開いてください。',
+  transportOffline: 'ホストブリッジが利用できません。RemakeLive Studio のプラグインページからこのページを開いてください。',
   refresh: '更新',
   engineTitle: '音声エンジン',
   engineProvider: 'プロバイダー',

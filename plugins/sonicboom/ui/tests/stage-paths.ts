@@ -25,14 +25,14 @@ function installer(root: string) {
 export function tiktoolsCheckout(): string {
   const candidates = process.env.TIKTOOLS_APP_DIR
     ? [process.env.TIKTOOLS_APP_DIR]
-    : [join(repoRoot, '..', 'Tiktok-Live-APPv3'), join(repoRoot, '..', 'TikTools-app')];
+    : ['remakelive-studio', 'TikTools-app', 'Tiktok-Live-APPv3'].map(dir => join(repoRoot, '..', dir));
   for (const candidate of candidates) {
     if (installer(candidate)) {
       return candidate;
     }
   }
   throw new Error(
-    'TikTools checkout not found; set TIKTOOLS_APP_DIR so the SonicBoom no-build UI can be staged by tiktools-plugin devkit',
+    'RemakeLive Studio checkout not found; set TIKTOOLS_APP_DIR so the SonicBoom no-build UI can be staged by tiktools-plugin devkit',
   );
 }
 
@@ -41,7 +41,7 @@ export function devkitBinary(): string {
   if (configured) return /[\\/]/.test(configured) ? resolve(configured) : configured;
   const cwd = tiktoolsCheckout();
   const script = installer(cwd);
-  if (!script) throw new Error('TikTools tool installer is missing');
+  if (!script) throw new Error('RemakeLive Studio tool installer is missing');
   const result = Bun.spawnSync({
     cmd: [process.execPath, script, '--devkit-path'],
     cwd,

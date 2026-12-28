@@ -6,7 +6,7 @@
     windows_subsystem = "windows"
 )]
 
-//! TikTools control for a running Sonora: thin host adapter.
+//! RemakeLive Studio control for a running Sonora: thin host adapter.
 //!
 //! The entire control-socket client — protocol 2 envelope, template
 //! rendering, command-prefix stripping and socket path resolution — lives in

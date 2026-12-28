@@ -1,6 +1,6 @@
 # Voice Activity Detector
 
-Cross-platform microphone voice activity detection for TikTools, designed as an
+Cross-platform microphone voice activity detection for RemakeLive Studio, designed as an
 agnostic companion to any audio or TTS plugin.
 
 The plugin captures the default microphone through the same rodio/cpal stack
@@ -13,7 +13,7 @@ detects speech with an adaptive noise floor:
 - short noise bursts below the attack time never start a speech episode.
 
 The plugin is deliberately decoupled: it knows nothing about TTS or playback.
-Consumers wire the events to any action through normal TikTools automations.
+Consumers wire the events to any action through normal RemakeLive Studio automations.
 
 ## CLI flow
 

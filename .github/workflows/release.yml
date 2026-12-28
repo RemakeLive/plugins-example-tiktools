@@ -4,7 +4,7 @@ name: Release plugins
 # Linux and Windows (x64) and publishes them to the Releases section.
 #
 # This repository builds, pins, and packages the Prebind providers and
-# consumers. The generic TikTools packager still handles legacy plugins on
+# consumers. The generic RemakeLive Studio packager still handles legacy plugins on
 # the same native runners; neither path adds Prebind logic to the host.
 
 on:
@@ -24,7 +24,7 @@ on:
         default: ''
         type: string
       tiktools_ref:
-        description: 'TikTools ref to package with (empty = the rev pinned in Cargo.toml)'
+        description: 'RemakeLive Studio ref to package with (empty = the rev pinned in Cargo.toml)'
         required: false
         default: ''
         type: string
@@ -55,7 +55,7 @@ env:
   BUN_VERSION: 1.4.4
   RUSTUP_TOOLCHAIN: 1.100.1
   CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
-  TIKTOOLS_REPOSITORY: RemakeLive/TikTools-app
+  TIKTOOLS_REPOSITORY: RemakeLive/remakelive-studio
   GH_TOKEN: ${{ github.token }}
 
 jobs:
@@ -75,7 +75,7 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      - name: Resolve tag, TikTools revision and plugin selection
+      - name: Resolve tag, RemakeLive Studio revision and plugin selection
         id: resolve
         env:
           TAG: ${{ inputs.tag }}
@@ -101,7 +101,7 @@ jobs:
       RELEASE_CLI: ${{ github.workspace }}/plugins-example-tiktools/scripts/release/cli.ts
       ORT_CACHE_DIR: ${{ github.workspace }}/ort-runtime-cache
       CARGO_INCREMENTAL: '0'
-      # Sibling checkouts; TikTools resolves the plugin sources from here.
+      # Sibling checkouts; RemakeLive Studio resolves the plugin sources from here.
       TIKTOOLS_PLUGINS_REPO: ${{ github.workspace }}/plugins-example-tiktools
     steps:
       - name: Check out plugins
@@ -109,7 +109,7 @@ jobs:
         with:
           path: plugins-example-tiktools
 
-      - name: Check out TikTools
+      - name: Check out RemakeLive Studio
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.TIKTOOLS_REPOSITORY }}
@@ -189,7 +189,7 @@ jobs:
         working-directory: plugins-example-tiktools
         run: bun install --frozen-lockfile
 
-      - name: Install TikTools dependencies
+      - name: Install RemakeLive Studio dependencies
         working-directory: TikTools-app
         run: bun ci
 

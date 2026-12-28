@@ -6,7 +6,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
 /**
  * Standalone suite for the SonicBoom no-build plugin UI, run against the
- * artifacts produced by TikTools' install-time compiler. The UI talks to a
+ * artifacts produced by RemakeLive Studio's install-time compiler. The UI talks to a
  * fake `window.tiktools` broker installed per test — never to the real
  * host — so the package stays independently testable.
  *

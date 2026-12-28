@@ -1,10 +1,10 @@
 /**
- * Host/plugin interop: the REAL `PluginWebviewHost` from a TikTools checkout
+ * Host/plugin interop: the REAL `PluginWebviewHost` from a RemakeLive Studio checkout
  * (bundled at test time, never imported by the plugin) drives the REAL
  * compiled plugin UI inside a sandboxed iframe over `postMessage`. This pins
  * the versioned broker envelope on both sides at once.
  *
- * The host shim comes from `TIKTOOLS_APP_DIR`, or a sibling `TikTools-app`
+ * The host shim comes from `TIKTOOLS_APP_DIR`, or a sibling `remakelive-studio`
  * checkout. Without one the suite is skipped: the plugin stays buildable and
  * testable on its own.
  */
@@ -22,6 +22,7 @@ const SHIM = 'src/web/entities/plugin/api/plugin-webview-host.ts';
 function hostShim(): string | null {
   const candidates = [
     process.env.TIKTOOLS_APP_DIR,
+    resolve(repoRoot, '..', 'remakelive-studio'),
     resolve(repoRoot, '..', 'TikTools-app'),
     resolve(repoRoot, '..', 'Tiktok-Live-APPv3'),
   ].filter((value): value is string => Boolean(value));
@@ -45,7 +46,7 @@ interface ShimModule {
 }
 
 const shimSource = hostShim();
-test.skip(shimSource === null, 'needs a TikTools checkout (set TIKTOOLS_APP_DIR)');
+test.skip(shimSource === null, 'needs a RemakeLive Studio checkout (set TIKTOOLS_APP_DIR)');
 
 let shimPath: string;
 

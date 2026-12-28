@@ -1,7 +1,7 @@
 [workspace]
-# Every Rust plugin builds against the public TikTools plugin SDK pinned below,
-# never against host internals. To develop against a local TikTools checkout,
-# see README.md ("Developing against a local TikTools checkout").
+# Every Rust plugin builds against the public RemakeLive Studio plugin SDK pinned below,
+# never against host internals. To develop against a local RemakeLive Studio checkout,
+# see README.md ("Developing against a local RemakeLive Studio checkout").
 members = [
     "plugins/audio-process",
     "plugins/remote-control",

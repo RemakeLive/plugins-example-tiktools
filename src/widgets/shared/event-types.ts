@@ -1,6 +1,6 @@
 import { liveMessageIdentity } from '../../shared/live-identity.ts';
 /**
- * Widget-side event types. Automation payloads reuse the generated TikTools
+ * Widget-side event types. Automation payloads reuse the generated RemakeLive Studio
  * contracts; widgets never define their own user/gift/social shapes.
  */
 

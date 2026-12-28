@@ -7,7 +7,7 @@
 )]
 
 //! The audio provider plugin. It plays local audio files itself through the
-//! rodio engine, so TikTools links no audio backend. The host routes the
+//! rodio engine, so RemakeLive Studio links no audio backend. The host routes the
 //! `audio.play` capability here (`capabilityProviders` in plugin.json) and
 //! receives the playback outcome as the structured `result`.
 

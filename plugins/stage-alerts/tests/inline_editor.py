@@ -62,7 +62,7 @@ def configure(env, document):
     target = find("entry", "Target document")
     # WebKitGTK exposes Text but may omit EditableText for a web input.
     window = subprocess.check_output(
-        ["xdotool", "search", "--onlyvisible", "--name", "TikTools"], env=env, text=True
+        ["xdotool", "search", "--onlyvisible", "--name", "RemakeLive Studio|TikTools"], env=env, text=True
     ).splitlines()[-1]
     subprocess.run(["xdotool", "windowfocus", "--sync", window], env=env, check=True)
     if not Atspi.Component.grab_focus(target):

@@ -1,14 +1,14 @@
 # Local TTS
 
-A clean, CLI-first local text-to-speech plugin for TikTools.
+A clean, CLI-first local text-to-speech plugin for RemakeLive Studio.
 
 Starting with version 0.4, the chat command template uses `live.chat`
-and requires the provider ID that TikTools 4.8 adds to each event.
+and requires the provider ID that RemakeLive Studio 4.8 adds to each event.
 New rules from this template only speak TikTok chat. Installing the
 update leaves your saved rules unchanged.
 
 This package implements the local Supertonic speech pipeline directly inside a
-TikTools process plugin. It is self-contained: installing TikTools and this
+RemakeLive Studio process plugin. It is self-contained: installing RemakeLive Studio and this
 `.plugin` package is enough, with no separate TTS application, server project,
 or service to install. It does **not** use the older server integration path:
 
@@ -31,7 +31,7 @@ pending inference.
 
 ## CLI flow
 
-After installing the `.plugin` package in TikTools, with the normal app host
+After installing the `.plugin` package in RemakeLive Studio, with the normal app host
 running (or `tiktools host --ipc` in a separate terminal for headless use):
 
 ```bash
@@ -56,7 +56,7 @@ repeat `status --live` until it reports `ready`; large model downloads can take
 several minutes on slow connections. Later runs reuse the verified files in the
 plugin-local model directory. While a download or load is in progress the
 plugin reports `plugin.progress` events (the `ui.progress` capability), so the
-TikTools window shows the same global progress toast any plugin can use.
+RemakeLive Studio window shows the same global progress toast any plugin can use.
 
 ## Voice references (reverb-tts)
 
@@ -105,7 +105,7 @@ From this repository root:
 cargo build --release --locked --manifest-path plugins/tts/Cargo.toml
 ```
 
-From a TikTools checkout, package it with the normal plugin tooling:
+From a RemakeLive Studio checkout, package it with the normal plugin tooling:
 
 ```bash
 bun scripts/task.ts plugins --plugin tts

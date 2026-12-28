@@ -1,6 +1,6 @@
 /**
  * Packs one Prebind-consuming plugin into a `.plugin` archive, owned by
- * this repository (independent from a TikTools checkout). The pinned
+ * this repository (independent from a RemakeLive Studio checkout). The pinned
  * `.prebind` staging tree produced by `cargo prebind install` is the
  * trusted input: every shipped byte is digest-verified against the lock
  * (and the canonical provider.bundle manifest) BEFORE the packer runs.

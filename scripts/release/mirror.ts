@@ -2,11 +2,11 @@
  * Mirror a plugin release between repositories.
  *
  * Releases publish to the repository running the workflow. This optional
- * command copies a fork release to RemakeLive/plugins-example-tiktools.
+ * command copies a fork release to RemakeLive/remakelive-studio-plugins.
  *
  *   bun scripts/release/mirror.ts --tag v1.0.0 [--dry-run] [--force]
  *   bun scripts/release/mirror.ts --from hernan-lc/plugins-example-tiktools \
- *       --to RemakeLive/plugins-example-tiktools --tag v1.0.0
+ *       --to RemakeLive/remakelive-studio-plugins --tag v1.0.0
  *
  * Anyone with `gh` authenticated for both repos can run it — that is the
  * point: building a release needs no canonical-account Actions minutes.
@@ -37,7 +37,7 @@ export interface MirrorOptions {
 }
 
 export const DEFAULT_SOURCE = 'hernan-lc/plugins-example-tiktools';
-export const DEFAULT_TARGET = 'RemakeLive/plugins-example-tiktools';
+export const DEFAULT_TARGET = 'RemakeLive/remakelive-studio-plugins';
 
 export function parseMirrorArgs(argv: string[]): MirrorOptions {
   const options: MirrorOptions = { from: DEFAULT_SOURCE, to: DEFAULT_TARGET, tag: '', dryRun: false, force: false };

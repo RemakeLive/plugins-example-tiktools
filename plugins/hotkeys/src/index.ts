@@ -6,7 +6,7 @@
 //   bun run build:hotkeys
 //
 // The host loads `dist/index.js` as an ES module through
-// `napi_vm::RustPluginHost`. TikTools selects the exact host `.node`
+// `napi_vm::RustPluginHost`. RemakeLive Studio selects the exact host `.node`
 // from the declared `rdev-node` package root and exposes it as a native
 // `require()` alias, so the guest loads it through `node:module`
 // without executing any package loader:
@@ -271,7 +271,7 @@ const plugin: TikToolsPlugin = {
   onLoad(context) {
     // NOTE: napi-vm invokes onLoad/onUnload with its own context shape
     // ({name, version} plus a reason on unload); only call() receives the
-    // TikTools PluginContext below.
+    // RemakeLive Studio PluginContext below.
     if (typeof context.name !== "string" || context.name.length === 0) {
       throw new Error("hotkeys: missing name in context");
     }
@@ -279,7 +279,7 @@ const plugin: TikToolsPlugin = {
 
   async call(request, context) {
     if (typeof context.pluginId !== "string" || context.pluginId.length === 0) {
-      throw new Error("hotkeys: missing pluginId in TikTools context");
+      throw new Error("hotkeys: missing pluginId in RemakeLive Studio context");
     }
     if (request.type === "poll") {
       stats.pollsServed += 1;

@@ -3,7 +3,7 @@ import type { TranslationKey } from './en.ts';
 export const chinese: Record<TranslationKey, string> = {
   appTitle: '本地语音合成',
   appLead: '设备端语音合成。准备模型、用短参考音频克隆声音,并在这里测试一切。',
-  transportOffline: '宿主桥接不可用。请从 TikTools 插件页面打开此页面。',
+  transportOffline: '宿主桥接不可用。请从 RemakeLive Studio 插件页面打开此页面。',
   refresh: '刷新',
   engineTitle: '语音引擎',
   engineProvider: '提供方',

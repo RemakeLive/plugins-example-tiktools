@@ -26,7 +26,7 @@
     "neural"
   ],
   "icon": "shield",
-  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
+  "repository": "https://github.com/RemakeLive/remakelive-studio-plugins",
   "capabilities": [
     "events.enrich",
     "events.decide",

@@ -5,13 +5,13 @@ The host interprets `plugin.json`; there is no executable or plugin UI to build.
 
 ## Development and packaging
 
-In the **TikTools checkout**, run `bun scripts/task.ts prepare-plugins` to
-stage this package into TikTools' `.dev-plugins/minecraft.server`, or
-`bun run start` to prepare and load it automatically. TikTools finds this
+In the **RemakeLive Studio checkout**, run `bun scripts/task.ts prepare-plugins` to
+stage this package into RemakeLive Studio's `.dev-plugins/minecraft.server`, or
+`bun run start` to prepare and load it automatically. RemakeLive Studio finds this
 repository beside it or through `TIKTOOLS_PLUGINS_REPO`.
 
 For distribution, run `bun scripts/task.ts plugins --plugin minecraft-server`
-in TikTools and import the archive from its `dist/plugins/` in the Plugins view.
+in RemakeLive Studio and import the archive from its `dist/plugins/` in the Plugins view.
 Enable `minecraft.server` and its `http.request` capability.
 
 ## Connect and verify

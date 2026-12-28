@@ -175,9 +175,9 @@ describe("chords", () => {
     expect(shortcutId({ key: "k", modifiers: "ctrl+shift" })).toBe("ctrl-shift-k");
     expect(shortcutId({ key: "a", modifiers: "" })).toBe("key-a");
     expect(chordDescription({ key: "k", modifiers: "ctrl+shift" })).toBe(
-      "TikTools hotkey Ctrl+Shift+k",
+      "RemakeLive Studio hotkey Ctrl+Shift+k",
     );
-    expect(chordDescription({ key: "a", modifiers: "" })).toBe("TikTools hotkey a");
+    expect(chordDescription({ key: "a", modifiers: "" })).toBe("RemakeLive Studio hotkey a");
   });
 });
 

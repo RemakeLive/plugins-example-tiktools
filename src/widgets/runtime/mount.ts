@@ -25,7 +25,7 @@ export async function boot(): Promise<void> {
   const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const id = params.get('doc') ?? '';
   if (!DOC_ID.test(id)) {
-    fail('TikTools widget: missing document id in URL');
+    fail('RemakeLive Studio widget: missing document id in URL');
     return;
   }
   let manifest: WidgetManifest | null = null;
@@ -51,7 +51,7 @@ export async function boot(): Promise<void> {
     manifest = null;
   }
   if (!manifest) {
-    fail('TikTools widget: document not found. Restore the original document and assets, then refresh this source.');
+    fail('RemakeLive Studio widget: document not found. Restore the original document and assets, then refresh this source.');
     return;
   }
 

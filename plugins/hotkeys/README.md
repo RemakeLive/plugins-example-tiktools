@@ -1,6 +1,6 @@
 # Global hotkeys napi-vm example
 
-A TypeScript TikTools plugin that publishes `hotkey.pressed` events for
+A TypeScript RemakeLive Studio plugin that publishes `hotkey.pressed` events for
 global shortcuts and key sequences through the bundled `rdev-node`
 native addon. Behaviors trigger on them like any other event: match
 chords with `eq` on `event.data.key` or `event.data.modifiers`, phrases
@@ -12,14 +12,14 @@ since the previous tick. It never sends keystrokes anywhere; it only reports
 what was pressed. This example replaces the retired Rust process plugin;
 unlike it, the guest cannot reach compositor-authorized portal chords,
 raw evdev devices, or session detection, so on Wayland it only observes
-what rdev sees. On Wayland, test a shortcut while TikTools is unfocused before
+what rdev sees. On Wayland, test a shortcut while RemakeLive Studio is unfocused before
 depending on global capture; rdev's X11 hook does not observe native Wayland
 clients. The napi-vm guest does not provide the retired portal/evdev backends.
 
 The native listener starts when a binding or sequence actually needs it. On
 X11, the current `rdev-node` native hook cannot restart after it has been
 stopped within the same process. If all bindings are removed and later added
-again, the bind reports the failure; restart the TikTools host to listen again.
+again, the bind reports the failure; restart the RemakeLive Studio host to listen again.
 
 Layout:
 
@@ -52,8 +52,8 @@ bun test ./plugins/hotkeys/tests
 ```
 
 For normal development, `bun run start` or `bun scripts/task.ts prepare-plugins`
-in the **TikTools checkout** compiles the guest and stages its native package.
-For manual staging, run the following commands in the **TikTools checkout**,
+in the **RemakeLive Studio checkout** compiles the guest and stages its native package.
+For manual staging, run the following commands in the **RemakeLive Studio checkout**,
 adjusting the sibling paths if needed. A local rdev-node checkout is preferred
 for local iteration on host builds:
 
@@ -61,7 +61,7 @@ for local iteration on host builds:
 cargo run -p tiktools-plugin-devkit --bin tiktools-plugin-stage-native -- \
   --package rdev-node \
   --source ../rdev-node \
-  --plugin-dir ../plugins-example-tiktools/plugins/hotkeys \
+  --plugin-dir ../remakelive-studio-plugins/plugins/hotkeys \
   --root node_modules/rdev-node
 ```
 
@@ -72,8 +72,8 @@ use):
 ```bash
 cargo run -p tiktools-plugin-devkit --bin tiktools-plugin-stage-native -- \
   --provider all \
-  --manifest ../plugins-example-tiktools/plugins/hotkeys/plugin.json \
-  --plugin-dir ../plugins-example-tiktools/plugins/hotkeys \
+  --manifest ../remakelive-studio-plugins/plugins/hotkeys/plugin.json \
+  --plugin-dir ../remakelive-studio-plugins/plugins/hotkeys \
   --target linux-x64-gnu \
   --overwrite
 ```
@@ -84,12 +84,12 @@ diff: it is the trust moment):
 ```bash
 cargo run -p tiktools-plugin-devkit --bin tiktools-plugin-stage-native -- \
   --provider all \
-  --manifest ../plugins-example-tiktools/plugins/hotkeys/plugin.json \
+  --manifest ../remakelive-studio-plugins/plugins/hotkeys/plugin.json \
   --pin
 ```
 
-Development preparation writes TikTools' `.dev-plugins/hotkeys`.
-`bun scripts/task.ts plugins --plugin hotkeys` in TikTools builds a distributable
+Development preparation writes RemakeLive Studio's `.dev-plugins/hotkeys`.
+`bun scripts/task.ts plugins --plugin hotkeys` in RemakeLive Studio builds a distributable
 archive in `dist/plugins/`. No plugin registration is required.
 
 The host accepts only the `events.publish` capability for these events,

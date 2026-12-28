@@ -1,4 +1,4 @@
-// Opt-in process acceptance with a built TikTools CLI and a disposable IPC profile.
+// Opt-in process acceptance with a built RemakeLive Studio CLI and a disposable IPC profile.
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { chromium, expect } from '@playwright/test';
 
-assert.equal(process.argv.length, 3, 'Supply the built TikTools CLI path');
+assert.equal(process.argv.length, 3, 'Supply the built RemakeLive Studio CLI path');
 const cli = resolve(process.argv[2]);
 const exec = promisify(execFile);
 const root = await mkdtemp(join(tmpdir(), 'native-widget-'));

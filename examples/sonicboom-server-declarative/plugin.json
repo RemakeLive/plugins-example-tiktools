@@ -7,7 +7,7 @@
   "license": "MIT",
   "engines": { "tiktools": ">=0.3.3, <5.0.0" },
   "categories": ["audio", "integrations"],
-  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
+  "repository": "https://github.com/RemakeLive/remakelive-studio-plugins",
   "description": "Speak chat and events through a local or remote SonicBoom TTS server over plain HTTP. No plugin code runs: the host interprets every action, voice list, template, and page.",
   "longDescription": "Speak chat and events through a local or remote SonicBoom TTS server over plain HTTP. **No plugin code runs**: the host interprets every action, voice list, template, and page.\n\n- Voices and audio outputs load live from the server\n- Loopback needs no token; anything beyond it needs one",
   "icon": "voice",
@@ -260,7 +260,7 @@
       "sections": [
         {
           "kind": "text",
-          "text": {"default": "Point TikTools at a SonicBoom server, then test the connection before building automations.", "i18key": "sonicboom.server.page.connection.intro"}
+          "text": {"default": "Point RemakeLive Studio at a SonicBoom server, then test the connection before building automations.", "i18key": "sonicboom.server.page.connection.intro"}
         },
         {
           "kind": "connection"
@@ -287,7 +287,7 @@
   ],
   "translations": {
     "es": {
-      "sonicboom.server.page.connection.intro": "Apunta TikTools a un servidor SonicBoom y prueba la conexión antes de crear automatizaciones.",
+      "sonicboom.server.page.connection.intro": "Apunta RemakeLive Studio a un servidor SonicBoom y prueba la conexión antes de crear automatizaciones.",
       "sonicboom.server.page.connection.title": "Conexión",
       "sonicboom.server.page.tts.intro": "Elige la voz y la salida de audio del servidor para la reproducción de SonicBoom. Las salidas se descubren desde el servidor SonicBoom conectado.",
       "sonicboom.server.page.tts.title": "TTS",
@@ -312,7 +312,7 @@
       "sonicboom.server.template.gift-tts.description": "Anuncia un regalo por TTS de SonicBoom cuando llega."
     },
     "fr": {
-      "sonicboom.server.page.connection.intro": "Pointez TikTools vers un serveur SonicBoom, puis testez la connexion avant de créer des automatisations.",
+      "sonicboom.server.page.connection.intro": "Pointez RemakeLive Studio vers un serveur SonicBoom, puis testez la connexion avant de créer des automatisations.",
       "sonicboom.server.page.connection.title": "Connexion",
       "sonicboom.server.page.tts.intro": "Choisissez la voix et la sortie audio côté serveur utilisées pour la lecture SonicBoom. Les sorties audio sont découvertes depuis le serveur SonicBoom connecté.",
       "sonicboom.server.page.tts.title": "TTS",
@@ -337,7 +337,7 @@
       "sonicboom.server.template.gift-tts.description": "Annonce un cadeau en TTS SonicBoom à son arrivée."
     },
     "ja": {
-      "sonicboom.server.page.connection.intro": "TikToolsをSonicBoomサーバーに接続し、自動化を作成する前に接続をテストしてください。",
+      "sonicboom.server.page.connection.intro": "RemakeLive StudioをSonicBoomサーバーに接続し、自動化を作成する前に接続をテストしてください。",
       "sonicboom.server.page.connection.title": "接続",
       "sonicboom.server.page.tts.intro": "SonicBoomの再生に使用する音声とサーバー側のオーディオ出力を選択します。オーディオ出力は接続されたSonicBoomサーバーから検出されます。",
       "sonicboom.server.page.tts.title": "TTS",
@@ -362,7 +362,7 @@
       "sonicboom.server.template.gift-tts.description": "ギフトが届いたときにSonicBoom TTSでアナウンスします。"
     },
     "pt": {
-      "sonicboom.server.page.connection.intro": "Aponte o TikTools para um servidor SonicBoom e teste a conexão antes de criar automações.",
+      "sonicboom.server.page.connection.intro": "Aponte o RemakeLive Studio para um servidor SonicBoom e teste a conexão antes de criar automações.",
       "sonicboom.server.page.connection.title": "Conexão",
       "sonicboom.server.page.tts.intro": "Escolha a voz e a saída de áudio do servidor usadas na reprodução do SonicBoom. As saídas de áudio são descobertas no servidor SonicBoom conectado.",
       "sonicboom.server.page.tts.title": "TTS",
@@ -387,7 +387,7 @@
       "sonicboom.server.template.gift-tts.description": "Anuncia um presente por TTS do SonicBoom quando ele chega."
     },
     "zh": {
-      "sonicboom.server.page.connection.intro": "将 TikTools 指向 SonicBoom 服务器，然后在构建自动化之前测试连接。",
+      "sonicboom.server.page.connection.intro": "将 RemakeLive Studio 指向 SonicBoom 服务器，然后在构建自动化之前测试连接。",
       "sonicboom.server.page.connection.title": "连接",
       "sonicboom.server.page.tts.intro": "选择用于 SonicBoom 播放的语音和服务器端音频输出。音频输出从已连接的 SonicBoom 服务器中发现。",
       "sonicboom.server.page.tts.title": "TTS",

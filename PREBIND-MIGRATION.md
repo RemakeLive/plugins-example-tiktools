@@ -1,6 +1,6 @@
 # Plugin-owned Prebind migration
 
-The [production rollout issue](https://github.com/RemakeLive/plugins-example-tiktools/issues/24)
+The [production rollout issue](https://github.com/RemakeLive/remakelive-studio-plugins/issues/24)
 tracks the standard package workflow. An installed plugin owns provider
 startup, shutdown, state, and pin verification. The host installs and
 launches an ordinary `.plugin`; it does not read the Prebind manifest,
@@ -51,9 +51,9 @@ checked-in provider pins.
 
 Existing Linux host releases that use the older extractor cannot install these
 plugins as-is: Prebind requires private directories to verify and launch the
-provider. The shared [runtime change](https://github.com/RemakeLive/tiktools-plugin-runtime/pull/5)
+provider. The shared [runtime change](https://github.com/RemakeLive/remakelive-studio-plugin-runtime/pull/5)
 creates private extraction directories without looking at plugin internals,
-and the shared [packer change](https://github.com/RemakeLive/tiktools-toolchain/pull/7)
+and the shared [packer change](https://github.com/RemakeLive/remakelive-studio-toolchain/pull/7)
 marks only declared auxiliary executables. A host distribution must pick up
 the compatible generic runtime before the migrated packages ship to users;
 there is no Prebind-specific code or configuration in the host.

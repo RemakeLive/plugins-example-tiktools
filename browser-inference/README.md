@@ -1,4 +1,4 @@
-# TikTools browser inference
+# RemakeLive Studio browser inference
 
 Use the same ONNX model files as the desktop plugins in a web worker. This package contains ESM and types. The host supplies ONNX Runtime Web, selected model files, UI and playback.
 

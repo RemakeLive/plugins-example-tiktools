@@ -1,4 +1,4 @@
-//! Rodio playback engine for TikTools hosts.
+//! Rodio playback engine for RemakeLive Studio hosts.
 //!
 //! The engine streams an existing audio file straight to the default output.
 //! It uses only standard Rust types, so a host adapts it to its own media

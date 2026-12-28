@@ -1,4 +1,4 @@
-/* Local TTS semantic deck recipes. The install-time TikTools utility compiler
+/* Local TTS semantic deck recipes. The install-time RemakeLive Studio utility compiler
    expands Tailwind-like @apply compositions and emits this recipe layer as the
    plugin's isolated style.css artifact. */
 /* Local TTS "deck" theme: monospace control-room panels over the shared kit.

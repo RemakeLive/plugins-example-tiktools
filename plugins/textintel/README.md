@@ -14,7 +14,7 @@ It is still **not** a general moderation engine:
 - it does not execute enforcement itself.
 
 The host validates and applies the typed decision. Broader moderation decisions
-belong to TikTools host rules (`core.decision`) or to another decision-stage
+belong to RemakeLive Studio host rules (`core.decision`) or to another decision-stage
 plugin/agent. The host is the only enforcement boundary.
 
 ## Pipeline
@@ -69,7 +69,7 @@ action:  core.decision {
 }
 ```
 
-`core.decision` never executes as a normal action. TikTools evaluates it as a
+`core.decision` never executes as a normal action. RemakeLive Studio evaluates it as a
 control-plane decision and applies it centrally. Use automation dry-run/sample
 events to inspect the resulting `event.intel.decisions`.
 
@@ -91,7 +91,7 @@ evidence is exposed at
 
 ### Chat identity
 
-Text Intelligence 0.5 subscribes to `live.chat` on TikTools 4.8 and later.
+Text Intelligence 0.5 subscribes to `live.chat` on RemakeLive Studio 4.8 and later.
 The repetition filter groups comments by platform, connection, session,
 creator and room. A retry within the window reuses the first assessment
 for that source event ID, falling back to the host event ID when the

@@ -1,17 +1,17 @@
 # R.E.P.O. Game
 
 Declarative integration for the existing REPOapi mod, with no additional server.
-In the **TikTools checkout**, run `bun scripts/task.ts prepare-plugins` for
+In the **RemakeLive Studio checkout**, run `bun scripts/task.ts prepare-plugins` for
 development staging, or `bun run start` to prepare and load it automatically.
-TikTools finds this repository beside it or through `TIKTOOLS_PLUGINS_REPO`.
-For distribution, run `bun scripts/task.ts plugins --plugin repo-game` in TikTools
+RemakeLive Studio finds this repository beside it or through `TIKTOOLS_PLUGINS_REPO`.
+For distribution, run `bun scripts/task.ts plugins --plugin repo-game` in RemakeLive Studio
 and import the archive from its `dist/plugins/` in the Plugins view. Enable `repo.game` and its
 HTTP capability. Configure the local URL in Connections. To set up the token:
 
 1. Start R.E.P.O. with REPOapi once so BepInEx generates its configuration.
 2. Open **Connections → R.E.P.O. Game → Connect automatically**.
 3. Choose the detected Steam installation or active mod profile and click
-   **Use this configuration**. TikTools imports the token and API port, then
+   **Use this configuration**. RemakeLive Studio imports the token and API port, then
    tests the connection. Credentials remain hidden.
 
 The search checks known Steam locations (including configured additional
