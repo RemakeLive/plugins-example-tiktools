@@ -16,11 +16,11 @@ export function validateTag(tag: string): string {
   return tag;
 }
 
-/** The explicit ref when given, otherwise the TikTools rev pinned in Cargo.toml. */
+/** The explicit ref when given, otherwise the RemakeLive Studio rev pinned in Cargo.toml. */
 export function resolveTikToolsRef(cargoToml: string, requested: string): string {
   const explicit = requested.replace(/\s+/g, '');
   const ref = explicit || APP_REV.exec(cargoToml)?.[1] || '';
-  if (!ref) throw new Error('Could not read the TikTools rev from Cargo.toml; pass tiktools_ref');
+  if (!ref) throw new Error('Could not read the RemakeLive Studio rev from Cargo.toml; pass tiktools_ref');
   if (!REF.test(ref) || ref.includes('..')) throw new Error(`Invalid tiktools_ref '${ref}'`);
   return ref;
 }
@@ -197,7 +197,7 @@ export function renderNotes(files: ReleaseFile[], commit: string, tiktoolsRef: s
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((file) => `| \`${file.name}\` | ${humanSize(file.size)} |`);
   return [
-    `TikTools plugin archives built from \`${commit.slice(0, 7)}\` with TikTools \`${tiktoolsRef.slice(0, 12)}\`.`,
+    `RemakeLive Studio plugin archives built from \`${commit.slice(0, 7)}\` with RemakeLive Studio \`${tiktoolsRef.slice(0, 12)}\`.`,
     '',
     'Archives are named `<plugin-id>-<version>-<target>.plugin`; pick the one matching your OS',
     '(`linux-x64-gnu` or `win32-x64-msvc`). Declarative plugins (`<plugin-id>-<version>.plugin`)',

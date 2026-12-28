@@ -1,7 +1,7 @@
 /**
- * Repository-level checks that need no TikTools checkout: every package has
+ * Repository-level checks that need no RemakeLive Studio checkout: every package has
  * a well-formed manifest with a unique id, and ids/versions keep the shapes
- * TikTools accepts. Full manifest validation runs in TikTools itself
+ * RemakeLive Studio accepts. Full manifest validation runs in RemakeLive Studio itself
  * (`tiktools-plugin validate`) or through the host loader.
  */
 import './check-prebind.ts';
@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { metaDriftFromHost, PLUGIN_UI_CSP, policiesEqual } from './lib/plugin-csp.ts';
 
 const root = resolve(import.meta.dir, '..');
-// Same contract as TikTools' is_valid_plugin_id and plugin.schema.json.
+// Same contract as RemakeLive Studio's is_valid_plugin_id and plugin.schema.json.
 const ID = /^[a-z][a-z0-9._-]{1,127}$/;
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const RUNTIMES = new Set(['native', 'process', 'wasm', 'napi-vm', 'declarative']);
@@ -50,7 +50,7 @@ for (const name of ['plugin-sdk', 'plugin-ui', 'plugin-ui-host']) {
   if (manifest.name !== id || !SEMVER.test(manifest.version)) problems.push('Invalid package: ' + id);
   versions.set(name, manifest.version);
 }
-const prefix = 'https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/';
+const prefix = 'https://github.com/RemakeLive/remakelive-studio-plugin-sdk/releases/download/';
 for (const [name, version] of versions) {
   const ui = versions.get('plugin-ui');
   // Legacy UI assets carry the original companion SDK version in the tag.
@@ -84,11 +84,11 @@ for (const [id, dir] of [...seen.entries()].sort()) {
   }
 }
 
-// Anti-drift cross-check: when a TikTools checkout is available, verify the
+// Anti-drift cross-check: when a RemakeLive Studio checkout is available, verify the
 // canonical meta still matches the host's served asset-server policy.
 const hostCandidates = process.env.TIKTOOLS_APP_DIR
   ? [resolve(root, process.env.TIKTOOLS_APP_DIR)]
-  : [resolve(root, '../TikTools-app'), resolve(root, '../Tiktok-Live-APPv3')];
+  : [resolve(root, '../remakelive-studio'), resolve(root, '../TikTools-app'), resolve(root, '../Tiktok-Live-APPv3')];
 let hostPolicy: string | null = null;
 for (const candidate of hostCandidates) {
   const assetsPath = join(candidate, 'crates', 'tiktools-desktop', 'src', 'plugin_webview', 'assets.rs');

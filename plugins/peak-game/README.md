@@ -1,7 +1,7 @@
-# PEAK Game plugin for TikTools
+# PEAK Game plugin for RemakeLive Studio
 
-This declarative plugin connects TikTools to a running [PEAKapi](https://github.com/nglmercer/PEAKapi)
-server. It uses the existing TikTools declarative runtime: there is no new Rust
+This declarative plugin connects RemakeLive Studio to a running [PEAKapi](https://github.com/nglmercer/PEAKapi)
+server. It uses the existing RemakeLive Studio declarative runtime: there is no new Rust
 plugin, no new WebView code and no bespoke UI.
 
 ## What it does
@@ -25,12 +25,12 @@ plugin, no new WebView code and no bespoke UI.
 The package is declarative: `plugin.json` is the whole integration, there is no
 executable to build.
 
-* Development: in the **TikTools checkout**, `bun scripts/task.ts prepare-plugins`
-  stages this directory into TikTools' `.dev-plugins/peak.game`.
+* Development: in the **RemakeLive Studio checkout**, `bun scripts/task.ts prepare-plugins`
+  stages this directory into RemakeLive Studio's `.dev-plugins/peak.game`.
   `bun run start` also prepares and loads it automatically when this repository
   is a sibling or selected by `TIKTOOLS_PLUGINS_REPO`.
-* Distribution: in TikTools, run `bun scripts/task.ts plugins --plugin peak-game`,
-  then import the archive from TikTools' `dist/plugins/` in the Plugins view.
+* Distribution: in RemakeLive Studio, run `bun scripts/task.ts plugins --plugin peak-game`,
+  then import the archive from RemakeLive Studio's `dist/plugins/` in the Plugins view.
 
 After the install, enable `peak.game` and its `http.request` capability in the
 Plugins tab.
@@ -39,11 +39,11 @@ Plugins tab.
 
 1. Start PEAK once so that PEAKapi writes its configuration to
    `BepInEx/config/org.peak.rest-api.cfg`.
-2. Open the plugin's connection page in TikTools.
+2. Open the plugin's connection page in RemakeLive Studio.
 3. Use **Connect automatically** and pick your Steam installation of PEAK or
-   your active r2modman/Thunderstore profile. TikTools reads the token and the
+   your active r2modman/Thunderstore profile. RemakeLive Studio reads the token and the
    port from the configuration file and never shows the token itself.
-4. If the game is not found, use **Select game folder…** and point TikTools at
+4. If the game is not found, use **Select game folder…** and point RemakeLive Studio at
    the PEAK folder.
 5. The card probes `/health`. A reachable server that is not in a level is
    reported as *API reachable, gameplay unavailable*, which is expected while
@@ -128,7 +128,7 @@ game, and every rule is **enabled** when the profile is imported. The gift
 names are editable examples: they are not a statement about which gifts exist
 in your region or what they cost.
 
-From this plugin repository root, with the TikTools CLI on your tool path:
+From this plugin repository root, with the RemakeLive Studio CLI on your tool path:
 
 ```bash
 tiktools template profile-import examples/profiles/peak-giftwall.tikprofile.json
@@ -139,6 +139,6 @@ mutations otherwise with `409 GAME_NOT_READY` or `409 HOST_REQUIRED`.
 
 ## Privacy
 
-The token is stored as a secret setting. TikTools never sends it to the
+The token is stored as a secret setting. RemakeLive Studio never sends it to the
 WebView; the editor shows a placeholder instead. The plugin only talks to the
 address you configure and, by default, only to the loopback interface.

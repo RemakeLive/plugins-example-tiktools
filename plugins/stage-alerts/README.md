@@ -86,9 +86,9 @@ tiktools-plugin validate plugins/stage-alerts
 tiktools-plugin pack plugins/stage-alerts --out-dir dist/plugins
 python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.2.plugin
 # Linux with dbus-run-session, xvfb-run, xdotool and xclip
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.2.plugin --desktop /path/to/TikTools
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.2.plugin --desktop /path/to/remakelive-studio
 # Linux with dbus-run-session, xvfb-run, xdotool, at-spi2-core, PyGObject and the Atspi 2.0 typelib
-/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.2.plugin --desktop /path/to/TikTools --inline
+/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.2.plugin --desktop /path/to/remakelive-studio --inline
 bun plugins/stage-alerts/tests/recovery.ts /path/to/minimal-cloud /path/to/minimal-cloud-cli
 (cd plugins/stage-alerts && bun pm pack --destination ../../dist/plugins)
 ```
@@ -116,7 +116,7 @@ mismatched identities, unsupported components and hash mismatches.
 For scenes with images, supply an existing private directory as ASSET_DIR in
 both commands. Export writes PNGs named by SHA-256 and never overwrites an
 existing file. Back up that directory separately. Only the hashes travel to
-the backend, so recovery requires the original bytes. See the TikTools minimal-cloud
+the backend, so recovery requires the original bytes. See the RemakeLive Studio minimal-cloud
 README for native backup, revision checks, confirmation and restore.
 
 ### Web target

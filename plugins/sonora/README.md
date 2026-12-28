@@ -1,9 +1,9 @@
 # Sonora
 
 Control a running [Sonora](https://github.com/sonorahq/sonora) music player from
-TikTools. The plugin is a small Rust `process` plugin that speaks Sonora's own
+RemakeLive Studio. The plugin is a small Rust `process` plugin that speaks Sonora's own
 control socket — the same line-oriented protocol 2 its CLI uses — so no host
-changes and no additional TikTools capability are required.
+changes and no additional RemakeLive Studio capability are required.
 
 ## Actions
 
@@ -16,7 +16,7 @@ changes and no additional TikTools capability are required.
 | `sonora.next` | Sonora: Next track | — | `{"playback":"next"}` |
 | `sonora.previous` | Sonora: Previous track | — | `{"playback":"previous"}` |
 
-`text` supports TikTools event placeholders, so a song request can be driven
+`text` supports RemakeLive Studio event placeholders, so a song request can be driven
 directly by a chat comment, e.g. `{{ event.data.comment }}`.
 
 When `text` contains a legacy bang-style command, the plugin removes the
@@ -44,7 +44,7 @@ The schema-v3 manifest ships four automation templates, available from the
 Automations gallery while the plugin is installed, enabled and available:
 **Song request to Sonora queue**, **Chat command to Skip to next track in
 Sonora**, **Chat command to Pause playback in Sonora** and **Chat command to
-Resume playback in Sonora**. TikTools namespaces them as
+Resume playback in Sonora**. RemakeLive Studio namespaces them as
 `sonora/<template-id>`; they do not become user-owned copies, and they
 disappear from the next snapshot when the plugin is disabled or uninstalled.
 Their default command names are `play` (queue), `skip`, `stop` (pause) and
@@ -73,7 +73,7 @@ empty value and the action in `actionIds`.
 The socket is discovered in this order:
 
 1. The plugin setting **Socket path** (`socketPath`), configurable in the
-   TikTools plugin settings UI. This is the reliable override under TikTools:
+   RemakeLive Studio plugin settings UI. This is the reliable override under RemakeLive Studio:
    the launcher clears the plugin process environment, so arbitrary variables
    are not forwarded.
 2. `SONORA_SOCKET` environment variable, when the plugin is launched directly
@@ -107,13 +107,13 @@ cargo test -p tiktools-sonora-plugin
 ## Portable template copy
 
 `templates.json` mirrors the same four templates for manual/CLI import or older
-hosts. On current TikTools prefer the gallery entries because they are managed
+hosts. On current RemakeLive Studio prefer the gallery entries because they are managed
 with the plugin; importing the file creates user-owned copies instead. To stage
-the portable copy disabled for review, point the TikTools control CLI at this
+the portable copy disabled for review, point the RemakeLive Studio control CLI at this
 repository checkout:
 
 ```sh
-bun run tiktools template import /path/to/plugins-example-tiktools/plugins/sonora/templates.json --disabled
+bun run tiktools template import /path/to/remakelive-studio-plugins/plugins/sonora/templates.json --disabled
 ```
 
 Each rule matches the parsed `event.data.command` envelope field, so any chat

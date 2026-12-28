@@ -11,7 +11,7 @@
  * documents carry an opaque origin, so `'self'` alone never matches there,
  * and `http://tiktools-plugin.app` is the Windows WebView2 rewrite host.
  * `check.ts` verifies every webview plugin index.html carries exactly this
- * meta and cross-checks it against the host policy when a TikTools checkout
+ * meta and cross-checks it against the host policy when a RemakeLive Studio checkout
  * is available, so neither copy can drift silently.
  */
 export const PLUGIN_UI_CSP =

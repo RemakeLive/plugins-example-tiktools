@@ -3,7 +3,7 @@ import type { TranslationKey } from './en.ts';
 export const portuguese: Record<TranslationKey, string> = {
   appTitle: 'TTS local',
   appLead: 'Síntese de voz no dispositivo. Prepare um modelo, clone uma voz a partir de uma referência curta e teste tudo aqui.',
-  transportOffline: 'A ponte com o host está indisponível. Abra esta página a partir das páginas de plugin do TikTools.',
+  transportOffline: 'A ponte com o host está indisponível. Abra esta página a partir das páginas de plugin do RemakeLive Studio.',
   refresh: 'Atualizar',
   engineTitle: 'Motor de voz',
   engineProvider: 'Provedor',

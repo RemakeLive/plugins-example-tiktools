@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/packer-src && cd /tmp/packer-src
           git init -q .
-          git remote add origin https://github.com/RemakeLive/tiktools-toolchain
+          git remote add origin https://github.com/RemakeLive/remakelive-studio-toolchain
           git fetch -q --depth 1 origin "$PACKER_REV"
           git checkout -q FETCH_HEAD
           cargo build --release --locked -p tiktools-plugin-devkit
@@ -243,7 +243,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/runtime-src && cd /tmp/runtime-src
           git init -q .
-          git remote add origin https://github.com/RemakeLive/tiktools-plugin-runtime
+          git remote add origin https://github.com/RemakeLive/remakelive-studio-plugin-runtime
           git fetch -q --depth 1 origin "$RUNTIME_REV"
           git checkout -q FETCH_HEAD
           mkdir -p crates/tiktools-plugin-installer/examples

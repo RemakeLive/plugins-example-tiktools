@@ -20,10 +20,10 @@
   "devDependencies": {
     "@huggingface/tokenizers": "0.3.0",
     "@playwright/test": "1.64.1",
-    "@tiktools/plugin-ui-host": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-host-v4.4.8/tiktools-plugin-ui-host-4.4.8.tgz",
-    "@tiktools/overlay-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/overlay-sdk-v0.2.0/tiktools-overlay-sdk-0.2.0.tgz",
-    "@tiktools/plugin-sdk": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/plugin-sdk-v4.1.0/tiktools-plugin-sdk-4.1.0.tgz",
-    "@tiktools/plugin-ui": "https://github.com/RemakeLive/tiktools-plugin-sdk/releases/download/web-sdk-v4.0.6-ui-v4.4.8/tiktools-plugin-ui-4.4.8.tgz",
+    "@tiktools/plugin-ui-host": "https://github.com/RemakeLive/remakelive-studio-plugin-sdk/releases/download/web-host-v4.4.8/tiktools-plugin-ui-host-4.4.8.tgz",
+    "@tiktools/overlay-sdk": "https://github.com/RemakeLive/remakelive-studio-plugin-sdk/releases/download/overlay-sdk-v0.2.0/tiktools-overlay-sdk-0.2.0.tgz",
+    "@tiktools/plugin-sdk": "https://github.com/RemakeLive/remakelive-studio-plugin-sdk/releases/download/plugin-sdk-v4.1.0/tiktools-plugin-sdk-4.1.0.tgz",
+    "@tiktools/plugin-ui": "https://github.com/RemakeLive/remakelive-studio-plugin-sdk/releases/download/web-sdk-v4.0.6-ui-v4.4.8/tiktools-plugin-ui-4.4.8.tgz",
     "@types/bun": "1.4.4",
     "@types/node": "^26.6.6",
     "typescript": "^6.0.3",
@@ -34,6 +34,6 @@
     "animejs": "^5.0.1",
     "@vizejs/vite-plugin": "https://github.com/nglmercer/vize/releases/download/tiktools-vite-plugin-0.924.0-15027.1/vizejs-vite-plugin-0.924.0-tiktools.15027.1.tgz",
     "@remakelive/stage-engine": "https://github.com/RemakeLive/stage-engine/releases/download/stage-engine-v0.1.1/remakelive-stage-engine-0.1.1.tgz",
-    "@tiktools/stage-gifts": "https://github.com/RemakeLive/TikTools-site/releases/download/stage-gifts-v1.0.0/tiktools-stage-gifts-1.0.0.tgz"
+    "@tiktools/stage-gifts": "https://github.com/RemakeLive/remakelive-studio-site/releases/download/stage-gifts-v1.0.0/tiktools-stage-gifts-1.0.0.tgz"
   }
 }

@@ -3,7 +3,7 @@
 export const english = {
   appTitle: 'Local TTS',
   appLead: 'On-device speech synthesis. Prepare a model, clone a voice from a short reference, and test everything here.',
-  transportOffline: 'The host bridge is unavailable. Open this page from the TikTools plugin pages.',
+  transportOffline: 'The host bridge is unavailable. Open this page from the RemakeLive Studio plugin pages.',
   refresh: 'Refresh',
 
   engineTitle: 'Speech engine',

@@ -1,5 +1,5 @@
 /* SonicBoom semantic recipes. These recipes are compiled at install time by
-   the TikTools utility pipeline; core controls use Tailwind-like @apply and
+   the RemakeLive Studio utility pipeline; core controls use Tailwind-like @apply and
    the remaining host-mirroring selectors stay in the same compiled artifact. */
 /* ---- design tokens ---- */
 /*
@@ -198,7 +198,7 @@ input:focus, select:focus, textarea:focus { outline: none; }
 /* ---- SonicBoom workspace ---- */
 /*
  * TTS workspace, styled after the host app's panels (BasePanel/BaseGroupBox)
- * and form controls so the plugin page reads as part of TikTools.
+ * and form controls so the plugin page reads as part of RemakeLive Studio.
  */
 
 .tts-workspace {

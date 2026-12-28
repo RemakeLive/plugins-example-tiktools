@@ -6,7 +6,7 @@ test-results/
 playwright-report/
 dist/plugins/
 
-# Built plugin WebViews — the TikTools packaging pipeline rebuilds them on
+# Built plugin WebViews — the RemakeLive Studio packaging pipeline rebuilds them on
 # every release (scripts/lib/plugin-build.ts), so committing them only churns.
 plugins/*/ui/dist/
 dist/widgets/

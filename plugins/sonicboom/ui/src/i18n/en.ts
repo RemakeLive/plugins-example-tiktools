@@ -1,5 +1,5 @@
 /** SonicBoom plugin UI strings (moved from the main frontend
- * so no TTS copy ships in the TikTools web bundle). */
+ * so no TTS copy ships in the RemakeLive Studio web bundle). */
 export const english = {
   ttsPlaybackMinimalTitle: "Audio",
   ttsPlaybackConnecting: "Connecting…",

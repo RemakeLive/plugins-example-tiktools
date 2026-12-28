@@ -12,9 +12,9 @@
     "audio",
     "ai"
   ],
-  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
-  "description": "Local text-to-speech embedded directly in a TikTools process plugin.",
-  "longDescription": "Runs local speech synthesis inside the plugin process. Installing TikTools and this package is enough: no separate TTS application, server project, HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified provider models into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.\n\nThe default `supertonic` provider uses preset voices. The optional `reverb-tts` provider clones a voice from a short reference WAV plus its exact transcript; its weights are CC BY-NC 4.0 (non-commercial) and the codec follows the Higgs Audio 2 Community License. Text normalization and segmentation use the `textintel` library.\n\nReference tooling can download a direct audio URL, decode common media formats to a 24 kHz mono WAV, and transcribe up to 30 seconds locally with Fluid Speech Pro so agents can create Reverb-TTS referenceAudio/referenceTranscript parameters entirely through CLI actions.",
+  "repository": "https://github.com/RemakeLive/remakelive-studio-plugins",
+  "description": "Local text-to-speech embedded directly in a RemakeLive Studio process plugin.",
+  "longDescription": "Runs local speech synthesis inside the plugin process. Installing RemakeLive Studio and this package is enough: no separate TTS application, server project, HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified provider models into the plugin data directory; speak actions synthesize WAV files and ask RemakeLive Studio to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.\n\nThe default `supertonic` provider uses preset voices. The optional `reverb-tts` provider clones a voice from a short reference WAV plus its exact transcript; its weights are CC BY-NC 4.0 (non-commercial) and the codec follows the Higgs Audio 2 Community License. Text normalization and segmentation use the `textintel` library.\n\nReference tooling can download a direct audio URL, decode common media formats to a 24 kHz mono WAV, and transcribe up to 30 seconds locally with Fluid Speech Pro so agents can create Reverb-TTS referenceAudio/referenceTranscript parameters entirely through CLI actions.",
   "icon": "voice",
   "tags": [
     "tts",
@@ -58,7 +58,7 @@
     {
       "id": "speak",
       "actionType": "tts.speak",
-      "description": "Synthesize text locally and ask TikTools to play it"
+      "description": "Synthesize text locally and ask RemakeLive Studio to play it"
     },
     {
       "id": "audio-download",
@@ -224,7 +224,7 @@
         "i18key": "tts.speak.title"
       },
       "description": {
-        "default": "Synthesize text with the embedded local engine and play the generated WAV through TikTools. `reverb-tts` requires a reference WAV and exact transcript.",
+        "default": "Synthesize text with the embedded local engine and play the generated WAV through RemakeLive Studio. `reverb-tts` requires a reference WAV and exact transcript.",
         "i18key": "tts.speak.description"
       },
       "tag": "tts",
@@ -1354,7 +1354,7 @@
       "tts.status.title": "Check local TTS status",
       "tts.status.provider.label": "Provider",
       "tts.speak.title": "Speak text locally",
-      "tts.speak.description": "Synthesize text with the embedded local engine and play the generated WAV through TikTools. `reverb-tts` requires a reference WAV and exact transcript.",
+      "tts.speak.description": "Synthesize text with the embedded local engine and play the generated WAV through RemakeLive Studio. `reverb-tts` requires a reference WAV and exact transcript.",
       "tts.speak.provider.label": "Provider",
       "tts.speak.provider.hint": "Legacy fallback for bare voice values without a provider prefix. The voice picker already carries the provider.",
       "tts.speak.provider.supertonic": "Supertonic preset voices",
@@ -1490,7 +1490,7 @@
       "tts.status.title": "Comprobar estado del TTS local",
       "tts.status.provider.label": "Proveedor",
       "tts.speak.title": "Sintetizar texto localmente",
-      "tts.speak.description": "Sintetiza texto con el motor local integrado y reproduce el WAV generado a través de TikTools. `reverb-tts` requiere un WAV de referencia y una transcripción exacta.",
+      "tts.speak.description": "Sintetiza texto con el motor local integrado y reproduce el WAV generado a través de RemakeLive Studio. `reverb-tts` requiere un WAV de referencia y una transcripción exacta.",
       "tts.speak.provider.label": "Proveedor",
       "tts.speak.provider.hint": "Respaldo heredado para valores de voz desnuda sin prefijo de proveedor. El selector de voz ya lleva el proveedor.",
       "tts.speak.provider.supertonic": "Supertonic voces predefinidas",
@@ -1626,7 +1626,7 @@
       "tts.status.title": "Vérifier l’état du TTS local",
       "tts.status.provider.label": "Fournisseur",
       "tts.speak.title": "Synthétiser le texte localement",
-      "tts.speak.description": "Synthétise le texte avec le moteur local intégré et lit le WAV généré via TikTools. `reverb-tts` nécessite un WAV de référence et une transcription exacte.",
+      "tts.speak.description": "Synthétise le texte avec le moteur local intégré et lit le WAV généré via RemakeLive Studio. `reverb-tts` nécessite un WAV de référence et une transcription exacte.",
       "tts.speak.provider.label": "Fournisseur",
       "tts.speak.provider.hint": "Option de rechange héritée pour les valeurs de voix nues sans préfixe fournisseur. Le sélecteur vocal transporte déjà le fournisseur.",
       "tts.speak.provider.supertonic": "Supertonic voix prédéfinies",
@@ -1762,7 +1762,7 @@
       "tts.status.title": "Verificar status do TTS local",
       "tts.status.provider.label": "Provedor",
       "tts.speak.title": "Sintetizar texto localmente",
-      "tts.speak.description": "Sintetiza texto com o motor local integrado e reproduz o WAV gerado pelo TikTools. `reverb-tts` exige um WAV de referência e uma transcrição exata.",
+      "tts.speak.description": "Sintetiza texto com o motor local integrado e reproduz o WAV gerado pelo RemakeLive Studio. `reverb-tts` exige um WAV de referência e uma transcrição exata.",
       "tts.speak.provider.label": "Provedor",
       "tts.speak.provider.hint": "Recurso de recurso legado para valores de voz sem prefixo de provedor. O seletor de voz já carrega o provedor.",
       "tts.speak.provider.supertonic": "Supertonic vozes pré-definidas",

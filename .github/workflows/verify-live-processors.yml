@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       linux_sha256:
-        description: Reviewed SHA-256 of the public TikTools x86_64 DEB
+        description: Reviewed SHA-256 of the public RemakeLive Studio x86_64 DEB
         required: true
         type: string
       windows_sha256:
-        description: Reviewed SHA-256 of the public TikTools x86_64 NSIS installer
+        description: Reviewed SHA-256 of the public RemakeLive Studio x86_64 NSIS installer
         required: true
         type: string
 
@@ -24,7 +24,7 @@ env:
 
 jobs:
   verify:
-    if: github.repository == 'RemakeLive/plugins-example-tiktools' && github.ref == 'refs/heads/main'
+    if: github.repository == 'RemakeLive/remakelive-studio-plugins' && github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -70,7 +70,7 @@ jobs:
           [[ "$LINUX_SHA256" =~ ^[0-9a-f]{64}$ && "$WINDOWS_SHA256" =~ ^[0-9a-f]{64}$ ]]
           digest=$LINUX_SHA256
           if [[ $RUNNER_OS == Windows ]]; then digest=$WINDOWS_SHA256; fi
-          url="https://github.com/RemakeLive/TikTools-app/releases/download/v$DESKTOP_VERSION"
+          url="https://github.com/RemakeLive/remakelive-studio/releases/download/v$DESKTOP_VERSION"
           curl --fail --location --proto '=https' --retry 3 "$url/TikTools-$DESKTOP_VERSION-$INSTALLER" --output "$INSTALLER"
           printf '%s  %s\n' "$digest" "$INSTALLER" | sha256sum --check --strict
 
@@ -112,7 +112,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: RemakeLive/tiktools-plugin-runtime
+          repository: RemakeLive/remakelive-studio-plugin-runtime
           ref: 9b5eb30d95b4c503a0114a2f578b92932d694875
           path: runtime
           persist-credentials: false
@@ -130,7 +130,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: RemakeLive/TikTools-app
+          repository: RemakeLive/remakelive-studio
           ref: refs/tags/v${{ env.DESKTOP_VERSION }}
           path: host
           persist-credentials: false

@@ -1,4 +1,4 @@
-//! Maps textintel fingerprints onto the small provider-neutral TikTools
+//! Maps textintel fingerprints onto the small provider-neutral RemakeLive Studio
 //! `intel` schema. Results are evidence (scores, candidates, confidences),
 //! never semantic verdicts.
 

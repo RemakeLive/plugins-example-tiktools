@@ -12,7 +12,7 @@
     "games",
     "integrations"
   ],
-  "repository": "https://github.com/RemakeLive/plugins-example-tiktools",
+  "repository": "https://github.com/RemakeLive/remakelive-studio-plugins",
   "description": "Control PEAK gameplay through the local PEAKapi REST API.",
   "icon": "terminal",
   "tags": [
@@ -127,7 +127,7 @@
         {
           "kind": "text",
           "text": {
-            "default": "Start PEAK with BepInEx and PEAKapi once. Use Connect automatically and choose your Steam installation or active mod profile. If it is not found, select the game/profile folder. TikTools imports the token and API port without showing credentials. Gameplay requires an active level and host authority."
+            "default": "Start PEAK with BepInEx and PEAKapi once. Use Connect automatically and choose your Steam installation or active mod profile. If it is not found, select the game/profile folder. RemakeLive Studio imports the token and API port without showing credentials. Gameplay requires an active level and host authority."
           }
         },
         {

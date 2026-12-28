@@ -7,7 +7,7 @@ requirements, see [Plugin-owned Prebind migration](PREBIND-MIGRATION.md).
 **Status: five plugins migrated to repository-owned providers**: textintel,
 moderation, audio-process, vad and tts. The first four passed IPC tests on
 Linux and Windows in the original matrix. The packaging follow-up installed
-textintel, moderation and tts on Linux using the real TikTools installer.
+textintel, moderation and tts on Linux using the real RemakeLive Studio installer.
 Moderation ran its 405 MB model on WebGPU; the TTS install smoke exercised
 long audio previews and real Supertonic synthesis on CPU. Sonicboom
 remains in-process.
@@ -155,10 +155,10 @@ the DSP rather than streaming audio.
   directly; it is now the dominant recurring cost in the provider workflow.
   Provider builds without ort (textintel, audio, vad) do not show this cost.
 
-## TikTools packaging validation (read-only, evidenced)
+## RemakeLive Studio packaging validation (read-only, evidenced)
 
 **Follow-up: real Linux installs pass with the experimental toolchains.**
-The findings below describe the original pinned TikTools stack. The runtime
+The findings below describe the original pinned RemakeLive Studio stack. The runtime
 patch (`1a3bb11`) and corresponding packer add explicit
 `--runtime-executable` entries and create owner-private extraction
 directories. Both are required by Prebind on Linux. The new Prebind bundle
@@ -189,26 +189,26 @@ on the machine running a packaged plugin.
   On the final package, `tts.asr-prepare` verified and loaded the pinned
   Fluid Speech model on CPU; `tts.asr-transcribe` returned the original
   phrase, `Prebind integration test.`, from the generated 1.985 s WAV.
-- [Native Linux and Windows packaging matrix](https://github.com/RemakeLive/plugins-example-tiktools/actions/runs/51235933927):
+- [Native Linux and Windows packaging matrix](https://github.com/RemakeLive/remakelive-studio-plugins/actions/runs/51235933927):
   both runners passed the install-and-run step for `textintel` and `tts`,
   including textintel's tampered-executable rejection. The Windows TTS test
   used the installed native companion bundle and model-free preview; it did
   not run a speech model or test playback.
-- The [final packaging matrix](https://github.com/RemakeLive/plugins-example-tiktools/actions/runs/51242119411)
+- The [final packaging matrix](https://github.com/RemakeLive/remakelive-studio-plugins/actions/runs/51242119411)
   passed the strengthened install tests on both platforms: the TTS preview
   decoded as a 24 kHz WAV of 1,440,044 bytes, and editing its installed
   `.so` or DLL prevented startup with `companion digest mismatch`. The
   `.plugin` files are available as short-lived workflow artifacts.
 - `scripts/package-prebind-plugin.ts` now packages the verified executable,
   lock, and declared bundle files; it does not ship build-time bindings.
-  This path requires a bundle-aware SDK and the experimental TikTools
+  This path requires a bundle-aware SDK and the experimental RemakeLive Studio
   packer or an equivalent newer release; the upstream production toolchain
   has not yet adopted the change.
 
-Sources: TikTools-app `scripts/build/build-plugin.ts` +
+Sources: RemakeLive Studio `scripts/build/build-plugin.ts` +
 `crates/tiktools-core/src/plugin_packages.rs`, and the pinned
 `tiktools-plugin-runtime` crates (`tiktools-plugin-package`,
-`tiktools-plugin-installer`) read at the rev pinned in TikTools-app's
+`tiktools-plugin-installer`) read at the rev pinned in RemakeLive Studio's
 Cargo.toml.
 
 Facts established:
@@ -231,7 +231,7 @@ Facts established:
    0o644 for every file except the entry (0o755), and extraction re-applies
    the stored mode — so a provider binary shipped as a runtime file is
    **not executable** after install. `ensure_entry_executable` fixes only
-   the entry. TikTools-app/tiktools-plugin-runtime therefore needs a small
+   the entry. the host and plugin runtime therefore need a small
    change: executable runtime files — either a pack-time flag, automatic
    ELF/PE detection, or mode preservation from the source file. This is the
    only blocker found; everything else (paths, checksums, layout,
@@ -251,7 +251,7 @@ verifies the tracked rc.3 SDK, then builds the bundle-aware Prebind CLI
 from an exact revision and overlays its verified SDK for that checkout.
 It validates cached provider pins before reusing an exact cache hit,
 installs providers into the consumer plugins, and runs consumer and provider
-tests. It builds the packer and installer from exact TikTools revisions,
+tests. It builds the packer and installer from exact RemakeLive Studio revisions,
 then packs, installs, and drives `textintel` and `tts` outside the checkout
 with an empty tools `PATH`. Providers and `.plugin` packages from this
 workflow are temporary CI artifacts, not release assets.
@@ -329,7 +329,7 @@ rebuilds do not self-verify on Windows.
 ## TTS and SonicBoom
 
 **TTS**: the provider owns the original synthesis, ASR, and audio code and
-keeps a single session for the plugin instance. The TikTools adapter forwards
+keeps a single session for the plugin instance. The RemakeLive Studio adapter forwards
 the existing host actions and preserves typed errors. Synthesis keeps its
 file-based output; audio-preview replies use bounded chunks because the
 existing host action returns base64. The real packaged preview passed on
@@ -352,7 +352,7 @@ repository-owned providers. SonicBoom and the light plugins
 stay in-process. The experimental workflow is separate from the normal
 plugin release workflow. Shipping these migrations through that workflow
 requires switching it to the bundle-aware SDK and packer and adopting the
-compatible installer in a TikTools host release. The earlier Windows run
+compatible installer in a RemakeLive Studio host release. The earlier Windows run
 `51186225167` tested IPC, not installation of these `.plugin` archives.
 
 The [rc.4 draft build](https://github.com/RemakeLive/prebind/actions/runs/51235996000)
@@ -363,8 +363,8 @@ real TTS provider in a clean Micro project. The draft contains no providers,
 catalogs, or downloaded models.
 The downloaded Linux CLI also ran `package` and `package verify` on the
 actual TTS plugin. The resulting standalone directory contained the same
-provider bundle pin as the TikTools `.plugin` archive and answered
-`tts.doctor` with an empty tools `PATH`, without running the TikTools
+provider bundle pin as the RemakeLive Studio `.plugin` archive and answered
+`tts.doctor` with an empty tools `PATH`, without running the RemakeLive Studio
 installer. These are two distinct packaging formats and test paths.
 
 ## Open items (not done in this pass)

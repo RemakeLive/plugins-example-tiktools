@@ -7,7 +7,7 @@
  *   install-linux-deps  apt packages the Rust plugins need (Linux only)
  *   install-rust        install the pinned Rust toolchain
  *   prepare-ort         download and unpack the ONNX Runtime binaries used by ort-sys
- *   build-plugins       package plugins with TikTools' packager (cwd: TikTools)
+ *   build-plugins       package plugins with RemakeLive Studio's packager (cwd: RemakeLive Studio)
  *   publish             checksum the downloaded archives and create the release
  *   --help              list the available commands
  */
@@ -287,7 +287,7 @@ Commands:
   install-linux-deps  apt packages the Rust plugins need (Linux only)
   install-rust        install the pinned Rust toolchain
   prepare-ort         download and unpack the ONNX Runtime binaries used by ort-sys
-  build-plugins       package plugins with TikTools' packager (cwd: TikTools)
+  build-plugins       package plugins with RemakeLive Studio's packager (cwd: RemakeLive Studio)
   publish             checksum the downloaded archives and create the release
   --help              show this help`);
 }

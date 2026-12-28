@@ -11,7 +11,7 @@ describe('parseMirrorArgs', () => {
   test('defaults to fork -> canonical', () => {
     expect(parseMirrorArgs(['--tag', 'v1.0.0'])).toEqual({
       from: 'hernan-lc/plugins-example-tiktools',
-      to: 'RemakeLive/plugins-example-tiktools',
+      to: 'RemakeLive/remakelive-studio-plugins',
       tag: 'v1.0.0',
       dryRun: false,
       force: false,

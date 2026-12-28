@@ -3,7 +3,7 @@ name = "tiktools-audio-rodio"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Rodio playback engine for TikTools hosts: streams a local audio file to the default output with an overlap policy. No TikTools crates."
+description = "Rodio playback engine for RemakeLive Studio hosts: streams a local audio file to the default output with an overlap policy. No RemakeLive Studio crates."
 publish = false
 
 [dependencies]

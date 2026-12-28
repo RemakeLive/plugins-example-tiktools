@@ -322,13 +322,13 @@ export function shortcutId(chord: Chord): string {
 
 export function chordDescription(chord: Chord): string {
   if (chord.modifiers === "") {
-    return `TikTools hotkey ${chord.key}`;
+    return `RemakeLive Studio hotkey ${chord.key}`;
   }
   const modifiers = chord.modifiers
     .split("+")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join("+");
-  return `TikTools hotkey ${modifiers}+${chord.key}`;
+  return `RemakeLive Studio hotkey ${modifiers}+${chord.key}`;
 }
 
 function sanitize(key: string): string {

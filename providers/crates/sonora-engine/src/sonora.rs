@@ -1,4 +1,4 @@
-//! TikTools control for a running Sonora.
+//! RemakeLive Studio control for a running Sonora.
 //!
 //! Sonora exposes the same line-oriented control socket its own CLI talks to
 //! (`sonora.sock`, protocol 2): one request line in, one reply line out. Each
@@ -37,7 +37,7 @@ const MAX_REPLY_BYTES: usize = 1024 * 1024;
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// Optional override for runs where the variable reaches this process. Under
-/// the TikTools host a process plugin gets a cleared environment, so the
+/// the RemakeLive Studio host a process plugin gets a cleared environment, so the
 /// `socketPath` setting (read from the plugin data dir) is the working path.
 const SOCKET_ENV: &str = "SONORA_SOCKET";
 const KINDS: [&str; 4] = ["song", "album", "artist", "playlist"];
@@ -314,7 +314,7 @@ fn strip_exact_prefix<'a>(text: &'a str, prefix: &str) -> &'a str {
     text.get(end..).unwrap_or(text).trim_start()
 }
 
-/// Resolve the socket in order: the TikTools plugin setting, an environment
+/// Resolve the socket in order: the RemakeLive Studio plugin setting, an environment
 /// override (for direct/standalone runs), then the standard XDG locations.
 fn resolve_socket_path(context: &PluginContext) -> PluginResult<PathBuf> {
     if let Some(path) = setting_socket_path(context) {
@@ -333,7 +333,7 @@ fn resolve_socket_path(context: &PluginContext) -> PluginResult<PathBuf> {
 /// The host writes plugin settings to `<data dir>/<plugin id>/settings.json`.
 /// Process plugins have no SDK accessor for settings, but the data dir is
 /// passed explicitly, so this is a stable way to honour the `socketPath`
-/// setting configured in the TikTools UI.
+/// setting configured in the RemakeLive Studio UI.
 fn setting_socket_path(context: &PluginContext) -> Option<PathBuf> {
     let root = tiktools_plugin_sdk::data_dir().ok()?;
     let id = if context.identity.id.is_empty() {

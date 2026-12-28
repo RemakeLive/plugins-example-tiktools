@@ -41,7 +41,7 @@ type TtsSettingsPanelProps = {
 
 /**
  * SonicBoom TTS settings panel. Runs inside the isolated plugin UI (never
- * the main TikTools document) and talks to the host only through the
+ * the main RemakeLive Studio document) and talks to the host only through the
  * restricted broker (`settings.*`, `actions.*`, `options.*`).
  */
 export const TtsSettingsPanel = defineVueComponent<TtsSettingsPanelProps>(
