@@ -113,7 +113,7 @@ export async function createSpeech(ort: Runtime, options: LoadOptions = {}) {
     // Match the Supertonic 3 web reference's eight denoising passes.
     const steps = 8;
     const total_step = scalar(steps);
-    async function synthesizeChunk(phrase: string, onStep: () => void) {
+    async function synthesizeChunk(phrase: string, onStep: () => void | Promise<void>) {
       model.check();
       const ids = Array.from(phrase, character => indexer[character.codePointAt(0) ?? 0]).filter(id => id >= 0);
       if (!ids.length || ids.length > 1024) throw new SpeechInputError('Invalid voice input');
@@ -137,7 +137,7 @@ export async function createSpeech(ort: Runtime, options: LoadOptions = {}) {
         });
         latent = output.denoised_latent;
         model.check();
-        onStep();
+        await onStep();
       }
       model.check();
       const { wav_tts } = await vocoder.run({ latent });

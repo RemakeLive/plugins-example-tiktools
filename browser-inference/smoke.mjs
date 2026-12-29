@@ -43,12 +43,21 @@ try {
       const load = file => files.get(file.name).bytes();
       if (engine === 'speech') {
         const progress = [];
-        const model = await api.createSpeech(ort, { load, speechProgress: (...step) => progress.push(step) });
+        let cancel = true;
+        const model = await api.createSpeech(ort, { load, async speechProgress(...step) {
+          if (cancel) throw new api.SpeechInputError();
+          progress.push(step);
+        } });
         try {
           const skipped = await model.synthesize('❤️👩🏽‍💻', 'es').then(
             () => false, error => error instanceof api.SpeechInputError,
           );
           if (!skipped || progress.length) throw Error('An emoji-only comment must not run the model');
+          const cancelled = await model.synthesize('Stop.', 'en').then(
+            () => false, error => error instanceof api.SpeechInputError,
+          );
+          if (!cancelled) throw Error('Cancellation did not stop synthesis');
+          cancel = false;
           const { samples, sampleRate } = await model.synthesize('Hola, bienvenido al directo.', 'es-PE');
           const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
           return sampleRate === 44100 && Number.isFinite(rms) && rms > 0.0001 &&
