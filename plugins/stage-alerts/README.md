@@ -84,11 +84,11 @@ bun test plugins/stage-alerts/tests
 bunx tsc -p plugins/stage-alerts
 tiktools-plugin validate plugins/stage-alerts
 tiktools-plugin pack plugins/stage-alerts --out-dir dist/plugins
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.2.plugin
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.3.plugin
 # Linux with dbus-run-session, xvfb-run, xdotool and xclip
-python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.2.plugin --desktop /path/to/remakelive-studio
+python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.3.plugin --desktop /path/to/remakelive-studio
 # Linux with dbus-run-session, xvfb-run, xdotool, at-spi2-core, PyGObject and the Atspi 2.0 typelib
-/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.2.plugin --desktop /path/to/remakelive-studio --inline
+/usr/bin/python3 plugins/stage-alerts/tests/host.py /path/to/tiktools dist/plugins/tiktools.stage-alerts-0.7.3.plugin --desktop /path/to/remakelive-studio --inline
 bun plugins/stage-alerts/tests/recovery.ts /path/to/minimal-cloud /path/to/minimal-cloud-cli
 (cd plugins/stage-alerts && bun pm pack --destination ../../dist/plugins)
 ```

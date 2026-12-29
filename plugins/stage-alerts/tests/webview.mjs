@@ -47,7 +47,13 @@ try {
   assert.equal(await page.inputValue('#motion'), 'fade');
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
-  await page.selectOption('#trigger', 'winner');
+  const activeCanvas = await page.locator('[data-gift="rose"] canvas').elementHandle();
+  const rendered = (await activeCanvas.getAttribute('data-rendered')) === 'true';
+  for (const kind of ['follow', 'chat', 'gift', 'winner']) {
+    await page.selectOption('#trigger', kind);
+    assert(await activeCanvas.evaluate(node => node.isConnected), 'trigger changes must reuse the canvas');
+  }
+  if (rendered) await page.locator('[data-gift="coin"] canvas[data-rendered="true"]').waitFor();
   const winner = page.locator('article[data-stage="winner"]');
   await winner.getByText('Luna · 42', { exact: true }).waitFor();
   const bytes = await page.evaluate(() => {

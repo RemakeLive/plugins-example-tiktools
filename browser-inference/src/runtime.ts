@@ -27,6 +27,8 @@ export interface Runtime {
 export interface LoadOptions {
   signal?: AbortSignal;
   progress?: (loadedBytes: number, totalBytes: number) => void;
+  /** Completed denoising steps across all phrases in the current utterance. */
+  speechProgress?: (completed: number, total: number) => void;
   /** Optional trusted local file reader. A rejected read never triggers a network retry. */
   load?: (file: ModelFile, signal?: AbortSignal) => Promise<Uint8Array>;
 }
