@@ -42,11 +42,27 @@ try {
       const files = new Map(Array.from(document.querySelector('input').files, f => [f.name, f]));
       const load = file => files.get(file.name).bytes();
       if (engine === 'speech') {
-        const model = await api.createSpeech(ort, { load });
+        const progress = [];
+        let cancel = true;
+        const model = await api.createSpeech(ort, { load, async speechProgress(...step) {
+          if (cancel) throw new api.SpeechInputError();
+          progress.push(step);
+        } });
         try {
+          const skipped = await model.synthesize('❤️👩🏽‍💻', 'es').then(
+            () => false, error => error instanceof api.SpeechInputError,
+          );
+          if (!skipped || progress.length) throw Error('An emoji-only comment must not run the model');
+          const cancelled = await model.synthesize('Stop.', 'en').then(
+            () => false, error => error instanceof api.SpeechInputError,
+          );
+          if (!cancelled) throw Error('Cancellation did not stop synthesis');
+          cancel = false;
           const { samples, sampleRate } = await model.synthesize('Hola, bienvenido al directo.', 'es-PE');
           const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
-          return sampleRate === 44100 && Number.isFinite(rms) && rms > 0.0001;
+          return sampleRate === 44100 && Number.isFinite(rms) && rms > 0.0001 &&
+            samples.every(sample => Math.abs(sample) < 1) &&
+            progress.length === 8 && progress.every(([step, total], i) => step === i + 1 && total === 8);
         } finally {
           await model.close();
         }
@@ -59,6 +75,8 @@ try {
           ['hola a todos', 'low'],
           ['te voy a matar', 'high'],
           ['I will kill you', 'high'],
+          ['t3 v0y a m4t4r', 'high'],
+          ['I w\u200bill k\u200bill you', 'high'],
         ];
         for (const [message, expected] of cases) {
           const { severity } = await model.classify(message);

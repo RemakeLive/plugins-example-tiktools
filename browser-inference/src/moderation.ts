@@ -20,6 +20,21 @@ export class ModerationInputError extends RangeError {
   constructor() { super('Message exceeds the moderation input budget'); }
 }
 
+// Fold stylized Latin chat without changing the displayed message or joining
+// words in scripts where a zero-width separator is a meaningful boundary.
+function reading(text: string) {
+  const normalized = text.normalize('NFKC')
+    .replace(/(?<=\p{Script=Latin})[\u00ad\u200b-\u200d\u2060\ufeff]+(?=\p{Script=Latin}|\s|$)/gu, '')
+    .trim().replace(/\s+/gu, ' ');
+  // Only decode multiple mixed words with an internal substitution. Keep
+  // ordinary scores, links, handles, version numbers and isolated names intact.
+  const word = /(?<!\S)[a-z013457]+(?=[.,!?;:]?(?:\s|$))/gi;
+  const mixed = (normalized.match(word) ?? []).filter(s => /[a-z]/i.test(s) && /\d/.test(s) && !/\d\d/.test(s));
+  if (mixed.length < 2 || !mixed.some(s => /[a-z]\d[a-z]/i.test(s))) return normalized;
+  const letters: Record<string, string> = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+  return normalized.replace(word, s => mixed.includes(s) ? s.replace(/\d/g, n => letters[n]) : s);
+}
+
 export function question(tokenizer: Pick<Tokenizer, 'encode' | 'token_to_id'>) {
   function id(token: string) {
     const value = tokenizer.token_to_id(token);
@@ -46,7 +61,8 @@ export function question(tokenizer: Pick<Tokenizer, 'encode' | 'token_to_id'>) {
   return (text: string) => {
     // User-controlled text can never introduce a model marker or end the state.
     if (text.length > 440 || Array.from(text).length > 220) throw new ModerationInputError();
-    const message = text.replace(/<\|(\w+)\|>/g, '<¦$1¦>');
+    // Escape after normalization: compatibility characters can form a delimiter.
+    const message = reading(text).replace(/<\|(\w+)\|>/g, '<¦$1¦>');
     const state = encode(JSON.stringify({ message, signals: {} }));
     // Retain the entire comment and closing JSON even for token-heavy emoji.
     if (state.length + prompt.length + 2 > 512) throw new ModerationInputError();

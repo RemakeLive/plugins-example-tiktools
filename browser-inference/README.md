@@ -34,6 +34,8 @@ async function preview(selected: File[], signal: AbortSignal) {
 }
 ```
 
+Supertonic runs eight denoising steps per phrase. Set `speechProgress(completed, total)` on the speech loader to follow synthesis across all phrases. Audio decoding and playback follow the last step. Pass the message language, which can differ from the interface language. Catch `SpeechInputError` to skip empty, emoji-only, unsupported or over-budget input while retaining the loaded voice.
+
 For moderation use `createModeration(ort, options)` and `await model.classify(text)`. A message that exceeds the character or token budget rejects with `ModerationInputError`. Keep the existing moderation rule for that message. The session remains available. A supplied loader never falls back to network access. Omitting `load` opts into downloading pinned files from Hugging Face without credentials. Both paths verify length and SHA-256 before use. Optional `progress(loadedBytes, totalBytes)` reports bytes read. Only display readiness when the factory resolves.
 
 Use a secure context and serve the runtime's matching WASM and JavaScript modules from your own origin. The worker needs WebAssembly compilation. Use one inference at a time, bound the queue, report errors and close sessions on logout. CPU inference can take seconds per comment. Abort stops pending fetches and discards stale results between model calls. Terminate the worker to interrupt an active WASM call.

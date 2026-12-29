@@ -57,7 +57,7 @@ export function createDisplay(node: HTMLElement) {
       clock.reducedMotion = still || alert.effect === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches;
       clock.playing = !clock.reducedMotion;
       render(h(Host, {
-        key: alert.image ? 'image' : object, object, mesh: gifts[object],
+        key: alert.image ? 'image' : 'mesh', object, mesh: gifts[object],
         kind: label, text: alert.text, event: alert.kind, accent: alert.accent,
         badge: alert.badge, image: alert.image, size: alert.imageSize, position: alert.position,
         tracked: true, still: !clock.playing,

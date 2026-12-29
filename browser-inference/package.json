@@ -1,6 +1,6 @@
 {
   "name": "@tiktools/browser-inference",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Browser adapters for the RemakeLive Studio Local TTS and Neural Moderation ONNX providers",
   "license": "MIT",
   "private": true,
